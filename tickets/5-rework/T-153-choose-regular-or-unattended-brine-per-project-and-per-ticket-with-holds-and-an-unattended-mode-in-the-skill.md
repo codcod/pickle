@@ -409,6 +409,27 @@ cost: estimated L, actual L
 
 `just build`, `test`, `lint`, `docs-check` and acceptance step 2 pass.
 
+Review 2, 2026-12-22, scoped to the round 1 fix diff `6d888f9..e665e5c`. F1–F4 closed for the cases they named.
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F15 | blocking | docs-gap | — | the manual says to resume a review hold with "rework ticket T-12", a plain trigger that turns an unattended ticket regular, which cannot be undone after pickup | `lifecycle.adoc` § Holds against `SKILL.md`'s take-over rule | name the `, unattended` form |
+| F16 | blocking | spec-unclear | — | a rework after a hold during a re-review can drop the human's answer: the answer path applies only when no finding is recorded, and otherwise findings are "the entire scope" (raised from the delegated reviewer's non-blocking) | `procedure-rework.md` step 2 | put a newer `hold answered:` line in scope beside the findings |
+| F17 | blocking | correctness | — | `--h` is still stored as the question or the answer (rest of F1) | reproduced: `answer T-001 --h` cleared a real hold | add `--h` |
+| F18 | non-blocking | docs-gap | fixed inline | "one that returns to `2-ready/` follows the default again" is false for a ticket that pickup marked `unattended` | `lifecycle.adoc` § Choosing | say "without the field" |
+| F19 | non-blocking | spec-unclear | fixed inline | the skill's resource list says to read `unattended.md` only for `, unattended`, but a bare certify routes there | `SKILL.md` | add certify |
+| F20 | non-blocking | spec-unclear | fixed inline | `procedure-rework.md` calls the next review scoped, but after a hold it is full | step 6 against `review-protocol.md` §1 | say so in step 6 |
+| F21 | non-blocking | spec-unclear | fixed inline | the held and unattended checks run before the ticket is read from the base branch | `SKILL.md` | say to read it there |
+| F22 | non-blocking | spec-unclear | fixed inline | a delegated reviewer's `validate ticket` prompt reads as a plain trigger, which would change the ticket | review protocol step 0 | exempt delegated reviewers |
+| F23 | non-blocking | docs-gap | fixed inline | every quote at either end of a question is dropped on read, not one | `cli-reference.adoc` | say "quotes" |
+
+Dispositions: fixed inline 6 (F18–F23), folded 0, noted 0, new ticket 0.
+cost: estimated L, actual L
+
+- [x] Delegated (step 0), none discarded; `./pickle doctor` clean; build, test, lint, docs-check and acceptance step 2 pass
+- [x] Host code-review tool over the fix diff, by the orchestrator; angle 7 delegated, no security finding
+- [x] Docs-readability pass: skipped, optional and not run
+
 ## History
 
 - 2026-12-22 — created (TO DO). source: chat: build step 1 of `tickets/design/2026-12-22-unattended-brine.md`, filed at the user's request with the other three steps
@@ -419,3 +440,4 @@ cost: estimated L, actual L
 - 2026-12-22 — IN DEVELOPMENT → IN REVIEW: acceptance green
 - 2026-12-22 — IN REVIEW → REWORK: review 1: 4 blocking findings (F1-F4)
 - 2026-12-22 — REWORK → IN REVIEW: findings fixed
+- 2026-12-22 — IN REVIEW → REWORK: review 2: 3 blocking findings (F15-F17)
