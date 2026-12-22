@@ -195,6 +195,10 @@ decision* the READY gate had certified, the matching review finding is classed `
 exception: when the retracted decision made the code ship wrong behaviour, the finding stays
 `correctness` (the review protocol's step 3), and this History line alone records the gate's miss.
 
+A hold and its answer are History lines too. `pickle ticket hold` writes `held: <question>`, as
+the reason of the transition line when the hold moves the ticket, and `pickle ticket answer` writes
+`hold answered: "<question>" — <text>`.
+
 ## 2. Statuses
 
 1. **TO DO** — an idea captured; unrefined. Needs exploration to become READY.
@@ -243,6 +247,9 @@ reason — the reason renders into the board's DROPPED/REWORK cell):
   reason.
 
 All other transitions are forward-only, as diagrammed.
+
+A **held** ticket (§3) makes no forward move until its question is answered. Backward moves, the
+move to `5-rework/` and dropping stay legal.
 
 ## 3. IDs, priority, dependencies, and lineage
 
@@ -336,6 +343,13 @@ All other transitions are forward-only, as diagrammed.
   creation it is set with `pickle ticket set --family T-NNN`, a guarded single-field edit rather
   than a hand-editing frontmatter — unlike `depends-on:`, which stays a hand edit (it is
   list-valued and gates pickup).
+- **Process (`process`).** `regular` stops for a human; `unattended` decides or holds. The
+  `process` key of `pickle.toml` is the default (missing means `regular`), and an optional
+  `process:` field overrides it. From pickup on, a ticket without the field is regular; pickup
+  writes the field when the ticket inherits `unattended`. `pickle ticket set --process
+  unattended` is refused once a ticket is picked up.
+- **Holds (`hold`).** The open question a ticket waits on. `pickle ticket hold` sets it, moving the
+  ticket out of a WIP-limited state, and `pickle ticket answer` clears it. Never edit it by hand.
 - **Splitting at refinement.** A ticket may be split while being refined, and the parts carry
   `spawned-by:` the original. Split only when the part is independently schedulable — it
   could be picked up, built and reviewed on its own, and someone would choose to. Otherwise it
@@ -352,7 +366,7 @@ every item below:
    (Commit policy default: local WIP commits on the branch are allowed — **the child-project is
    not pushed and no merge request is opened without explicit user approval, unless the project
    configures otherwise**; approval unlocks finalize (squash or keep history) + push + merge
-   request; **merging is always the human's**. The project's `AGENTS.md` / `pickle.toml` states
+   request; **in regular brine, merging is always the human's**. The project's `AGENTS.md` / `pickle.toml` states
    specifics.)
 2. **Prerequisite gate** stated (or "none").
 3. **Confirmed design decisions** the implementer must honour (pull any project-wide decisions
@@ -396,12 +410,12 @@ severity and — if it is non-blocking — a disposition.
 Severity decides whether the ticket can ship:
 
 - **Blocking** — breaks the golden path, ships wrong behaviour, or contradicts a locked
-  decision. → ticket moves to `5-rework/`. Fix *only the findings* on the same branch, then
-  move back to `4-in-review/` for a scoped re-review (verify the findings are resolved and
-  read the diff that closed them, since a fix's own replacement text is the one part of the
-  branch nothing has audited yet — still not a re-audit of the whole feature from scratch; the
-  mechanics are
-  in `resources/review-protocol.md` §1). A blocking finding is never dispositioned: it is
+  decision. → ticket moves to `5-rework/`. Fix *only the findings*, and any hold answer given
+  since that move, on the same branch, then move back to `4-in-review/` for a scoped re-review
+  (verify the findings are resolved and the answer carried out, and read the diff that closed
+  them, since a fix's own replacement text is the one part of the branch nothing has audited yet
+  — still not a re-audit of the whole feature from scratch; the mechanics are in
+  `resources/review-protocol.md` §1). A blocking finding is never dispositioned: it is
   fixed, and the ticket does not proceed until it is. Such a finding, first identified after the
   ticket has already moved to `6-done/`, cannot take that route: it is filed as its own ticket
   instead (not the `new ticket` disposition), `spawned-by` the concluded one, with a dated

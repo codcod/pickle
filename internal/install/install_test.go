@@ -1366,6 +1366,7 @@ func TestPayloadDispositionVocabulary(t *testing.T) {
 		"skill/resources/review-protocol.md",
 		"skill/SKILL.md",
 		"skill/resources/TEMPLATE.md",
+		"skill/resources/unattended.md",
 	}
 
 	body := make(map[string]string, len(files))
