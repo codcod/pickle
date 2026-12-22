@@ -219,6 +219,7 @@ code { font-family: var(--mono); font-size: 0.9em; }
   font-family: var(--mono); font-size: 0.72rem; padding: 0.05rem 0.35rem;
   border: 1px solid var(--line); border-radius: 3px; color: var(--muted);
 }
+.hold-badge { color: var(--warn); border-color: var(--warn); }
 .rick-status-approved { color: var(--accent); border-color: var(--accent); }
 .rick-status-draft, .rick-status-complete { color: var(--warn); border-color: var(--warn); }
 .rick-effective { font-size: 0.72rem; color: var(--accent); }
