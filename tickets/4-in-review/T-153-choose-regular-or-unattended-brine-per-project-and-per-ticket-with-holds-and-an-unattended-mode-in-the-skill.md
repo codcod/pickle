@@ -455,7 +455,7 @@ cost: estimated L, actual L
 - [x] Docs-readability pass: skipped, optional and not run
 - Two rework rounds used in this session, so it stops here.
 
-### Rework fix record — round 3 (commit 1927e62)
+### Rework fix record — round 3 (commit 95dcad0)
 
 - F24: `unattended.md` §5 defers to `procedure-rework.md` step 2; the code change is skipped only
   when neither the answer nor an open finding needs one.
