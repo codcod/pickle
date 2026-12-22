@@ -455,6 +455,19 @@ cost: estimated L, actual L
 - [x] Docs-readability pass: skipped, optional and not run
 - Two rework rounds used in this session, so it stops here.
 
+### Rework fix record — round 3 (commit 1927e62)
+
+- F24: `unattended.md` §5 defers to `procedure-rework.md` step 2; the code change is skipped only
+  when neither the answer nor an open finding needs one.
+- F25: a hold answer in scope is now named in `procedure-rework.md` steps 3 and 5, in
+  `review-protocol.md` (scoped re-review scope in §1, and §6a), in `tickets-README.md` §5 and in
+  `lifecycle.adoc`.
+
+`just build`, `test`, `lint`, `docs-check` and acceptance step 2 pass (`ALL OK`). Acceptance step 3
+was run again with this build and both sessions met their expectation: `--quiet` ended in `2-ready/`
+with three `(agent decision)` marks and no branch; removing `--shout` set a `hold:` and stayed in
+`1-to-do/`.
+
 ## History
 
 - 2026-12-22 — created (TO DO). source: chat: build step 1 of `tickets/design/2026-12-22-unattended-brine.md`, filed at the user's request with the other three steps
@@ -468,3 +481,4 @@ cost: estimated L, actual L
 - 2026-12-22 — IN REVIEW → REWORK: review 2: 3 blocking findings (F15-F17)
 - 2026-12-22 — REWORK → IN REVIEW: findings fixed
 - 2026-12-22 — IN REVIEW → REWORK: review 3: 2 blocking findings (F24, F25); two-round limit reached
+- 2026-12-22 — REWORK → IN REVIEW: findings fixed
