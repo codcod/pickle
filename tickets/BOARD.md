@@ -20,10 +20,11 @@ Last updated: 2026-12-22
 
 ## IN REVIEW
 
-### pickle (0/1)
+### pickle (1/1)
 
 | id | title | depends-on |
 |---|---|---|
+| T-153 | choose regular or unattended brine per project and per ticket, with holds and an unattended mode in the skill | [] |
 
 ## REWORK
 
@@ -31,7 +32,6 @@ Last updated: 2026-12-22
 
 | id | title | open findings |
 |---|---|---|
-| T-153 | choose regular or unattended brine per project and per ticket, with holds and an unattended mode in the skill | review 2: 3 blocking findings (F15-F17) |
 
 ## READY (impact order, per child)
 

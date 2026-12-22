@@ -441,3 +441,4 @@ cost: estimated L, actual L
 - 2026-12-22 — IN REVIEW → REWORK: review 1: 4 blocking findings (F1-F4)
 - 2026-12-22 — REWORK → IN REVIEW: findings fixed
 - 2026-12-22 — IN REVIEW → REWORK: review 2: 3 blocking findings (F15-F17)
+- 2026-12-22 — REWORK → IN REVIEW: findings fixed
