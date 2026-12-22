@@ -375,3 +375,5 @@ p board audit; echo "ALL OK"
 - 2026-12-22 — TO DO → READY: plan complete; hold and answer get their own verbs, two design gaps closed
 - 2026-12-22 — plan amended inline: applicability gate, 2 blocking (a hold in review left the next review scoped to nothing; acceptance step 3 ran the installed pickle) and 6 small gaps, all fixed in the plan
 - 2026-12-22 — READY → IN DEVELOPMENT: picked up
+- 2026-12-22 — acceptance step 3: both `claude -p` sessions met their expectation (`--quiet` ended in 2-ready with three `(agent decision)` marks and no branch; removing `--shout` set a `hold:` and stayed in 1-to-do)
+- 2026-12-22 — IN DEVELOPMENT → IN REVIEW: acceptance green
