@@ -1430,3 +1430,35 @@ func crlfLines(text string) bool {
 	}
 	return len(lines) > 1
 }
+
+// TestProcessKey covers T-153's project default: missing, both legal values, an
+// illegal one, and the Render round trip with and without the key.
+func TestProcessKey(t *testing.T) {
+	for _, c := range []struct{ line, want string }{
+		{"", ProcessRegular},
+		{"process = \"regular\"\n", ProcessRegular},
+		{"process = \"unattended\"\n", ProcessUnattended},
+	} {
+		dir := t.TempDir()
+		cfg, err := Load(writeCfg(t, dir, c.line+oneProject))
+		if err != nil {
+			t.Fatalf("%q: %v", c.line, err)
+		}
+		if got := cfg.ProcessName(); got != c.want {
+			t.Errorf("%q: ProcessName() = %q, want %q", c.line, got, c.want)
+		}
+		out := cfg.Render()
+		if has := strings.Contains(out, "\nprocess = "); has != (c.line != "") {
+			t.Errorf("%q: Render writes process = %v:\n%s", c.line, has, out)
+		}
+		again, err := Load(writeCfg(t, dir, out))
+		if err != nil || again.Process != cfg.Process {
+			t.Errorf("%q: round trip gave %q, %v", c.line, again.Process, err)
+		}
+	}
+
+	_, err := Load(writeCfg(t, t.TempDir(), "process = \"auto\"\n"+oneProject))
+	if err == nil || !strings.Contains(err.Error(), ProcessRegular) || !strings.Contains(err.Error(), ProcessUnattended) {
+		t.Errorf("illegal process: got %v, want an error naming both legal values", err)
+	}
+}
