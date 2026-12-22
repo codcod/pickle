@@ -213,6 +213,9 @@ so it differs in three ways:
 - **Any `correctness` finding blocks**, whatever its severity. It also checks that the `complexity` grade
   fits the diff, since an agent may have set it and it decides who merges.
 
+A session started with `claude -p` can run that tool: one run on a scratch repository did (Claude Code 2.1.354,
+2026-12-22), with the `Skill` and `Agent` tools allowed on the command line.
+
 The protocol already says that a decision does not excuse a bug. That rule was added after T-137's smppai
 replay, where the reviewer saw messages being acknowledged and dropped but classed it `design` because the plan
 asked for it. The same replay missed the real review's blocking finding and three other known bugs, and it
@@ -243,16 +246,17 @@ every check itself.
 
 ## When a ticket is held
 
-`hold: "<question>"` is a new frontmatter field, written with `pickle ticket set T-NNN --hold "<question>"`.
+`hold: "<question>"` is a new frontmatter field, written with `pickle ticket hold T-NNN "<question>"`.
 The loop skips held tickets in every row.
 
 **A hold frees the WIP slot.** WIP counts every ticket in a directory, so with a limit of one a ticket held
 in development or review would stop the whole loop. Setting the hold therefore also moves the ticket: from
-`3-in-development/` to `2-ready/`, and from `4-in-review/` to `5-rework/`. Both moves are legal today, and
+`3-in-development/` to `2-ready/`, and from `4-in-review/` to `5-rework/`. Both moves exist today, and
 neither target has a WIP limit. The branch and any open PR are kept. In other states the ticket stays where
-it is.
+it is. `5-rework/` requires a non-empty `## Review`, so a hold set before any finding is recorded writes the
+question there too. A held ticket cannot move forward until it is answered.
 
-`pickle ticket set T-NNN --answer "<text>"` clears the hold and records the answer in `## History`. The next
+`pickle ticket answer T-NNN "<text>"` clears the hold and records the answer in `## History`. The next
 session reads it, and the caps start again from zero.
 
 A session sets a hold when:
@@ -358,7 +362,7 @@ unattended, T-075 would be selected first and held as an umbrella, which leaves 
 
 1. **The choice, and unattended mode in the skill.** The `process` key and field, the takeover and switching
    rules, `resources/unattended.md` with the certifying review, the `(agent decision)` mark, the `hold:` field
-   with its moves and `--answer`, the board marks, and payload wording that makes "merging is always the
+   with its moves and `ticket answer`, the board marks, and payload wording that makes "merging is always the
    human's" the rule for regular brine rather than for every ticket. Useful alone: one phase can be run with
    `claude -p`.
 2. **The replay**, as a retro. It needs only step 1, and a failure here changes the certifying review before
@@ -391,5 +395,3 @@ README line "You want agents to push and merge on their own" wrong, so it change
 - The ruleset sets `require_extra_approval_for_unattributed_changes`. Its effect on merges by the loop's
   identity is unknown; step 3 must test it.
 - Claude Code's sign-in inside a container is untested here.
-- Whether a session started with `claude -p` can run the host's code-review tool is untested. If it cannot,
-  the certifying review uses the angle hunt and differs from the first review in two ways instead of three.
