@@ -38,6 +38,7 @@ Last updated: 2026-12-22
 
 | id | title | impact | complexity | cost | depends-on | family |
 |---|---|---|---|---|---|---|
+| T-153 | choose regular or unattended brine per project and per ticket, with holds and an unattended mode in the skill | high | high | L | [] |  |
 
 ## TO DO (impact order, per child)
 
@@ -45,7 +46,6 @@ Last updated: 2026-12-22
 
 | id | title | impact | complexity | cost | depends-on | family |
 |---|---|---|---|---|---|---|
-| T-153 | choose regular or unattended brine per project and per ticket, with holds and an unattended mode in the skill | high | high | L | [] |  |
 | T-155 | pickle run: take unattended tickets from the backlog to a certified pull request | high | high | L-XL | [T-153, T-154] |  |
 | T-075 | interoperate with rick: pickle owns the queue, rick owns per-ticket execution | high | high | XL | [] |  |
 | T-078 | draft rick Revise feedback in the browser for pasting into the agent TUI | medium | low | S | [T-077] | T-075 |

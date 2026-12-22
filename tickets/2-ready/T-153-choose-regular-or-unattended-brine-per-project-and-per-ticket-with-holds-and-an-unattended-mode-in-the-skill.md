@@ -1,0 +1,360 @@
+---
+id: T-153
+title: choose regular or unattended brine per project and per ticket, with holds and an unattended mode in the skill
+project: pickle
+depends-on: []
+spawned-by: []
+impact: high
+complexity: high
+cost: L
+---
+
+# T-153 — choose regular or unattended brine per project and per ticket, with holds and an unattended mode in the skill
+
+## Outcome
+
+After this ships, you can mark a project or a single ticket as unattended, and an agent given a trigger
+such as `implement ticket T-NNN, unattended` finishes that one phase without asking questions. A ticket
+that needs a human carries a question you can answer from the CLI. Projects that set nothing keep today's
+flow unchanged.
+
+## Description
+
+Build step 1 of unattended brine. `tickets/design/2026-12-22-unattended-brine.md` owns the design. This ticket
+covers its sections *Choosing the process*, *What the human gates do today*, *One session per phase*, *The
+certifying review* and *When a ticket is held*. Nothing here starts a session, pushes or merges; that is
+T-155.
+
+### Scope
+
+- **The choice.** `process = "regular" | "unattended"` in `pickle.toml` (a missing key means `regular`), an
+  optional `process:` frontmatter field that overrides it, and `pickle ticket set T-NNN --process <value>`.
+  Switching to `unattended` is refused once a ticket has been picked up; switching to `regular` works in any
+  state. Pickup writes `process: unattended` into a ticket that has it only from the project default.
+- **Holds.** `pickle ticket hold T-NNN "<question>"` sets a `hold:` field, and `pickle ticket answer T-NNN
+  "<text>"` clears it and records question and answer in `## History`. A hold also moves the ticket from
+  `3-in-development/` to `2-ready/` and from `4-in-review/` to `5-rework/`, so that it does not fill a WIP
+  slot. A held ticket cannot move forward until it is answered.
+- **The skill.** A new `resources/unattended.md` with the replacement for each human stop, the rules for
+  setting a hold, the `(agent decision)` mark and the certifying review. It is read only when the trigger
+  says `unattended`. A plain trigger on an unattended ticket first sets it to `regular`.
+- **The board and `pickle serve`** mark held tickets and tickets whose process differs from the project
+  default.
+- **Payload wording.** "Merging is always the human's" becomes the rule for regular brine in
+  `skill/SKILL.md`, `TEMPLATE.md`, `review-protocol.md`, `tickets-README.md` and the marker block in
+  `internal/install/install.go`. Until T-156 ships a human still merges every ticket.
+
+The `[unattended]` section of `pickle.toml` is not part of this ticket: only the loop reads it.
+
+### Found at refinement (2026-12-22)
+
+- **A hold from `4-in-review/` can be refused.** `5-rework/` requires a non-empty `## Review`, so a review
+  session that stops before recording a finding could not free its slot. Reproduced with pickle 1.5.0.
+  Decision 6 closes it.
+- **A question containing ` #` is cut there.** The frontmatter parser treats ` #…` as a comment for every key
+  except `title`: `hold: Keep issue #12` reads back as `Keep issue`. Decision 5 closes it.
+- **A `claude -p` session can run the host's code-review tool.** One run on a two-commit scratch repository
+  with Claude Code 2.1.354 invoked it and reported both bugs in the diff. The session was started with
+  `--allowedTools "Skill,Read,Grep,Glob,Bash(git *),Agent,ReportFindings"`; other permission settings were not
+  tried. The certifying review can therefore use the other hunt, as the design intends.
+- **`pickle board state --json` needs no new field.** `front_matter` already carries every key. The loop is
+  part of the same binary and calls the Go functions directly.
+
+### Constraints
+
+`resources/unattended.md` is payload, so it must pass the foreign-workspace test in `AGENTS.md`. The marker
+block of this repository is changed by hand in the same diff, per the self-modify policy.
+
+T-154 replays the certifying review written here, and T-155 builds the loop on the field, the holds and the
+end state of each phase.
+
+## Implementation Plan
+
+### 0. Feature branch (mandatory)
+
+The child is this repository (`path = "."`):
+
+```
+git checkout main && git pull --ff-only
+git checkout -b feat/T-153-unattended-mode
+```
+
+Commit code locally on this branch as you go. Ticket and board bookkeeping goes on `main`. Do not push or
+open a pull request without the user's approval.
+
+### Prerequisite gate (hard)
+
+None. `depends-on:` is empty.
+
+### Confirmed design decisions (do not deviate without asking)
+
+1. **Holding and answering are their own commands: `pickle ticket hold T-NNN "<question>"` and `pickle ticket
+   answer T-NNN "<text>"`.** The user chose this on 2026-12-22 over flags of `ticket set`. `ticket set` keeps
+   its guarantee that it changes one field and nothing else (T-102 decisions 3, 5 and 8) and gains only
+   `--process`.
+2. **The effective process is the ticket's `process:` field; without one, the project default up to and
+   including `2-ready/`, and `regular` from pickup on.** One function computes it, and the board, the
+   dashboard, `ticket set` and pickup all call it. "Up to pickup" is derived from the lifecycle order in
+   `internal/flow`, never from directory names written elsewhere.
+3. **Pickup writes the field only when the effective process is `unattended` and the field is missing.** A
+   project that never sets `process` therefore gets no new line in any ticket.
+4. **`ticket set --process unattended` is refused from pickup on, terminal states included. `--process
+   regular` works in every state.** Later states may depend on a branch that exists only in one checkout.
+5. **A question is one line of at most 300 characters, and is stored as written, ` #` included.** The limit
+   keeps the History line under the audit's 400-character warning. `→` is replaced by `->`, as `ticket move
+   --reason` does, so that a question can never read as a status transition. A quote character at either end
+   is dropped when the value is read, which is how `title:` behaves today.
+6. **A hold and its move are one write.** `hold` changes the text and moves the file in the same step under
+   the tree lock, so no state exists in which a ticket is held but still fills its slot. Out of
+   `4-in-review/`, when `## Review` has no content, `hold` also writes `Held before any finding was recorded:
+   <question>` there, because `5-rework/` requires that section.
+7. **A held ticket cannot make a forward move.** `ticket move` refuses and names the question and the
+   `answer` command. Backward moves, the move to rework and dropping stay legal. This keeps an open question
+   out of `6-done/`.
+8. **Every hold and every answer leaves a dated History line.** A hold that moves the ticket uses the
+   transition line (`IN REVIEW → REWORK: held: <question>`); one that does not writes `held: <question>`. An
+   answer writes `hold answered: "<question>" — <text>`. T-155 counts its limits from the last of these.
+9. **`hold` is refused on a ticket that is already held, and in a terminal state. `answer` is refused on a
+   ticket that is not held.** An open question is never overwritten.
+10. **Board marks go in the title cell, in front of the title: `**held** · **unattended** · <title>`.** A new
+    column would change every row, so every existing board would fail its audit after an upgrade. Unmarked rows
+    stay byte-identical. Terminal tickets carry no marks.
+11. **The word `unattended` in a trigger governs that session only.** It does not write the `process:` field.
+    The one exception is "make it a ticket, unattended", which sets it on the new ticket.
+12. **An unattended review with no blocking finding leaves the ticket in `4-in-review/`.** The session records
+    its verdict in `## Review` and a dated `review clean at <sha>` History line. It does not run the
+    protocol's publish step. `6-done/` is reached after the merge. Until T-155 exists, a plain "validate
+    ticket" takes the ticket over and publishes it the regular way.
+13. **`resources/unattended.md` states replacements only.** It refers to the procedures and the protocol for
+    everything it does not replace. It names no loop, no `pickle run` and no `run:` line, because none of them
+    exist yet; T-155 adds them.
+
+### Tasks
+
+#### Task 1 — The process: config, frontmatter and lifecycle helpers
+
+- `internal/config/config.go`: constants `ProcessRegular` and `ProcessUnattended`; `Process string` with
+  `toml:"process,omitempty"` next to `Flow`; `ProcessName()` with the fallback, in the shape of `FlowName()`.
+  `Validate` rejects any other value and names the two legal ones. `Render` writes the key only when it is set.
+- `internal/flow/flow.go`: `BeforePickup(dir string) bool` (the state comes before `Pickup()` in `States()`
+  order) and `HoldTarget(dir string) (State, bool)`. For a WIP-limited state, `HoldTarget` returns the one
+  allowed target that is neither terminal nor WIP-limited: `2-ready/` from `3-in-development/` and
+  `5-rework/` from `4-in-review/`. It returns false for every other state.
+- `internal/ticket/ticket.go`: `(*Ticket).Process(def, projectDefault string) string` per decision 2,
+  `(*Ticket).Hold() string`, and `ValidateQuestion` per decision 5 (reuse the newline check in
+  `ValidateTitle`). `parseFrontmatter` stops cutting ` #…` from `hold` as well as `title`.
+- `internal/ticket/setfield.go`: `process` joins `SettableFields`. The insert-when-absent branch, today only
+  for `family`, serves `family`, `process` and `hold`. Add `RemoveField(text, key)`, with the same two checks
+  as the setter: only that line is gone, and the result parses without the key. `hold` is not in
+  `SettableFields`.
+- `internal/audit/audit.go`: `optionalKeys` gains `process` and `hold`. An illegal `process:` value is an
+  error.
+
+#### Task 2 — `ticket set --process`, `ticket hold`, `ticket answer`
+
+- `internal/ticketset/ticketset.go`: refuse `process` = `unattended` when `BeforePickup` is false, after the
+  existing no-op check. The message says why and names the ticket's state.
+- `internal/move/move.go`: extract the write, remove, regenerate and audit tail of `move()` into one helper,
+  keeping its partial-failure contract. Add the pickup write (decision 3) and the refusal of forward moves on
+  a held ticket (decision 7).
+- `internal/move/hold.go` (new): `Hold` and `Answer`, each under `lock.WithExclusive`, reusing `sanitizeReason`
+  and the helper. Split `appendHistory` so that a plain note and a transition share the insertion code. Both
+  refuse on duplicate frontmatter keys, as `ticket set` does.
+- `internal/cli/ticket.go`: `hold` and `answer` subcommands with usage strings, printing the same `stage:` line
+  as `move` (with the removed path when the ticket moved). Add `--process` to `ticket set`, its usage string
+  and its "exactly one of" message.
+- `internal/cli/cli.go` and `internal/cli/completion.go`: the usage text and the completion table.
+  `TestCompletionSpecMatchesUsage` and `TestCompletionSpecMatchesHelpFlags` check both.
+
+#### Task 3 — Board and dashboard marks
+
+- `internal/board/board.go`: pass the project default into `renderRow` and `cellFor`, and put the marks in the
+  title cell per decision 10. The marks come first, so the 120-character cap cannot cut them.
+- `internal/serve/view.go`: `Hold` and `ProcessMark` on `Entry`, set in `newEntry` from the same functions.
+  `templates/board.html` shows both on the row, with the question as text. `templates/ticket.html` gets a
+  `process` row, and a `held` row when there is a question. Reuse the existing badge style in `styles.css`.
+
+#### Task 4 — `skill/resources/unattended.md`
+
+Write it for an agent that has read `SKILL.md` and is about to run one phase. Contents, in this order:
+
+1. **When it applies.** The trigger ends in `, unattended`: "make it a ticket", "refine", "implement",
+   "rework", "validate" and the new "certify ticket T-NNN". It replaces only the stops listed here.
+2. **The rules for every phase.** Do not ask the user anything: decide, or hold. Do one phase and stop, without
+   continuing into review or rework. Never push, open a merge request or merge. Commit code on the ticket's
+   branch and bookkeeping on the base branch, both locally. Never clear a hold and never change a ticket's
+   process.
+3. **The replacements**, as a table: the stop in the regular procedure, what to do instead, and the state the
+   phase ends in.
+   - Refine, open decisions: decide, and record the choice with the rejected option as a numbered decision
+     marked `(agent decision)` straight after its bold statement.
+   - Refine, a new `depends-on:`: allowed when the target exists and the new link closes no cycle.
+   - Implement, the applicability gate: non-blocking findings take their default disposition. A blocking one
+     moves the ticket back to `1-to-do/` with the finding as the reason. If the History already has such a
+     move since the last answered hold, hold instead.
+   - Rework that contradicts a confirmed decision: hold if a human made it. An `(agent decision)` may change,
+     with the `plan amended inline:` line.
+   - Validate: always the angle hunt. Reviewer independence is met by the fresh session; record that. The end
+     state is decision 12, or `5-rework/` with blocking findings.
+4. **When to hold.** The choice cannot be undone after release (a removed or changed flag, config key or output
+   field); the work contradicts a decision a human confirmed, or an approach that `tickets/NOTES.md` records as
+   rejected; it involves credentials, deleting user data or spending money; or the ticket should be dropped,
+   split, or has nothing to build. The question names the options and a recommendation, and must be
+   answerable without opening the code. Then stop.
+5. **After an answer.** Read the `hold answered:` line first. In `5-rework/`, when the answer needs no code
+   change, record `no commits this round — <why>` and move on to review.
+6. **The certifying review.** Precondition: the ticket is in `4-in-review/`, and the last review was clean. Run
+   the protocol's steps 1 to 5 with these differences: read Outcome and Description first and the plan last;
+   treat an `(agent decision)` as a claim to test, while a human's decision still binds; use the host's
+   code-review tool when there is one (the protocol's step 3, with angle 7 where the tool does not cover
+   security), otherwise the angle hunt; every `correctness` finding blocks, whatever its severity; every
+   non-blocking finding is `noted`; and the branch stays exactly as it is. If the diff is larger than the
+   ticket's `complexity` says, raise the grade with `ticket set` and say so; never lower it. A clean result
+   stays in `4-in-review/` with a `certifying review clean at <sha>` History line. Otherwise the ticket goes to
+   `5-rework/`.
+
+#### Task 5 — The rest of the skill, and the marker block
+
+- `skill/SKILL.md`: list the new resource and the `, unattended` and "certify" triggers under *When to use*. Add
+  a short section before the procedures for a **plain trigger on an unattended ticket**. The agent reads the
+  effective process (decision 2) from the ticket and `pickle.toml`. If it is unattended, it runs `pickle ticket
+  set T-NNN --process regular` first and says so. If the ticket is held, it puts the question to the user and
+  records the reply with `ticket answer` before going on.
+- `skill/resources/tickets-README.md`: §1 (the two History notes), §2 (held tickets do not move forward) and §3
+  (`process` and `hold`, next to *Families*).
+- `skill/resources/TEMPLATE.md`: commented-out `# process:` and `# hold:` lines.
+  `TestFrontmatterKeysMatchTemplate` requires them.
+- In `SKILL.md`, `TEMPLATE.md`, `review-protocol.md` (step 9), `tickets-README.md` (§4 item 1) and both policy
+  branches of `MarkerBlock` in `internal/install/install.go`, replace "merging is always the human's" with "in
+  regular brine, merging is always the human's". Leave the two "merging is the human's and may lag" sentences:
+  they explain the lag, and stay true.
+- Regenerate `internal/install/testdata/markerblock.golden` with `UPDATE_GOLDEN=1 go test ./internal/install/`,
+  and make the same edit by hand inside the marker block of this repository's `AGENTS.md`.
+- Add `skill/resources/unattended.md` to the file list in `TestPayloadDispositionVocabulary`.
+
+#### Task 6 — Tests
+
+Extend the existing test file of each package. Cover at least:
+
+- **config**: a missing key, both values, an illegal value, and a `Render` round trip with and without the key.
+- **flow**: `BeforePickup` and `HoldTarget` for all seven states.
+- **ticket**: the effective process for field × default × state; `hold` keeps ` #12`; insert, replace and
+  remove leave every other byte alone; newline and length refusals.
+- **ticketset**: `unattended` accepted in the first two states and refused in the other five; `regular`
+  accepted in all seven.
+- **move**: pickup writes the field only in the case of decision 3; every forward move refused while held;
+  hold from each of the seven states; hold from review with an empty and with a filled `## Review`; hold when
+  held; answer when not held; a question containing `→ DONE:` leaves the ticket's History status unchanged.
+  After each successful call `audit.Audit` reports no errors.
+- **board**: an unmarked tree renders as before; each mark; a terminal ticket in an unattended project has none.
+- **serve**: the question is shown and HTML-escaped.
+
+### Acceptance test
+
+1. `just build`, `just test`, `just lint` and `just docs-check` all pass.
+2. The CLI, in a throwaway install. The script stops at the first failed check and ends with `ALL OK`:
+
+```bash
+set -eu
+D=$(mktemp -d); cp pickle "$D/pickle-test"; cd "$D"; git init -q -b main
+./pickle-test install --in-tree --project demo >/dev/null
+p() { ./pickle-test "$@"; }
+no() { if "$@" >/dev/null 2>&1; then echo "should have been refused: $*"; exit 1; fi; }
+fill() { python3 -I - "$1" <<'PY'
+import glob, sys
+f = glob.glob(f"tickets/*/{sys.argv[1]}-*.md")[0]
+s = open(f).read()
+heads = ["Feature branch", "Prerequisite gate", "Confirmed design decisions", "Tasks",
+         "Acceptance test", "Docs update", "Finish"]
+plan = "\n\n".join("#" * 3 + f" {h}\n\nx" for h in heads)
+mark = "<!-- empty until refined; must meet the READY gate before moving to 2-ready/ -->"
+assert mark in s
+open(f, "w").write(s.replace(mark, plan))
+PY
+}
+# a project that sets nothing: no process line, no mark
+p ticket new "plain" --project demo; fill T-001
+p ticket move T-001 ready; p ticket move T-001 in-development
+no grep -rq '^process:' tickets/3-in-development
+no p ticket set T-001 --process unattended
+# a hold in development frees the slot and blocks pickup until it is answered
+p ticket hold T-001 'Keep issue #12 open?'
+grep -q '^hold: Keep issue #12 open?$' tickets/2-ready/T-001-*.md
+grep -q 'T-001 | \*\*held\*\* · plain' tickets/BOARD.md
+no p ticket hold T-001 'another question'
+no p ticket move T-001 in-development
+p ticket answer T-001 'yes'
+grep -q 'hold answered: "Keep issue #12 open?" — yes' tickets/2-ready/T-001-*.md
+no grep -q '^hold:' tickets/2-ready/T-001-*.md
+no p ticket answer T-001 'again'
+# a hold in review with nothing recorded yet
+p ticket move T-001 in-development; p ticket move T-001 in-review
+p ticket hold T-001 'Ship → DONE: or not?'
+ls tickets/5-rework/T-001-*.md
+p board audit
+# the project default reaches a ticket at pickup
+python3 -I -c 's=open("pickle.toml").read(); open("pickle.toml","w").write(s.replace("[commit]","process = \"unattended\"\n\n[commit]",1))'
+p board sync
+p ticket new "auto" --project demo; fill T-002
+p ticket move T-002 ready; p ticket move T-002 in-development
+grep -q '^process: unattended$' tickets/3-in-development/T-002-*.md
+p ticket set T-002 --process regular
+grep -q 'T-002 | \*\*regular\*\* · auto' tickets/BOARD.md
+p board audit; echo "ALL OK"
+```
+
+3. The skill, with real sessions in two separate throwaway installs (`install --in-tree --agent claude`) of a
+   small shell script that takes a name and a `--shout` flag. Commit everything first, then run
+   `claude -p "refine ticket T-001, unattended" --permission-mode acceptEdits --allowedTools
+   "Bash,Read,Edit,Write,Skill,Agent" --max-budget-usd 3 < /dev/null` in each:
+   - T-001 asks for a new `--quiet` flag. Expected: the ticket ends in `2-ready/`, at least one decision is
+     marked `(agent decision)`, no branch exists, and the reply asks nothing.
+   - T-001 asks to remove `--shout`. Expected: the ticket carries a `hold:` question and stays in `1-to-do/`.
+
+   Record both outcomes in the summary. If one fails, fix the wording of `unattended.md` and run it again.
+
+### Docs update (mandatory when user-facing)
+
+- `docs/user-manual/cli-reference.adoc`: sections for `ticket hold` and `ticket answer`; `--process` under
+  `ticket set`; under `ticket move`, the pickup write and the refusal while held; the overview table; and the
+  two lists of commands that write.
+- `docs/user-manual/configuration.adoc`: the `process` key.
+- `docs/user-manual/concepts/tickets.adoc`: `process` and `hold` in the frontmatter table, and the hold and
+  answer lines under `## History`.
+- `docs/user-manual/concepts/lifecycle.adoc`: a section *Regular and unattended brine* covering how to choose,
+  what a hold does, how to answer it, and how a plain trigger takes a ticket over. It says that nothing runs
+  sessions by itself yet, and that you push and merge. *Done ≠ merged* gets "in regular brine".
+- `docs/user-manual/concepts/agent-session-workflow.adoc`: one note on running a single phase with the
+  `, unattended` trigger, linking to that section.
+- `DESIGN.md` §6: the merge rule becomes "in regular brine".
+- `CHANGELOG.md`, `[Unreleased]` → `Added`: the process choice, `ticket hold` and `ticket answer`, and the
+  unattended triggers, each with `(T-153)`.
+- `README.md` does not change here. T-156 owns its line about pushing and merging.
+
+### Finish (mandatory)
+
+1. Acceptance test green; `just build`, `just test`, `just lint` and `just docs-check` clean.
+2. Run `graphify update .`.
+3. Summarise the files touched, the decisions made and anything deferred, with the outcome of both sessions in
+   acceptance step 3.
+4. Tidy the branch into a few atomic commits, for example `feat(config)` for the process choice, `feat(cli)`
+   for holds, `feat(serve)` for the marks, `feat(skill)` for the unattended mode and `docs` for the manual.
+   Suggested message for the main one:
+
+   ```
+   feat(cli): choose regular or unattended brine, and hold tickets (T-153)
+
+   A project or a ticket can be marked unattended. A held ticket leaves its WIP
+   slot and cannot move forward until its question is answered.
+   ```
+
+5. Commit locally, do not push, and move the ticket to `4-in-review/`.
+
+## Review
+
+<!-- empty until IN REVIEW -->
+
+## History
+
+- 2026-12-22 — created (TO DO). source: chat: build step 1 of `tickets/design/2026-12-22-unattended-brine.md`, filed at the user's request with the other three steps
+- 2026-12-22 — TO DO → READY: plan complete; hold and answer get their own verbs, two design gaps closed
