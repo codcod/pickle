@@ -504,3 +504,4 @@ cost: estimated L, actual L
 - 2026-12-22 — IN REVIEW → REWORK: review 3: 2 blocking findings (F24, F25); two-round limit reached
 - 2026-12-22 — REWORK → IN REVIEW: findings fixed
 - 2026-12-22 — IN REVIEW → DONE: review 4 clean; 3 non-blocking findings fixed inline
+- 2026-12-22 — merged to main (0674cbb, https://github.com/codcod/pickle/commit/0674cbb)
