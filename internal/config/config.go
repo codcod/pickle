@@ -99,6 +99,7 @@ type Config struct {
 	PayloadVersion string       `toml:"payload_version"`
 	ReviewAddendum string       `toml:"review_addendum,omitempty"`
 	Flow           string       `toml:"flow,omitempty"`
+	Process        string       `toml:"process,omitempty"`
 	Layout         string       `toml:"layout,omitempty"`
 	Commit         CommitPolicy `toml:"commit"`
 	Projects       []Project    `toml:"project"`
@@ -131,6 +132,22 @@ func (c *Config) FlowName() string {
 		return DefaultFlowName
 	}
 	return c.Flow
+}
+
+// The two legal values of the process key and of a ticket's process: field
+// (T-153). Regular brine stops for a human; unattended brine decides or holds.
+const (
+	ProcessRegular    = "regular"
+	ProcessUnattended = "unattended"
+)
+
+// ProcessName is the project's default process: the configured process key, or
+// ProcessRegular when unset — the same pattern as FlowName.
+func (c *Config) ProcessName() string {
+	if c.Process == "" {
+		return ProcessRegular
+	}
+	return c.Process
 }
 
 // CommitPolicy is the overarching commit policy.
@@ -302,6 +319,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Flow != "" && c.Flow != DefaultFlowName {
 		return fmt.Errorf("pickle.toml: flow %q is not a known flow (legal: %s)", c.Flow, DefaultFlowName)
+	}
+	if c.Process != "" && c.Process != ProcessRegular && c.Process != ProcessUnattended {
+		return fmt.Errorf("pickle.toml: process %q is not a known process (legal: %s, %s)", c.Process, ProcessRegular, ProcessUnattended)
 	}
 	if !utf8.ValidString(c.Layout) {
 		return errors.New("pickle.toml: layout is not valid UTF-8")
@@ -484,6 +504,9 @@ func (c *Config) Render() string {
 	}
 	if c.Flow != "" {
 		fmt.Fprintf(&b, "flow = %s\n", tomlQuote(c.Flow))
+	}
+	if c.Process != "" {
+		fmt.Fprintf(&b, "process = %s\n", tomlQuote(c.Process))
 	}
 	if c.Layout != "" {
 		fmt.Fprintf(&b, "layout = %s\n", tomlQuote(c.Layout))
