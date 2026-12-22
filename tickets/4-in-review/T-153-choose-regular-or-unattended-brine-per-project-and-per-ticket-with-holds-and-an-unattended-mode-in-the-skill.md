@@ -399,7 +399,7 @@ cost: estimated L, actual L
 - [x] Findings recorded with severity, class and disposition
 - [ ] Verdict: `5-rework/`; steps 7–9 run on the re-review
 
-### Rework fix record — round 1 (commits 0e80572..ff70348)
+### Rework fix record — round 1 (commits 6d888f9..e665e5c)
 
 - F1: `ticket hold` and `ticket answer` print usage for a help flag in the text position; test added.
 - F2: `procedure-rework.md` covers a ticket held before any finding; the manual says to ask for rework.
