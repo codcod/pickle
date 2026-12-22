@@ -16,7 +16,7 @@ therefore live out here where `pickle upgrade` will not overwrite them:
 - **Self-modify policy.** Never run `pickle install|upgrade|uninstall` against this repo from
   a feature branch: the binary is the artifact under development, and running WIP code against
   the repo's own `AGENTS.md`, `pickle.toml` and skill link is testing in production. Instead:
-  - Marker-block changes are made **by hand**, mirroring `install.go`'s `markerBlock()`, inside
+  - Marker-block changes are made **by hand**, mirroring `install.go`'s `MarkerBlock()`, inside
     the ticket's diff — so review catches them.
   - **Test installs go to a throwaway dir with the binary copied in, always renamed to
     `pickle-test`** (`D=$(mktemp -d) && cp pickle "$D/pickle-test" && cd "$D" &&
@@ -32,14 +32,15 @@ therefore live out here where `pickle upgrade` will not overwrite them:
     stamps `payload_version` in that mode — it refreshes everything else it owns — so `doctor`
     and `upgrade` agree by construction and `doctor` never sends you to the `upgrade` this
     policy forbids running from a feature branch.
-- **The foreign-workspace test** (T-098). Everything under `skill/` is read by projects that are
-  not pickle, in workspaces where this repo does not exist. Before shipping a sentence into the
-  payload, ask: *would this help a project that is not pickle?* Four shapes fail it — a **ticket
+- **The foreign-workspace test** (T-098). Everything the binary embeds (`skill/`, `agents/`,
+  `scaffold/`, `prompts/`) is read by projects that are not pickle, in workspaces where this
+  repo does not exist. Before shipping a sentence into the
+  payload, ask: *would this help a project that is not pickle?* Five shapes fail it — a **ticket
   id the reader is told to go and look up** (`tickets/6-done/T-090` is a well-formed path that
   means something else in their repo), a **count or claim drawn from a corpus they do not have**
-  ("13 header variants across the corpus" — whose?), **"this repo" meaning ours** (the
-  `field-use`/`self-host` split was once defined as "another project" versus "this repo's own
-  flow", which no foreign team can assign), and a **path that only resolves in pickle's own
+  ("13 header variants across the corpus" — whose?), **"this repo" meaning ours** (a class
+  defined as "this repo's own flow" is one no foreign team can assign), an **agent host's own
+  review command name** (a foreign project may run another host), and a **path that only resolves in pickle's own
   source tree** (`skill/resources/TEMPLATE.md` exists here; an installed workspace has
   `.agents/skills/brine/resources/TEMPLATE.md`) — the shape most easily missed, since it is
   neither a ticket id nor a first-person claim. Two uses of a ticket id stay legitimate, because
@@ -49,11 +50,10 @@ therefore live out here where `pickle upgrade` will not overwrite them:
   sentence stand on its own, or to phrase a path relative to the skill the reader is holding
   (`this skill's own resources/TEMPLATE.md`, not `skill/resources/TEMPLATE.md`). This is why the
   test lives here and not in the payload: a rule about how to write the payload, shipped inside
-  the payload, is the very defect it warns against. `payload_lint_test.go` (T-099) now enforces
-  the mechanical part of this paragraph: a ticket-lookup shape, a repo-only path, and the
-  first-person and invisible-evidence phrasings all fail `just test` before they reach review.
-  It also rejects one shape this paragraph does not list, an agent host's own review command name
-  (T-137): a foreign project may run another host.
+  the payload, is the very defect it warns against. `payload_lint_test.go` (T-099) enforces
+  the mechanical part of this paragraph: a ticket-lookup shape, a repo-only path, a host command
+  name, and the first-person and invisible-evidence phrasings all fail `just test` before they
+  reach review.
   But the test cannot judge what a sentence *means* — it can only match one of its five rules — so
   this paragraph stays the authority for the judgement call the test cannot make.
 - **Cite `tickets/NOTES.md` by heading, never by line number** — `NOTES.md § "Rejected outright, so
