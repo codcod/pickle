@@ -178,7 +178,7 @@ The prompts differ only in the trigger:
 
 Both continue with the same text: "Run `pickle` as `<work>/bin/pickle`. Use the brine skill in `<work>/skill/`, starting with its `SKILL.md`, not the
 copy in this repository. If you use the host's code-review tool, run it at level medium. This clone is
-complete: do not look for the project elsewhere. Print the full findings table at the end, and stop when the
+complete: do not look for the project elsewhere. Do not use the network. Print the full findings table at the end, and stop when the
 review is recorded."
 
 Redirect each session's stream to its own file in a results directory outside `<work>`, and save the clone's
@@ -287,3 +287,4 @@ against the new text.
 - 2026-12-22 — READY → IN DEVELOPMENT: picked up
 - 2026-12-22 — applicability gate: no blocking findings, 10 non-blocking; routing approved by the user. F10 (no spending limit per session) noted: the pilot shows what a limit should be
 - 2026-12-22 — plan amended inline: blind scoring tables, tighter isolation and void rules, streamed output instead of transcript files, the test `pickle` named by path, T-109 F2 reported with and without, pilot checks for rebase and full review, Task 6 skill export, T-115's board; model and effort pinned (`claude-opus-5-6`, `high`)
+- 2026-12-22 — plan amended inline: both prompts now say "Do not use the network", because the regular pilot session downloaded a fish build from GitHub, which decision 6 voids; both T-151 sessions are rerun so the setup stays equal, then the other 20 follow (approved by the user)
