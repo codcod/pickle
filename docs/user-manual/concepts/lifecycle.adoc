@@ -92,12 +92,12 @@ was impractical and traces the code path instead. The skill's
 A review gives every finding a *severity*:
 
 * *Blocking* — breaks the golden path, ships wrong behaviour, or contradicts a
-  locked decision. The ticket moves to `5-rework/`; only the listed findings
-  are fixed, on the same branch, then a *scoped* re-review verifies them — and
-  reads the diff that closed them, since a fix's own replacement text is the one
-  part of the branch nothing has audited yet. The fix pass records the commits it
-  made in the ticket's `## Review` so that diff is unambiguous; the review
-  protocol's step 1 states the mechanics. On an agent that can spawn
+  locked decision. The ticket moves to `5-rework/`; only the listed findings,
+  and any hold answer you gave since, are fixed on the same branch. A *scoped*
+  re-review then verifies them — and reads the diff that closed them, since a
+  fix's own replacement text is the one part of the branch nothing has audited
+  yet. The fix pass records the commits it made in the ticket's `## Review` so
+  that diff is unambiguous; the review protocol's step 1 states the mechanics. On an agent that can spawn
   sub-agents, implement, review, rework and re-review chain in one session,
   with independent reviewers spawned for the audits. The chain stops at publish
   approval, or after two rework rounds that still leave blocking findings
@@ -191,7 +191,7 @@ its content, and stated once rather than repeated across sections.
 
 == Done ≠ merged
 
-DONE records the review verdict. *Merging is always the human's* and may lag —
+DONE records the review verdict. *In regular brine, merging is always the human's* and may lag —
 a dependency counts as satisfied only once its code is actually on the base a
 new branch would fork from. When you merge, append a dated
 `merged to <base> (<MR ref>)` History line to the done ticket and run
@@ -204,3 +204,54 @@ what shipped. Keep the short SHA even when you add the link: the board's `merged
 capped at 120 runes, which a full commit URL can exceed, so the SHA is what still reads there
 — the ticket file keeps the whole line, and `pickle serve` renders it in full, as a clickable
 link.
+
+[#regular-and-unattended]
+== Regular and unattended brine
+
+A ticket follows one of two processes. In *regular* brine, the default, the agent
+stops for you: at open decisions, at the pickup gate, and before publishing. In
+*unattended* brine it decides and records the decision, or holds the ticket.
+
+=== Choosing
+
+* For the project: `process = "unattended"` in `pickle.toml` (<<configuration>>).
+* For one ticket: `pickle ticket set T-NNN --process unattended`, or ask the agent
+  to "make it a ticket, unattended". The field overrides the project default.
+
+A ticket can be switched to unattended only before pickup, and back to regular in
+any status. From pickup on, a ticket without a `process:` field is regular, so
+changing the project default does not touch a ticket in development or later. One
+that returns to `2-ready/` without the field follows the default again.
+
+The board and `pickle serve` mark tickets whose process differs from the project
+default. Changing `process` in `pickle.toml` can therefore change board rows, so
+run `pickle board sync` afterwards.
+
+=== Running one phase
+
+Add `, unattended` to a trigger, for example `implement ticket T-12, unattended`.
+The agent finishes that one phase without asking questions, then stops.
+`certify ticket T-12, unattended` runs a second full review that leaves the
+branch unchanged. Nothing starts these sessions by itself yet, and you push and
+merge.
+
+A trigger without the word takes an unattended ticket over: the agent first sets
+it to `regular`.
+
+=== Holds
+
+When a choice needs you, the ticket carries a question and the board marks it
+`held`. A held ticket cannot move forward, and does not fill a WIP slot. Answer
+with:
+
+----
+pickle ticket answer T-12 "keep the flag"
+----
+
+Then commit the bookkeeping and run the phase again. Keep `, unattended` on the
+trigger if the ticket should stay unattended, because a plain trigger turns it
+regular. After a hold during review the ticket is in `5-rework/`, so the phase to
+run is rework, for example `rework ticket T-12, unattended`. It applies your answer
+beside any open findings, and sends the ticket back to review even when nothing
+needs a code change.
+

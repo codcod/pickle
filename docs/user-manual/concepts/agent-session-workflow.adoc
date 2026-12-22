@@ -82,7 +82,8 @@ cheap.
 | New session, or the same one when a review chained into it; chains into
   its own re-review
 | Lighter for the fix; the re-review as above
-| The fix is scoped to the blocking findings. On an agent with sub-agents,
+| The fix is scoped to the blocking findings, and any hold answer you gave
+  since. On an agent with sub-agents,
   the session then runs the scoped re-review the same way, for at most two
   rework rounds per invocation, and stops at publish approval or at the cap.
 
@@ -108,6 +109,8 @@ cheap.
 * A chain never passes a human gate. Implement, review and rework run in one
   session, but it still stops at the review's publish approval, and after
   two rework rounds with blocking findings left. Merging stays yours.
+* To run a single phase without questions, end the trigger with `, unattended`
+  (<<regular-and-unattended>>). It does not chain into the next phase.
 * The pickup applicability gate (<<lifecycle>>) already asks for a *fresh
   sub-agent* to audit the plan's assumptions, free of the implementer's
   sunk-cost bias. That sub-agent is a good place to pin a lighter tier

@@ -6,7 +6,7 @@ current working directory (finding `pickle.toml` upward from it); nothing is
 ever written to `~/` or outside the project root.
 
 Commands that change an existing ticket tree (`ticket new`, `ticket move`,
-`ticket set`, `board sync`, `project add`, `project remove`) first take an exclusive lock,
+`ticket set`, `ticket hold`, `ticket answer`, `board sync`, `project add`, `project remove`) first take an exclusive lock,
 so two `pickle` commands — or a `pickle` command and `pickle serve` — cannot
 race each other. `pickle serve`, `pickle board state --json`
 (<<cmd-board-state>>), `pickle board decisions` (<<cmd-board-decisions>>) and
@@ -57,9 +57,15 @@ the same tree. Wait for it to finish, then try again.
 | `pickle ticket move T-NNN <status>`
 | Move the file + append History + regenerate the board, atomically.
 
-| `pickle ticket set T-NNN (--impact\|--complexity\|--cost\|--family\|--title) <value>`
+| `pickle ticket set T-NNN (--impact\|--complexity\|--cost\|--family\|--process\|--title) <value>`
 | Rewrite exactly one field (or, for `--title`, the title and the heading together);
   refuses unless nothing else in the file would change.
+
+| `pickle ticket hold T-NNN "<question>"`
+| Hold a ticket on an open question, freeing its WIP slot.
+
+| `pickle ticket answer T-NNN "<text>"`
+| Clear a hold and record question and answer in History.
 
 | `pickle board audit`
 | Check every ticket invariant + board freshness.
@@ -893,6 +899,9 @@ backward/abort:  in-development → ready,  ready → to-do,  (any non-terminal)
 
 `done` and `dropped` are terminal. Gates enforced before anything is written:
 
+* *Holds* — a held ticket (<<cmd-ticket-hold>>) makes no forward move. The refusal
+  names the question and the `ticket answer` command. Backward moves, `→ rework` and
+  `→ dropped` stay legal.
 * *Sign-off* — `--reason` is required for every backward move, every
   `→ rework`, and every `→ dropped`; the human running/approving the command
   is the sign-off, and the reason is recorded in History (and the
@@ -913,6 +922,10 @@ backward/abort:  in-development → ready,  ready → to-do,  (any non-terminal)
   before anything is written. An **advisory** row unmet (e.g. `## Outcome`)
   never refuses — `ticket move`'s own post-move `board audit` self-check
   (below) is what reports it, as a warning.
+
+Pickup also writes `process: unattended` into a ticket that has that process only
+from the project default (<<regular-and-unattended>>). A project that never sets
+`process` gets no new line.
 
 After applying, `ticket move` runs `board audit` as a self-check and fails
 loudly if the tree is no longer clean.
@@ -935,18 +948,18 @@ moved T-081: IN REVIEW → DONE  (tickets/6-done/T-081-example.md)
 == `pickle ticket set`
 
 ----
-pickle ticket set <T-NNN> (--impact V|--complexity V|--cost V|--family T-NNN|--title "<title>")
+pickle ticket set <T-NNN> (--impact V|--complexity V|--cost V|--family T-NNN|--process regular|unattended|--title "<title>")
 ----
 
 Rewrites exactly one field on an existing ticket — `impact`, `complexity`, `cost`,
-`family`, or `title` — and refuses unless every other line in the file would stay
+`family`, `process`, or `title` — and refuses unless every other line in the file would stay
 byte-for-byte identical. `depends-on:` is not settable this way: it is list-valued
-and gates pickup, so it stays a hand edit. Exactly one of the five flags must be
+and gates pickup, so it stays a hand edit. Exactly one of the six flags must be
 present; passing zero or more than one is refused before anything is read.
 
 The write is a targeted line replacement, never a full frontmatter re-render: it
 finds the one line for the named key and rewrites it (inserting a new `family:`
-line, immediately before `impact:`, when none exists yet), or — for `--title` —
+or `process:` line, immediately before `impact:`, when none exists yet), or — for `--title` —
 rewrites the frontmatter `title:` line and the `# T-NNN — …` heading together. A
 key this binary does not recognize is never touched, so it survives verbatim with
 no separate check. After computing the candidate text, the write refuses unless:
@@ -964,10 +977,14 @@ A few refusals are checked before any of the above is even attempted:
   already disagree — refused, since there is no way to know which of the two
   disagreeing values was the intended one.
 
+`--process unattended` is refused once a ticket has been picked up (any status
+after `2-ready/`, terminal ones included), because later states may depend on a
+branch that exists in one checkout only. `--process regular` works in every status.
+
 Setting a field to the value it already has is a no-op: nothing is written and
-`BOARD.md` is not regenerated. Otherwise, because every settable field renders on
-the board (a grade, the title, or a family grouping), a successful `set` always
-regenerates it, inside the same lock as the read-check-write:
+`BOARD.md` is not regenerated. Otherwise, because a settable field can change the
+board (a grade, the title, a family grouping or a process mark), a successful `set`
+always regenerates it, inside the same lock as the read-check-write:
 
 ----
 set T-042.impact: "medium" → "high"  (tickets/2-ready/T-042-example.md)
@@ -977,6 +994,36 @@ set T-042.impact: "medium" → "high"  (tickets/2-ready/T-042-example.md)
 A `--title` edit changes the frontmatter `title:` and the heading only — never the
 filename or its slug (rules §3 already allows a stale slug: it "may be tidied",
 not must be).
+
+[#cmd-ticket-hold]
+== `pickle ticket hold`
+
+----
+pickle ticket hold <T-NNN> "<question>"
+----
+
+Records an open question in the ticket's `hold:` field, with a dated History
+line. A ticket in `3-in-development/` moves to `2-ready/`, and one in
+`4-in-review/` moves to `5-rework/`, in the same write, so that a ticket waiting
+on you does not fill a WIP slot. In other statuses it stays where it is. A hold
+from review with nothing in `## Review` yet records that there, because
+`5-rework/` requires the section.
+
+The question is one line of at most 300 characters and is stored as written,
+except that `→` becomes `->` and quotes at either end are dropped when it is read back. `hold` is refused on a ticket that is already held
+and on a done or dropped one. The summary ends in a ready-to-paste `git add`,
+like `ticket move`.
+
+[#cmd-ticket-answer]
+== `pickle ticket answer`
+
+----
+pickle ticket answer <T-NNN> "<text>"
+----
+
+Removes `hold:` and records `hold answered: "<question>" — <text>` in History.
+The ticket stays in its status; move it on when you are ready. It is refused on a
+ticket that is not held.
 
 [#cmd-board-audit]
 == `pickle board audit`
@@ -1783,7 +1830,8 @@ regardless of which project a request is for.
 
 *It never writes.* No route creates, moves, rewrites or regenerates anything —
 not even a stale `BOARD.md`. `pickle ticket new`, `pickle ticket move`,
-`pickle ticket set` and `pickle board sync` remain the writers, so it is safe to leave the server
+`pickle ticket set`, `pickle ticket hold`, `pickle ticket answer` and
+`pickle board sync` remain the writers, so it is safe to leave the server
 running while you or an agent work on tickets — every read it does takes only
 a shared lock on the ticket tree, which never excludes another reader and
 never blocks behind a write for long (writes are quick, whole-tree

@@ -15,6 +15,13 @@ may change in any release.
 
 ### Added
 
+- Unattended brine, chosen per project (`process` in `pickle.toml`) or per ticket
+  (`process:` frontmatter, `pickle ticket set --process`). The board and `pickle serve` mark
+  tickets that differ from the project default (T-153).
+- `pickle ticket hold` and `pickle ticket answer`: hold a ticket on an open question. A held
+  ticket leaves its WIP slot and cannot move forward until answered (T-153).
+- The brine skill runs one phase without asking questions when a trigger ends in
+  `, unattended`, and adds "certify ticket T-NNN" (T-153).
 - The README has an "Is brine right for you?" section: when brine fits and when it does not,
   what it costs day to day, what `pickle install` adds, and how to leave.
 
