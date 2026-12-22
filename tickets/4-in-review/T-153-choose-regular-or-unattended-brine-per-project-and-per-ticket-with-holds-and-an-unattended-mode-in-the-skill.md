@@ -399,6 +399,16 @@ cost: estimated L, actual L
 - [x] Findings recorded with severity, class and disposition
 - [ ] Verdict: `5-rework/`; steps 7–9 run on the re-review
 
+### Rework fix record — round 1 (commits 0e80572..ff70348)
+
+- F1: `ticket hold` and `ticket answer` print usage for a help flag in the text position; test added.
+- F2: `procedure-rework.md` covers a ticket held before any finding; the manual says to ask for rework.
+- F3: the held check now applies to every plain trigger.
+- F4: "certify ticket T-NNN" routes to `unattended.md` §6 with or without the word.
+- Inline: F6, F9–F13 (F14 on `main`).
+
+`just build`, `test`, `lint`, `docs-check` and acceptance step 2 pass.
+
 ## History
 
 - 2026-12-22 — created (TO DO). source: chat: build step 1 of `tickets/design/2026-12-22-unattended-brine.md`, filed at the user's request with the other three steps
@@ -408,3 +418,4 @@ cost: estimated L, actual L
 - 2026-12-22 — acceptance step 3: both `claude -p` sessions met their expectation (`--quiet` ended in 2-ready with three `(agent decision)` marks and no branch; removing `--shout` set a `hold:` and stayed in 1-to-do)
 - 2026-12-22 — IN DEVELOPMENT → IN REVIEW: acceptance green
 - 2026-12-22 — IN REVIEW → REWORK: review 1: 4 blocking findings (F1-F4)
+- 2026-12-22 — REWORK → IN REVIEW: findings fixed
