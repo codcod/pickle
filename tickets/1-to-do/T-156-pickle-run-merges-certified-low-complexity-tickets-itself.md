@@ -1,0 +1,64 @@
+---
+id: T-156
+title: pickle run merges certified low-complexity tickets itself
+project: pickle
+depends-on: [T-155]
+spawned-by: []
+impact: medium-high
+complexity: medium
+cost: M-L
+---
+
+# T-156 — pickle run merges certified low-complexity tickets itself
+
+## Outcome
+
+After this ships, a project that sets `merge = "auto"` gets its certified low-complexity tickets merged
+without anyone watching, and a merge that breaks `main` is reverted. All other tickets still wait for you.
+
+## Description
+
+Build step 4 of unattended brine: `merge = "auto"` in `pickle run`.
+`tickets/design/2026-12-22-unattended-brine.md` owns the design, in *The certificate* and *Evidence before
+automatic merge*.
+
+### Not to be started before the evidence exists
+
+`depends-on:` cannot express this condition, so check it when refining and again at pickup:
+
+1. The replay in T-154 met its threshold: the certifying review finds at least as many recorded `correctness`
+   findings as a regular review.
+2. With `merge = "human"`, you merged 10 certified pull requests in a row at the certified commit. The count is
+   recorded in `tickets/retros/`.
+
+If either fails, this ticket stays in `1-to-do/`.
+
+### Scope
+
+- **Merge.** Only when `merge = "auto"`, the ticket is `complexity: low`, no protected path changed, and the
+  branch rules require at least one check. It uses `gh pr merge --match-head-commit <sha>`, so GitHub refuses
+  any other commit.
+- **Refusal.** `merge = "auto"` does not start when the probe shows that the sandbox can push or is signed in
+  to `gh`.
+- **Revert.** When the commands fail on `main` after the loop's own merge, it opens a revert pull request and
+  merges it once the commands pass on it. The ticket goes to `5-rework/` with a hold, and the run stops.
+- **README.** § *Is brine right for you?* says brine does not fit if "You want agents to push and merge on
+  their own". That line becomes wrong and changes here.
+
+### Expected use in this repository
+
+29 of the 119 done tickets were `complexity: low` and changed no protected path, so about a quarter would have
+merged automatically. Ten clean pull requests show, at 95% confidence, only that fewer than about 26% would
+have needed a change. A human still cuts every release.
+
+## Implementation Plan
+
+<!-- empty until refined; must meet the READY gate before moving to 2-ready/ -->
+
+## Review
+
+<!-- empty until IN REVIEW -->
+
+## History
+
+- 2026-12-22 — created (TO DO). source: chat: build step 4 of `tickets/design/2026-12-22-unattended-brine.md`, filed at the user's request with the other three steps

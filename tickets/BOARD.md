@@ -9,7 +9,7 @@ hand — edit the tickets. Hand-written planning notes live in [`NOTES.md`](NOTE
 **WIP limits (per child-project):**
 - `pickle`: `3-in-development/` ≤ 1 · `4-in-review/` ≤ 1
 
-Last updated: 2026-11-08
+Last updated: 2026-12-22
 
 ## IN DEVELOPMENT
 
@@ -45,9 +45,13 @@ Last updated: 2026-11-08
 
 | id | title | impact | complexity | cost | depends-on | family |
 |---|---|---|---|---|---|---|
+| T-153 | choose regular or unattended brine per project and per ticket, with holds and an unattended mode in the skill | high | high | L | [] |  |
+| T-155 | pickle run: take unattended tickets from the backlog to a certified pull request | high | high | L-XL | [T-153, T-154] |  |
 | T-075 | interoperate with rick: pickle owns the queue, rick owns per-ticket execution | high | high | XL | [] |  |
 | T-078 | draft rick Revise feedback in the browser for pasting into the agent TUI | medium | low | S | [T-077] | T-075 |
 | T-079 | amend rick artifacts in pickle serve: digest-CAS, atomic write, and a lifecycle-field guard | medium | high | L | [T-077] | T-075 |
+| T-156 | pickle run merges certified low-complexity tickets itself | medium-high | medium | M-L | [T-155] |  |
+| T-154 | replay the certifying review against past reviews before a loop relies on it | medium | medium | M | [T-153] |  |
 
 ## DONE
 
