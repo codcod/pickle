@@ -42,7 +42,7 @@ var requiredKeys = []string{"id", "title", "project", "depends-on", "spawned-by"
 // TestFrontmatterKeysMatchTemplate (T-040) checks both lists against
 // skill/resources/TEMPLATE.md, so drift between the audit and the authoring
 // guide fails in CI instead of in a user's project.
-var optionalKeys = []string{"family"}
+var optionalKeys = []string{"family", "process", "hold"}
 
 // maxHistoryEntryRunes bounds a status-transition or merge History line (T-040
 // D4). Measured over this repo's own 303 History entries (2026-08-01):
@@ -97,6 +97,9 @@ func Audit(root string, cfg *config.Config) Result {
 			if v := t.Front[k]; v != "" && !ticket.ValidGrade(k, v) {
 				r.errf("%s: illegal %s value %q (legal: single values or adjacent-pair ranges)", ref, k, v)
 			}
+		}
+		if v, ok := t.Front["process"]; ok && v != config.ProcessRegular && v != config.ProcessUnattended {
+			r.errf("%s: illegal process value %q (legal: %s, %s)", ref, v, config.ProcessRegular, config.ProcessUnattended)
 		}
 		if p := t.Project(); p == "" {
 			// missing-key already reported above

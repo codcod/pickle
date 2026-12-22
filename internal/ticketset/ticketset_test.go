@@ -181,3 +181,27 @@ func TestSetRefusesOnUnknownID(t *testing.T) {
 		t.Fatal("expected a refusal for a ticket id that does not exist")
 	}
 }
+
+// TestSetProcessByState: unattended only before pickup, regular everywhere
+// (T-153 decision 4). The ticket is placed in each state directly.
+func TestSetProcessByState(t *testing.T) {
+	for _, s := range flow.Default().States() {
+		for _, value := range []string{config.ProcessUnattended, config.ProcessRegular} {
+			root, cfg := newProject(t)
+			newTicket(t, root, cfg, "T-001", "Alpha")
+			from := filepath.Join(root, "tickets", "1-to-do", "T-001-alpha.md")
+			to := filepath.Join(root, "tickets", s.Dir, "T-001-alpha.md")
+			if err := os.Rename(from, to); err != nil {
+				t.Fatal(err)
+			}
+			_, err := Set(root, cfg, "T-001", "process", value)
+			allowed := value == config.ProcessRegular || s.Dir == "1-to-do" || s.Dir == "2-ready"
+			if (err == nil) != allowed {
+				t.Errorf("process %s in %s: err = %v, allowed = %v", value, s.Dir, err, allowed)
+			}
+			if err != nil && !strings.Contains(err.Error(), s.Name) {
+				t.Errorf("refusal does not name the state %s: %v", s.Name, err)
+			}
+		}
+	}
+}

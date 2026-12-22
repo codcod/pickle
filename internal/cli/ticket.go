@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/codcod/pickle/internal/board"
+	"github.com/codcod/pickle/internal/config"
 	"github.com/codcod/pickle/internal/flow"
 	"github.com/codcod/pickle/internal/lock"
 	"github.com/codcod/pickle/internal/move"
@@ -20,7 +22,7 @@ import (
 
 func runTicket(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: pickle ticket <new|move|set> ...")
+		fmt.Fprintln(os.Stderr, "usage: pickle ticket <new|move|set|hold|answer> ...")
 		return exitUsage
 	}
 	switch args[0] {
@@ -30,10 +32,16 @@ func runTicket(args []string) int {
 		return runTicketMove(args[1:])
 	case "set":
 		return runTicketSet(args[1:])
+	case "hold":
+		return runTicketNote(args[1:], ticketHoldUsage, "held", move.Hold)
+	case "answer":
+		return runTicketNote(args[1:], ticketAnswerUsage, "answered", move.Answer)
 	case "-h", "--help":
 		fmt.Println(ticketNewUsage)
 		fmt.Println(ticketMoveUsage)
 		fmt.Println(ticketSetUsage)
+		fmt.Println(ticketHoldUsage)
+		fmt.Println(ticketAnswerUsage)
 		return exitOK
 	default:
 		fmt.Fprintf(os.Stderr, "pickle ticket: unknown subcommand %q\n", args[0])
@@ -44,8 +52,42 @@ func runTicket(args []string) int {
 const (
 	ticketNewUsage  = `usage: pickle ticket new "<title>" --project <name> [--impact V --complexity V --cost V] [--spawned-by "T-NNN[,T-MMM]"] [--family T-NNN]`
 	ticketMoveUsage = `usage: pickle ticket move <T-NNN> <status> [--reason "<why>"]`
-	ticketSetUsage  = `usage: pickle ticket set <T-NNN> (--impact V|--complexity V|--cost V|--family T-NNN|--title "<title>")`
+	ticketSetUsage  = `usage: pickle ticket set <T-NNN> (--impact V|--complexity V|--cost V|--family T-NNN|--process regular|unattended|--title "<title>")`
+
+	ticketHoldUsage   = `usage: pickle ticket hold <T-NNN> "<question>"`
+	ticketAnswerUsage = `usage: pickle ticket answer <T-NNN> "<text>"`
 )
+
+// runTicketNote implements `ticket hold` and `ticket answer` (T-153): an id and
+// one quoted text, applied by the given internal/move operation.
+func runTicketNote(args []string, usage, verb string, op func(string, *config.Config, string, string) (move.Result, error)) int {
+	// A help flag in the text position would otherwise be stored as the question
+	// or the human's answer.
+	if len(args) != 2 || strings.HasPrefix(args[0], "-") || slices.Contains([]string{"-h", "--h", "-help", "--help"}, args[1]) {
+		fmt.Fprintln(os.Stderr, usage)
+		return exitUsage
+	}
+	cfg, code := loadConfig()
+	if code != exitOK {
+		return code
+	}
+	id := args[0]
+	res, err := op(cfg.Root(), cfg, id, args[1])
+	if err != nil {
+		return errf("%v", err)
+	}
+	if res.OldPath == "" {
+		fmt.Printf("%s %s: %s  (%s)\n", verb, id, res.To, res.Path)
+	} else {
+		fmt.Printf("%s %s: %s → %s  (%s)\n", verb, id, res.From, res.To, res.Path)
+		fmt.Printf("  removed  %s\n", res.OldPath)
+	}
+	fmt.Printf("  stage:   %s\n", stageLine(res.Path, res.OldPath))
+	for _, w := range res.Warnings {
+		fmt.Printf("  warning: %s\n", w)
+	}
+	return exitOK
+}
 
 func runTicketMove(args []string) int {
 	if len(args) < 2 || strings.HasPrefix(args[0], "-") || strings.HasPrefix(args[1], "-") {
@@ -95,7 +137,7 @@ func stageLine(newPath, oldPath string) string {
 }
 
 // runTicketSet implements `pickle ticket set` (T-102): exactly one of
-// --impact/--complexity/--cost/--family/--title must be present on the
+// --impact/--complexity/--cost/--family/--process/--title must be present on the
 // command line (decision 3) — checked via fs.Visit rather than a zero-value
 // check, since an explicitly empty flag value must still count as "present".
 // Validation is the same per-field validator `ticket new` already uses;
@@ -112,6 +154,7 @@ func runTicketSet(args []string) int {
 	complexity := fs.String("complexity", "", "new complexity grade")
 	cost := fs.String("cost", "", "new cost grade")
 	family := fs.String("family", "", "new umbrella ticket id")
+	process := fs.String("process", "", "regular or unattended (unattended only before pickup)")
 	title := fs.String("title", "", "new title")
 	if err := fs.Parse(args[1:]); err != nil {
 		return exitUsage
@@ -122,7 +165,7 @@ func runTicketSet(args []string) int {
 	}
 
 	valueByField := map[string]*string{
-		"impact": impact, "complexity": complexity, "cost": cost, "family": family, "title": title,
+		"impact": impact, "complexity": complexity, "cost": cost, "family": family, "process": process, "title": title,
 	}
 	// fs.Visit walks only flags actually named on the command line — an empty
 	// default (e.g. --title "") would otherwise be indistinguishable from not
@@ -135,7 +178,7 @@ func runTicketSet(args []string) int {
 		}
 	})
 	if len(touched) != 1 {
-		return errf("exactly one of --impact/--complexity/--cost/--family/--title is required (got %d)", len(touched))
+		return errf("exactly one of --impact/--complexity/--cost/--family/--process/--title is required (got %d)", len(touched))
 	}
 	field := touched[0]
 	value := *valueByField[field]
@@ -148,6 +191,10 @@ func runTicketSet(args []string) int {
 	case "family":
 		if !ticket.ValidID(value) {
 			return errf("--family: %q is not a ticket id (expected <PREFIX>-NNN, e.g. T-001)", value)
+		}
+	case "process":
+		if value != config.ProcessRegular && value != config.ProcessUnattended {
+			return errf("--process: %q is not a process (legal: %s, %s)", value, config.ProcessRegular, config.ProcessUnattended)
 		}
 	case "title":
 		if err := ticket.ValidateTitle(value); err != nil {

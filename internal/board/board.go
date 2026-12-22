@@ -185,12 +185,22 @@ func separatorRow(cols []string) string {
 
 // cellFor derives one cell's value from the ticket itself — never from a
 // previous board (D3: terminal cells come from History; D2: no branch cell).
-func cellFor(def *flow.Definition, t *ticket.Ticket, col string) string {
+func cellFor(def *flow.Definition, t *ticket.Ticket, col, processDefault string) string {
 	switch col {
 	case "id":
 		return t.ID
 	case "title":
-		return t.Front["title"]
+		// Marks lead, so the cell cap cannot cut them (T-153). A column of
+		// their own would change every row of every existing board.
+		marks := ""
+		question, process := t.Marks(def, processDefault)
+		if question != "" {
+			marks = "**held** · "
+		}
+		if process != "" {
+			marks += "**" + process + "** · "
+		}
+		return marks + t.Front["title"]
 	case "impact", "complexity", "cost":
 		return t.Front[col]
 	case "depends-on":
@@ -208,10 +218,10 @@ func cellFor(def *flow.Definition, t *ticket.Ticket, col string) string {
 	return ""
 }
 
-func renderRow(def *flow.Definition, t *ticket.Ticket, cols []string) string {
+func renderRow(def *flow.Definition, t *ticket.Ticket, cols []string, processDefault string) string {
 	cells := make([]string, len(cols))
 	for i, c := range cols {
-		cells[i] = sanitizeCell(cellFor(def, t, c))
+		cells[i] = sanitizeCell(cellFor(def, t, c, processDefault))
 	}
 	return "| " + strings.Join(cells, " | ") + " |"
 }
@@ -402,7 +412,7 @@ func Render(def *flow.Definition, tickets []*ticket.Ticket, cfg *config.Config, 
 			}
 			lines = append(lines, "", sub, "", headerRow(cols), separatorRow(cols))
 			for _, t := range group {
-				lines = append(lines, renderRow(def, t, cols))
+				lines = append(lines, renderRow(def, t, cols, cfg.ProcessName()))
 			}
 		}
 	}

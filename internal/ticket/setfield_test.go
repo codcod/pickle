@@ -3,6 +3,8 @@ package ticket
 import (
 	"strings"
 	"testing"
+
+	"github.com/codcod/pickle/internal/flow"
 )
 
 // wellFormed is a fixture whose frontmatter title and H1 agree exactly (the
@@ -281,5 +283,72 @@ func assertOnlyLinesDiffer(t *testing.T, before, after string, want int) {
 	}
 	if n != want {
 		t.Errorf("%d line(s) differ, want exactly %d", n, want)
+	}
+}
+
+// TestEffectiveProcess is field × project default × state (T-153 decision 2).
+func TestEffectiveProcess(t *testing.T) {
+	def := flow.Default()
+	for _, field := range []string{"", "regular", "unattended"} {
+		for _, dflt := range []string{"regular", "unattended"} {
+			for _, s := range def.States() {
+				tk := &Ticket{Dir: s.Dir, Front: map[string]string{"process": field}}
+				want := field
+				if want == "" {
+					want = "regular"
+					if s.Dir == "1-to-do" || s.Dir == "2-ready" {
+						want = dflt
+					}
+				}
+				if got := tk.Process(def, dflt); got != want {
+					t.Errorf("field %q default %q in %s: %q, want %q", field, dflt, s.Dir, got, want)
+				}
+			}
+		}
+	}
+}
+
+// TestHoldAndProcessLines: a question keeps " #…", and insert, replace and
+// remove touch no other byte.
+func TestHoldAndProcessLines(t *testing.T) {
+	held, err := SetHold(wellFormed, "Keep issue #12 open?")
+	if err != nil {
+		t.Fatalf("SetHold: %v", err)
+	}
+	if want := strings.Replace(wellFormed, "impact:", "hold: Keep issue #12 open?\nimpact:", 1); held != want {
+		t.Errorf("insert changed more than one line:\n%s", held)
+	}
+	if fm, _ := ParseFrontmatter(held); fm["hold"] != "Keep issue #12 open?" {
+		t.Errorf("hold reads back as %q", fm["hold"])
+	}
+	back, err := RemoveField(held, "hold")
+	if err != nil || back != wellFormed {
+		t.Errorf("remove did not restore the text: %v\n%s", err, back)
+	}
+	if _, err := RemoveField(wellFormed, "hold"); err == nil {
+		t.Error("removing an absent key succeeded")
+	}
+
+	un, err := SetField(wellFormed, "T-050", "process", "unattended")
+	if err != nil {
+		t.Fatalf("insert process: %v", err)
+	}
+	reg, err := SetField(un, "T-050", "process", "regular")
+	if err != nil || reg != strings.Replace(un, "process: unattended", "process: regular", 1) {
+		t.Errorf("replace process: %v\n%s", err, reg)
+	}
+	if _, err := SetField(wellFormed, "T-050", "hold", "x"); err == nil {
+		t.Error("hold must not be settable")
+	}
+}
+
+func TestValidateQuestion(t *testing.T) {
+	if err := ValidateQuestion(strings.Repeat("é", MaxQuestionRuneLen)); err != nil {
+		t.Errorf("question at the limit refused: %v", err)
+	}
+	for _, q := range []string{"", "  ", `""`, ` ' " `, "two\nlines", "a\u2028b", strings.Repeat("x", MaxQuestionRuneLen+1)} {
+		if err := ValidateQuestion(q); err == nil {
+			t.Errorf("question %q accepted", q)
+		}
 	}
 }

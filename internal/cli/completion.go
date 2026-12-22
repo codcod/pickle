@@ -50,7 +50,9 @@ func completionSpec() cmdSpec {
 		{name: "ticket", subs: []cmdSpec{
 			{name: "new", flags: []string{"--project", "--impact", "--complexity", "--cost", "--spawned-by", "--family"}},
 			{name: "move", flags: []string{"--reason"}, args: statuses},
-			{name: "set", flags: []string{"--impact", "--complexity", "--cost", "--family", "--title"}},
+			{name: "set", flags: []string{"--impact", "--complexity", "--cost", "--family", "--process", "--title"}},
+			{name: "hold"},
+			{name: "answer"},
 		}},
 		{name: "board", subs: []cmdSpec{
 			{name: "audit"},

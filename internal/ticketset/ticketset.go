@@ -102,6 +102,13 @@ func set(root string, cfg *config.Config, id, field, value string) (Result, erro
 		return res, nil // nothing to write, nothing to regenerate
 	}
 
+	// Later states may depend on a branch that exists only in one checkout, so
+	// a ticket can only be handed to unattended sessions before pickup (T-153).
+	if field == "process" && value == config.ProcessUnattended && !def.BeforePickup(t.Dir) {
+		st, _ := def.ByDir(t.Dir)
+		return res, fmt.Errorf("%s: cannot switch to unattended in %s: only a ticket not yet picked up can be switched, because later states may depend on a branch that exists in one checkout only", id, st.Name)
+	}
+
 	updated, err := ticket.SetField(t.Text, id, field, value)
 	if err != nil {
 		return res, fmt.Errorf("%s: %w", id, err)
