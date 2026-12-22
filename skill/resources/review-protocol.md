@@ -152,12 +152,16 @@ not apply (`checkStaleTicketBranch` is a no-op outside `in-tree`) — skip strai
   `## Description`,
   `## Implementation Plan` (its acceptance test, tasks, and confirmed decisions are the
   checklist for step 2), and `## History`.
-- If this is a scoped re-review (the ticket was previously in `tickets/5-rework/`), read the
-  existing `## Review` section first. The scope is the findings listed there, plus the diff that
-  closed them — not a re-audit of the whole feature from scratch. Read the new text or code the
-  fix pass wrote and audit it as you would any other new work, classing whatever you find from §5's
-  vocabulary, whether or not a listed finding names that ground: a fix's own replacement text is
-  the one part of the branch nothing has audited yet. Two mechanics:
+- When the last move into `5-rework/` was a hold (`IN REVIEW → REWORK: held: …`), this is a full
+  review, not a scoped one: the hold may have come before anything was read. Check too that each
+  `hold answered:` line was carried out.
+- Otherwise, if this is a scoped re-review (the ticket was previously in `tickets/5-rework/`), read the
+  existing `## Review` section first. The scope is the findings listed there, any `hold answered:`
+  History line newer than the last move into `5-rework/` (check that the answer was carried out),
+  plus the diff that closed them — not a re-audit of the whole feature from scratch. Read the new
+  text or code the fix pass wrote and audit it as you would any other new work, classing whatever
+  you find from §5's vocabulary, whether or not a listed finding names that ground: a fix's own
+  replacement text is the one part of the branch nothing has audited yet. Two mechanics:
   - **Getting the diff.** The fix pass records its commits in `## Review` under
     `### Rework fix record — round N (commit <sha>)` for a single commit — read that one with
     `git show <sha>` — or `(commits <tip before the fix>..<tip after>)` for several, which
@@ -414,11 +418,12 @@ not rewritten — the divergence between estimate and actual is the datum.
 ## 6. Move the ticket
 
 **6a. If any blocking finding exists:** move `tickets/4-in-review/T-NNN-*.md` →
-`tickets/5-rework/`; append a `## History` line. A fix pass ("rework ticket T-NNN" — see
-the skill's procedure) then addresses *only the listed findings* on the same branch, records the
-commits it produced in `## Review` (the rework fix record — §1), and moves
-the ticket back to `tickets/4-in-review/` (History line on each move); a scoped re-review
-verifies those findings *and reads the diff that closed them* (§1), then concludes via 6a/6b again.
+`tickets/5-rework/`; append a `## History` line. A fix pass ("rework ticket T-NNN" — see the skill's
+procedure) then addresses *only the listed findings* (and any hold answer given since this move) on
+the same branch, records the commits it produced in `## Review` (the rework fix record — §1), and
+moves the ticket back to `tickets/4-in-review/` (History line on each move); a scoped re-review
+verifies those findings and that answer *and reads the diff that closed them* (§1), then concludes
+via 6a/6b again.
 
 **6b. If there are no blocking findings** (zero, or only non-blocking with every one
 dispositioned): move `tickets/4-in-review/T-NNN-*.md` → `tickets/6-done/`; append a `## History`
@@ -505,7 +510,7 @@ filed per step 6c instead of taking a disposition.
   Only then push and create the merge request in that child-project's repo.
   Publishing follows the
   project's configured commit policy (default: never push a child-project or open a merge
-  request without approval); **merging is always the human's.**
+  request without approval); **in regular brine, merging is always the human's.**
 - **Overarching project** (tickets, board, bookkeeping): commit per the project's commit
   policy — may be automated, always with explicit pathspecs (`git add <paths>`, never
   `git add -A`/`.`) so deliberately-untracked material is never swept in. A commit that only

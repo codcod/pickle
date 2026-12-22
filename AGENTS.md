@@ -95,7 +95,7 @@ earns a **disposition** (rules §5), and most are resolved without a new ticket.
   - `pickle`: `3-in-development/` ≤ 1 · `4-in-review/` ≤ 1
 - **Commit policy.** Child-projects are **publish-gated**: local WIP commits are encouraged;
   **no push / no merge request without explicit user approval**; after approval, finalize
-  (squash or keep history) + push + open the MR — **merging is always the human's**.
+  (squash or keep history) + push + open the MR — **in regular brine, merging is always the human's**.
   Overarching bookkeeping (tickets, board, docs) may be committed automatically,
   always with **explicit pathspecs** (`git add <paths>`, never `git add -A`/`.`).
 - **Where commits land.** Code goes on the child's feature branch; **ticket and board

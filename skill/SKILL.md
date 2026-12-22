@@ -1,6 +1,6 @@
 ---
 name: brine
-description: Operate the brine ticket flow installed by the `pickle` CLI — one markdown ticket per feature, its status the directory it sits in, a generated BOARD.md index. Use when asked to "make it a ticket" (or "file a ticket"), "refine ticket T-NNN" (or "make it ready"), "implement ticket T-NNN", "rework ticket T-NNN", "validate ticket T-NNN" (or "review ticket T-NNN"), "audit the board", or move a ticket between statuses.
+description: Operate the brine ticket flow installed by the `pickle` CLI — one markdown ticket per feature, its status the directory it sits in, a generated BOARD.md index. Use when asked to "make it a ticket" (or "file a ticket"), "refine ticket T-NNN" (or "make it ready"), "implement ticket T-NNN", "rework ticket T-NNN", "validate ticket T-NNN" (or "review ticket T-NNN"), "certify ticket T-NNN", "audit the board", or move a ticket between statuses.
 ---
 
 # Brine
@@ -32,6 +32,8 @@ are the single source of truth — do not copy them into projects.
 - `resources/procedure-make-ticket.md`, `resources/procedure-rework.md`,
   `resources/procedure-audit-board.md` — the three less-frequent procedures, kept out of this
   file and read only when that procedure applies
+- `resources/unattended.md` — what changes when a trigger ends in `, unattended`; read it only
+  then, or to certify
 - `resources/other-projects.md` — finding a sibling project through a running `pickle serve`,
   and the rules for reading it (read-only, scoped, cited as dated prose)
 
@@ -49,6 +51,9 @@ hand-written planning prose lives in `tickets/NOTES.md` (created by `pickle inst
 - **"Validate ticket T-NNN"** (or "review ticket T-NNN" — synonyms) → *Procedure:
   validate a ticket*.
 - **"Audit the board"** → *Procedure: audit the board*.
+- **Any of these triggers ending in `, unattended`** → read `resources/unattended.md` first; it
+  replaces the stops for a human.
+- **"Certify ticket T-NNN"**, with or without `, unattended` → `resources/unattended.md` §6.
 - **"Compare with / look at / use <project> as a template"**, or a ticket citing a prefix no local
   child owns → read `resources/other-projects.md`.
 
@@ -158,6 +163,20 @@ WIP limits, and an optional per-child review addendum. Defaults:
 - **Every move** = move the file + one dated `## History` line, and the board regenerates.
   Prefer `pickle ticket move` — it does all of it atomically and enforces the state machine +
   per-child WIP.
+
+## A plain trigger on a held or unattended ticket
+
+A plain trigger is "refine", "implement", "rework" or "validate" without `, unattended`. Before the
+procedure, read the ticket from the base branch, make both checks below there, and commit what
+they change. A delegated reviewer (review protocol step 0) skips both.
+
+**Held** (the ticket has a `hold:` field, whatever its process): put the question to the user and
+record the reply with `pickle ticket answer` before going on.
+
+**Unattended:** a ticket's process is its `process:` field; without one, the `process` key of
+`pickle.toml` up to and including `2-ready/`, and `regular` from pickup on. When a plain trigger
+names a ticket whose process is unattended, run `pickle ticket set T-NNN --process regular` first
+and say so.
 
 ## Procedure: make it a ticket
 
@@ -281,7 +300,7 @@ run `pickle doctor` (the protocol's step 0a) before auditing. In short:
    child's repository to leak, so the check is skipped), push, and create the merge
    request in that child's repo, per
    the project's configured commit policy (default: never push a child or open an MR without
-   approval); **merging is always the human's**.
+   approval); **in regular brine, merging is always the human's**.
 5. Overarching-repo bookkeeping (ticket edits, moves, board) is committed per the project's
    commit policy (may be automated, explicit pathspecs only).
 

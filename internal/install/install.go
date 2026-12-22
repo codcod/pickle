@@ -1798,10 +1798,10 @@ func MarkerBlock(cfg *config.Config) string {
 
 	childPolicy := "Child-projects are **publish-gated**: local WIP commits are encouraged;\n" +
 		"  **no push / no merge request without explicit user approval**; after approval, finalize\n" +
-		"  (squash or keep history) + push + open the MR — **merging is always the human's**."
+		"  (squash or keep history) + push + open the MR — **in regular brine, merging is always the human's**."
 	if !cfg.Commit.ChildPublishGated {
 		childPolicy = "Child-projects are **not publish-gated**: commit and push as the work\n" +
-			"  needs, and open the merge request when it is ready — **merging is always the human's**."
+			"  needs, and open the merge request when it is ready — **in regular brine, merging is always the human's**."
 	}
 	overarching := "Overarching bookkeeping (tickets, board, docs) may be committed automatically,\n" +
 		"  always with **explicit pathspecs**"
