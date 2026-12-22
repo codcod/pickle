@@ -155,14 +155,17 @@ None. `depends-on:` is empty.
 - `internal/ticketset/ticketset.go`: refuse `process` = `unattended` when `BeforePickup` is false, after the
   existing no-op check. The message says why and names the ticket's state.
 - `internal/move/move.go`: extract the write, remove, regenerate and audit tail of `move()` into one helper,
-  keeping its partial-failure contract. Add the pickup write (decision 3) and the refusal of forward moves on
+  keeping its partial-failure contract. The helper removes the old file only when the path changed (otherwise
+  a hold that does not move, and every answer, would delete the ticket). Add the pickup write (decision 3) and the refusal of forward moves on
   a held ticket (decision 7).
 - `internal/move/hold.go` (new): `Hold` and `Answer`, each under `lock.WithExclusive`, reusing `sanitizeReason`
-  and the helper. Split `appendHistory` so that a plain note and a transition share the insertion code. Both
+  and the helper. The answer text goes through `sanitizeReason` too, and `ValidateQuestion` also rejects a
+  question that is empty once surrounding quotes and spaces are trimmed. Split `appendHistory` so that a plain note and a transition share the insertion code. Both
   refuse on duplicate frontmatter keys, as `ticket set` does.
 - `internal/cli/ticket.go`: `hold` and `answer` subcommands with usage strings, printing the same `stage:` line
   as `move` (with the removed path when the ticket moved). Add `--process` to `ticket set`, its usage string
-  and its "exactly one of" message.
+  and its "exactly one of" message. `process` joins `valueByField`, and the CLI accepts only `regular` or
+  `unattended`.
 - `internal/cli/cli.go` and `internal/cli/completion.go`: the usage text and the completion table.
   `TestCompletionSpecMatchesUsage` and `TestCompletionSpecMatchesHelpFlags` check both.
 
@@ -202,9 +205,11 @@ Write it for an agent that has read `SKILL.md` and is about to run one phase. Co
    split, or has nothing to build. The question names the options and a recommendation, and must be
    answerable without opening the code. Then stop.
 5. **After an answer.** Read the `hold answered:` line first. In `5-rework/`, when the answer needs no code
-   change, record `no commits this round — <why>` and move on to review.
+   change, record `no commits this round — <why>` and move on to review. In `2-ready/`, when a `feat/T-NNN-*` branch
+   already exists (the ticket was held in development), check it out and continue on it.
 6. **The certifying review.** Precondition: the ticket is in `4-in-review/`, and the last review was clean. Run
-   the protocol's steps 1 to 5 with these differences: read Outcome and Description first and the plan last;
+   the protocol's steps 1 to 5 with these differences: always read the whole branch diff, never a scoped
+   re-review; read Outcome and Description first and the plan last;
    treat an `(agent decision)` as a claim to test, while a human's decision still binds; use the host's
    code-review tool when there is one (the protocol's step 3, with angle 7 where the tool does not cover
    security), otherwise the angle hunt; every `correctness` finding blocks, whatever its severity; every
@@ -215,13 +220,17 @@ Write it for an agent that has read `SKILL.md` and is about to run one phase. Co
 
 #### Task 5 — The rest of the skill, and the marker block
 
-- `skill/SKILL.md`: list the new resource and the `, unattended` and "certify" triggers under *When to use*. Add
+- `skill/SKILL.md`: list the new resource and the `, unattended` and "certify" triggers under *When to use*, and
+  add "certify ticket T-NNN" to the `description` frontmatter. Add
   a short section before the procedures for a **plain trigger on an unattended ticket**. The agent reads the
   effective process (decision 2) from the ticket and `pickle.toml`. If it is unattended, it runs `pickle ticket
   set T-NNN --process regular` first and says so. If the ticket is held, it puts the question to the user and
   records the reply with `ticket answer` before going on.
 - `skill/resources/tickets-README.md`: §1 (the two History notes), §2 (held tickets do not move forward) and §3
   (`process` and `hold`, next to *Families*).
+- `skill/resources/review-protocol.md` §1: when the last move into `5-rework/` was a hold (`IN REVIEW →
+  REWORK: held:`), the next review is a full one, not a scoped re-review. Otherwise a hold set before any
+  finding would let the code pass unread.
 - `skill/resources/TEMPLATE.md`: commented-out `# process:` and `# hold:` lines.
   `TestFrontmatterKeysMatchTemplate` requires them.
 - In `SKILL.md`, `TEMPLATE.md`, `review-protocol.md` (step 9), `tickets-README.md` (§4 item 1) and both policy
@@ -242,9 +251,11 @@ Extend the existing test file of each package. Cover at least:
   remove leave every other byte alone; newline and length refusals.
 - **ticketset**: `unattended` accepted in the first two states and refused in the other five; `regular`
   accepted in all seven.
+- **cli**: `ticket set --process` refuses any other value.
 - **move**: pickup writes the field only in the case of decision 3; every forward move refused while held;
   hold from each of the seven states; hold from review with an empty and with a filled `## Review`; hold when
-  held; answer when not held; a question containing `→ DONE:` leaves the ticket's History status unchanged.
+  held; answer when not held; a question containing `→ DONE:` leaves the ticket's History status unchanged,
+  and so does an answer containing it; a question of only quotes and spaces is refused.
   After each successful call `audit.Audit` reports no errors.
 - **board**: an unmarked tree renders as before; each mark; a terminal ticket in an unattended project has none.
 - **serve**: the question is shown and HTML-escaped.
@@ -304,7 +315,9 @@ p board audit; echo "ALL OK"
 ```
 
 3. The skill, with real sessions in two separate throwaway installs (`install --in-tree --agent claude`) of a
-   small shell script that takes a name and a `--shout` flag. Commit everything first, then run
+   small shell script that takes a name and a `--shout` flag. Commit everything first. In each directory run
+   `mkdir bin && ln -s ../pickle-test bin/pickle` and prefix the command with `PATH="$PWD/bin:$PATH"`, so that
+   the session runs this build and not an installed `pickle`. Then run
    `claude -p "refine ticket T-001, unattended" --permission-mode acceptEdits --allowedTools
    "Bash,Read,Edit,Write,Skill,Agent" --max-budget-usd 3 < /dev/null` in each:
    - T-001 asks for a new `--quiet` flag. Expected: the ticket ends in `2-ready/`, at least one decision is
@@ -326,6 +339,8 @@ p board audit; echo "ALL OK"
   sessions by itself yet, and that you push and merge. *Done ≠ merged* gets "in regular brine".
 - `docs/user-manual/concepts/agent-session-workflow.adoc`: one note on running a single phase with the
   `, unattended` trigger, linking to that section.
+- `docs/user-manual/your-first-project.adoc`, *Merge it — yours*: "in regular brine, merging is always the
+  human's".
 - `DESIGN.md` §6: the merge rule becomes "in regular brine".
 - `CHANGELOG.md`, `[Unreleased]` → `Added`: the process choice, `ticket hold` and `ticket answer`, and the
   unattended triggers, each with `(T-153)`.
@@ -358,3 +373,4 @@ p board audit; echo "ALL OK"
 
 - 2026-12-22 — created (TO DO). source: chat: build step 1 of `tickets/design/2026-12-22-unattended-brine.md`, filed at the user's request with the other three steps
 - 2026-12-22 — TO DO → READY: plan complete; hold and answer get their own verbs, two design gaps closed
+- 2026-12-22 — plan amended inline: applicability gate, 2 blocking (a hold in review left the next review scoped to nothing; acceptance step 3 ran the installed pickle) and 6 small gaps, all fixed in the plan
