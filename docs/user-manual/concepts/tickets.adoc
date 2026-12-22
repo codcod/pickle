@@ -55,6 +55,14 @@ The single artifact everything flows through. Authored from the skill's
 | `spawned-by`
 | *Lineage* — the ticket(s) this one was born from (a review finding, an
   audit, a refinement split). Provenance only: it *never* gates anything.
+
+| `process`
+| Optional: `regular` or `unattended`, overriding `pickle.toml`
+  (<<regular-and-unattended>>).
+
+| `hold`
+| Present only while the ticket is held: the question it waits on. Written by
+  `pickle ticket hold`, removed by `pickle ticket answer`.
 |===
 
 While a ticket is unrefined, a grade may be an adjacent-pair range
@@ -103,5 +111,7 @@ Five sections, always in this order (the template is the authoring guide):
    `chat`) so the record says *how* the work was found, not only that it was;
    a `plan amended inline: <what changed and why>` line, required whenever the
    Implementation Plan is edited after the ticket leaves `2-ready/`; and the
-   human's merge record. Only transition and merge lines are held to a length
+   human's merge record. A hold writes `held: <question>` (as the reason of the
+   transition line when it moves the ticket), and an answer writes
+   `hold answered: "<question>" — <text>`. Only transition and merge lines are held to a length
    limit — the other two are free prose.

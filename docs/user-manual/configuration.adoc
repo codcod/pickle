@@ -50,6 +50,10 @@ Hand-edits are always preserved on load.
 * `flow` — the flow this project runs, read by `pickle flow show|list`
   (<<cmd-flow>>); defaults to `{flow}` when unset, currently the only legal
   value (`Config.Validate()` rejects any other).
+* `process` — `"regular"` or `"unattended"`: the default process for every ticket
+  (<<regular-and-unattended>>). Missing means `"regular"`; any other value is
+  rejected. A ticket's `process:` field overrides it. Run `pickle board sync` after
+  changing it, because the board marks tickets that differ.
 * `review_addendum` (optional) — a project-wide addendum layered *on top of — never
   instead of* — the skill's review protocol, applied before any per-child addendum; see
   <<lifecycle>> for how it's structured and when to add one.

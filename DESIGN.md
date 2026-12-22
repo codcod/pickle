@@ -186,7 +186,7 @@ writes them.
     Conventional Commit message** — `<type>[(<scope>)]: <description>` with the **ticket id in
     brackets at the end of the title**, e.g. `feat(review): add board scanner (T-42)`. Only
     **after the user approves** do you finalize + push the branch and **open the MR**;
-    **merging the MR is always the human's**.
+    **in regular brine, merging the MR is always the human's**.
 - **Extra review rules — layered addenda (shared + per-child, both applied).** The skill ships
   the generic `review-protocol.md`; projects layer extra checks on top, keyed to its step
   numbers (translator's `review-protocol.md` is the template). Two optional layers:
