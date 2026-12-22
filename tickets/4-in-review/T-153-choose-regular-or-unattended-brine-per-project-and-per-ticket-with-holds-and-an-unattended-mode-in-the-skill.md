@@ -430,6 +430,15 @@ cost: estimated L, actual L
 - [x] Host code-review tool over the fix diff, by the orchestrator; angle 7 delegated, no security finding
 - [x] Docs-readability pass: skipped, optional and not run
 
+### Rework fix record — round 2 (commits 787cdca..a12d77a)
+
+- F15: the manual keeps `, unattended` on the trigger when resuming a hold.
+- F16: a `hold answered:` line newer than the last move into `5-rework/` is in the rework scope.
+- F17: `--h` prints usage; test added.
+- Inline: F18–F23.
+
+`just build`, `test`, `lint`, `docs-check` and acceptance step 2 pass.
+
 ## History
 
 - 2026-12-22 — created (TO DO). source: chat: build step 1 of `tickets/design/2026-12-22-unattended-brine.md`, filed at the user's request with the other three steps
