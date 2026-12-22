@@ -20,11 +20,10 @@ Last updated: 2026-12-22
 
 ## IN REVIEW
 
-### pickle (1/1)
+### pickle (0/1)
 
 | id | title | depends-on |
 |---|---|---|
-| T-153 | choose regular or unattended brine per project and per ticket, with holds and an unattended mode in the skill | [] |
 
 ## REWORK
 
@@ -178,6 +177,7 @@ Last updated: 2026-12-22
 | T-150 | install takes --ticket-prefix and the marker block renders the configured prefix instead of a hardcoded T-NNN | yes — merged to main (PR #110, f108a57, https://github.com/codcod/pickle/commit/f108a57) |
 | T-151 | pickle completion bash¦zsh¦fish prints a shell completion script | yes — merged to main (PR #111, d616dd3, https://github.com/codcod/pickle/commit/d616dd3) |
 | T-152 | install refusal names the defaulted child; purge refuses on .DS_Store | yes — merged to main (739280c, https://github.com/codcod/pickle/commit/739280c) |
+| T-153 | choose regular or unattended brine per project and per ticket, with holds and an unattended mode in the skill | no — publish-gated |
 
 ## DROPPED
 

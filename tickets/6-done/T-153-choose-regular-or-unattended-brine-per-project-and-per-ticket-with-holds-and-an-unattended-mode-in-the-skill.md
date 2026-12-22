@@ -468,6 +468,27 @@ was run again with this build and both sessions met their expectation: `--quiet`
 with three `(agent decision)` marks and no branch; removing `--shout` set a `hold:` and stayed in
 `1-to-do/`.
 
+Review 4, 2026-12-22, scoped to the round 3 fix diff (`95dcad0`). F24 and F25 closed; no blocking
+finding.
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F26 | non-blocking | spec-unclear | fixed inline | the full review that follows a review hold was not told to check that the answer was carried out | `review-protocol.md` §1, hold bullet | check each `hold answered:` line |
+| F27 | non-blocking | spec-unclear | fixed inline | the new §6a sentence can be read as the hold answer recording the commits | `review-protocol.md` §6a | parenthesise the answer |
+| F28 | non-blocking | stale-xref | fixed inline | the manual still said a rework covers blocking findings only | `agent-session-workflow.adoc` | add the hold answer |
+
+Dispositions: fixed inline 3 (F26–F28, commit d19a7da), folded 0, noted 0, new ticket 0.
+cost: estimated L, actual L
+
+- [x] Delegated (step 0), none discarded; `./pickle doctor` clean (step 0a)
+- [x] Implementation audit: build, test, lint, docs-check and acceptance step 2 pass (`ALL OK`); step 3 was run by the authoring session in round 3 (both outcomes as expected) and not repeated by the reviewer
+- [x] Host code-review tool at low over the fix diff, by the orchestrator, no finding; angle 7 delegated, no security finding
+- [x] Consistency and documentation audits (steps 4, 4a): F28
+- [x] Docs-readability pass: skipped, optional and not run
+- [x] Governing documents: `DESIGN.md` updated on the branch; the design document's status line stays true until the merge
+- [x] Impact sweep: F5 is already recorded in T-155; nothing changes for T-154 or T-156
+- [x] Verdict: no blocking finding, `6-done/`
+
 ## History
 
 - 2026-12-22 — created (TO DO). source: chat: build step 1 of `tickets/design/2026-12-22-unattended-brine.md`, filed at the user's request with the other three steps
@@ -482,3 +503,4 @@ with three `(agent decision)` marks and no branch; removing `--shout` set a `hol
 - 2026-12-22 — REWORK → IN REVIEW: findings fixed
 - 2026-12-22 — IN REVIEW → REWORK: review 3: 2 blocking findings (F24, F25); two-round limit reached
 - 2026-12-22 — REWORK → IN REVIEW: findings fixed
+- 2026-12-22 — IN REVIEW → DONE: review 4 clean; 3 non-blocking findings fixed inline
