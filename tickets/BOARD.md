@@ -13,10 +13,11 @@ Last updated: 2026-12-22
 
 ## IN DEVELOPMENT
 
-### pickle (0/1)
+### pickle (1/1)
 
 | id | title | depends-on |
 |---|---|---|
+| T-153 | choose regular or unattended brine per project and per ticket, with holds and an unattended mode in the skill | [] |
 
 ## IN REVIEW
 
@@ -38,7 +39,6 @@ Last updated: 2026-12-22
 
 | id | title | impact | complexity | cost | depends-on | family |
 |---|---|---|---|---|---|---|
-| T-153 | choose regular or unattended brine per project and per ticket, with holds and an unattended mode in the skill | high | high | L | [] |  |
 
 ## TO DO (impact order, per child)
 
