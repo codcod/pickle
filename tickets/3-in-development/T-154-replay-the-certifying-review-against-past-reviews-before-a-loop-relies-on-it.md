@@ -113,20 +113,26 @@ git checkout -b feat/T-154-certifying-review
    2026-12-22.
 3. **Both reviews get the same setup.** Same model, same effort, same host tool level, same tool permissions
    and the same skill text. Pin the model ID and effort on the command line and write them in the report. Do
-   not change them after the pilot; if they must change, rerun everything.
+   not change them after the pilot; if they must change, rerun everything. Pinned by the user on 2026-12-22:
+   `claude-opus-5-6` at effort `high`.
 4. **The skill under test is today's, not the clone's.** Export `skill/` from one `main` commit to a directory
    outside the clones and have each prompt name that directory. Record the commit. A clone's own `skill/` is
-   the code under review.
+   the code under review. Task 6 exports from its feature-branch commit instead, and only
+   `resources/unattended.md` may differ from the first export.
 5. **Each session gets its own clone, with no remote.** It holds `base` as `main` and `tip` as the feature
    branch, and nothing later.
 6. **A session that reached outside is void.** If its transcript, sub-agents included, shows it reading the
-   real checkout, GitHub or the web, discard the session and run it again in a new clone. List each void run
-   in the report.
+   real checkout, GitHub or the web, discard the session and run it again in a new clone. The same holds for
+   another session's clone, or any `curl`, `wget`, `git clone`, `git fetch` or `git ls-remote` on a URL. Under
+   `<work>` a session may read only its own clone, `<work>/skill` and `<work>/bin`. The denied tools are a
+   first line only; this search decides. List each void run in the report.
 7. **A recorded finding counts as found only when a row names the same wrong behaviour in the same place and
    classes it `correctness`.** Any severity counts, for both reviews. A bug that was seen but classed otherwise is a
    miss, listed separately as "seen, not classed".
 8. **Scoring does not know which review wrote a table.** The tables are given neutral names before scoring,
-   and the mapping is opened only after every score is written down.
+   and the mapping is opened only after every score is written down. Severity and disposition can give the
+   review away, so a scoring table keeps only id, class, description and evidence, without wording that names
+   the review. A fresh sub-agent that is not told the mapping does the scoring.
 9. **At most one change to the certifying review.** Any change is a general rule and never mentions a replayed
    bug, since the same corpus judges it again. If the second replay also misses the threshold, stop and ask
    the user.
@@ -138,12 +144,13 @@ git checkout -b feat/T-154-certifying-review
 Write `tickets/retros/<today>-t154-replay.sh`, with the corpus table as data and the work directory as an
 argument. For one ticket and one review it:
 
-1. creates `<work>/<T-NNN>-<review>-<run>/` with `git init -b main`, fetches `base` by SHA from the real
+1. creates `<work>/<T-NNN>-<review>-<run>/` with `git init -b main`, sets `core.logAllRefUpdates false` (a
+   reflog would name the real checkout), fetches `base` by SHA from the real
    checkout with `--no-tags` and resets `main` to it, then fetches `refs/replay/T-NNN` into
    `feat/T-NNN-<slug>`, taking the slug from the ticket's filename; adds no remote and deletes
    `.git/FETCH_HEAD`;
-2. runs `pickle board sync` on `main` and commits `BOARD.md` if it changed (the older boards of T-074, T-099 and
-   T-109 render differently under today's binary);
+2. runs `pickle board sync` on `main` and commits `BOARD.md` if it changed (the older boards of T-074, T-099,
+   T-109 and T-115 render differently under today's binary);
 3. checks out the feature branch, checks that `go build` works, and fails if the fix commit is present.
 
 Fix commits to check for: T-074 `a25a53e`, T-099 `bd459ce`, T-102 `4999999`, T-109 `6421c95`, T-115 `92a8456`,
@@ -161,7 +168,7 @@ claude -p "<prompt>" --model <pinned id> --effort <pinned level> \
   --setting-sources project --strict-mcp-config --permission-mode acceptEdits \
   --allowedTools Bash Read Edit Write Skill Agent \
   --disallowedTools WebFetch WebSearch "Bash(gh:*)" \
-  --output-format json
+  --output-format stream-json --verbose --forward-subagent-text
 ```
 
 The prompts differ only in the trigger:
@@ -169,20 +176,32 @@ The prompts differ only in the trigger:
 - certifying: `certify ticket T-NNN, unattended`
 - regular: `validate ticket T-NNN`
 
-Both continue with the same text: "Use the brine skill in `<work>/skill/`, starting with its `SKILL.md`, not the
+Both continue with the same text: "Run `pickle` as `<work>/bin/pickle`. Use the brine skill in `<work>/skill/`, starting with its `SKILL.md`, not the
 copy in this repository. If you use the host's code-review tool, run it at level medium. This clone is
 complete: do not look for the project elsewhere. Print the full findings table at the end, and stop when the
 review is recorded."
 
-Save the JSON result and the clone's committed `## Review` section per session. Then search the session's
-transcript files, sub-agents included, for the real checkout's path, `gh ` commands and `github.com`
-fetches, and mark hits void (decision 6). A mention in the project's own docs or in a Go import path is not a hit.
+Redirect each session's stream to its own file in a results directory outside `<work>`, and save the clone's
+committed `## Review` section beside it. The stream replaces the host's transcript files, which an agent may
+not be allowed to read. Then search the stream, sub-agents included, for the reads decision 6 forbids: the
+real checkout's path, `gh ` commands, `github.com` fetches, other sessions' clones and network commands. Mark
+hits void. A mention in the project's own docs or in a Go import path is not a hit.
 
 #### Task 3 — Pilot
 
 Run both reviews on T-151, the smallest corpus entry. Check that each session read `<work>/skill/SKILL.md`, that each
 ran the host tool, that the certifying session read `resources/unattended.md`, and that both left a findings
-table. Tell the user the cost and duration of the two sessions and what 20 more would come to, and wait for a
+table. Check also that:
+
+- the stream contains the tool calls of sub-agents; if not, the user runs the search on the transcript files;
+- the `pickle` that ran was `<work>/bin/pickle`;
+- the certifying session did a full review, although `certify` assumes an earlier clean one. If it did not, add
+  one neutral sentence to both prompts and rerun the pilot;
+- the certifying session left the branch tip where it was. `pickle doctor` advises a rebase in the clones of
+  T-074, T-099, T-102, T-109, T-115 and T-126; the regular review may follow it, and the report names any
+  certifying session that did.
+
+Tell the user the cost and duration of the two sessions and what 20 more would come to, and wait for a
 go-ahead. If nothing in the setup changed, the pilot's results count as run 1 for T-151.
 
 #### Task 4 — Replay and score
@@ -199,6 +218,8 @@ Write `tickets/retros/<today>-t154-replay.md`:
 - the verdict against the threshold, first;
 - model, effort, tool level, Claude Code version, skill commit, dates, cost;
 - a table of 20 rows: finding, certifying result, regular result, per run;
+- the totals with and without T-109 F2 (20 and 19 findings): that bug was in the skill text, and the skill
+  under test already contains its fix. If the two verdicts differ, ask the user;
 - every miss with one line on why, where the transcript shows it;
 - extra `correctness` findings that are in neither the recorded table nor the ticket's later rounds,
   counted per review and marked as unverified;
@@ -212,7 +233,8 @@ Save the raw tables as `tickets/retros/<today>-t154-replay-tables.md`. Commit al
 Read the misses the regular review did not share, and change `skill/resources/unattended.md` §6 on the feature
 branch (decision 9). The text ships to other projects, so it must pass the foreign-workspace test in
 `CLAUDE.md`. Repeat the certifying reviews on all 11 branches, for as many runs as the first replay had, and
-compare with the regular totals already measured. Add the result to the report.
+compare with the regular totals already measured. Use the same model, effort and Claude Code version; if one
+has changed, rerun the regular reviews too. Add the result to the report.
 
 ### Acceptance test
 
@@ -262,3 +284,6 @@ against the new text.
 
 - 2026-12-22 — created (TO DO). source: chat: build step 2 of `tickets/design/2026-12-22-unattended-brine.md`, filed at the user's request with the other three steps
 - 2026-12-22 — TO DO → READY: plan complete: 11 branches, 20 findings, regular review as comparator, repeat if within 2
+- 2026-12-22 — READY → IN DEVELOPMENT: picked up
+- 2026-12-22 — applicability gate: no blocking findings, 10 non-blocking; routing approved by the user. F10 (no spending limit per session) noted: the pilot shows what a limit should be
+- 2026-12-22 — plan amended inline: blind scoring tables, tighter isolation and void rules, streamed output instead of transcript files, the test `pickle` named by path, T-109 F2 reported with and without, pilot checks for rebase and full review, Task 6 skill export, T-115's board; model and effort pinned (`claude-opus-5-6`, `high`)

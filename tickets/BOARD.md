@@ -13,10 +13,11 @@ Last updated: 2026-12-22
 
 ## IN DEVELOPMENT
 
-### pickle (0/1)
+### pickle (1/1)
 
 | id | title | depends-on |
 |---|---|---|
+| T-154 | replay the certifying review against past reviews before a loop relies on it | [T-153] |
 
 ## IN REVIEW
 
@@ -38,7 +39,6 @@ Last updated: 2026-12-22
 
 | id | title | impact | complexity | cost | depends-on | family |
 |---|---|---|---|---|---|---|
-| T-154 | replay the certifying review against past reviews before a loop relies on it | medium | medium | L | [T-153] |  |
 
 ## TO DO (impact order, per child)
 
