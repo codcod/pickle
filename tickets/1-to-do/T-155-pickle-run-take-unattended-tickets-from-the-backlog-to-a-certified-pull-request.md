@@ -48,6 +48,9 @@ Version 1 covers the `in-tree` layout, Claude Code, GitHub and one ticket at a t
 
 ### To settle before refinement ends
 
+- **A started ticket can become unattended again (T-153 review, F5).** A ticket picked up as regular has no
+  `process:` field. After a hold or a move back to `2-ready/` it follows the project default, so a default
+  changed in the meantime hands it to the loop although its branch may exist in one checkout only.
 - **Where the loop runs.** The design proposes your own machine for version 1. GitHub Actions would replace
   part of the trust boundary, so the plan cannot be written before you decide.
 - **Protected paths.** The design assumes that a change to brine's own rules always waits for your merge.
@@ -73,3 +76,4 @@ Version 1 covers the `in-tree` layout, Claude Code, GitHub and one ticket at a t
 ## History
 
 - 2026-12-22 — created (TO DO). source: chat: build step 3 of `tickets/design/2026-12-22-unattended-brine.md`, filed at the user's request with the other three steps
+- 2026-12-22 — folded in F5 from the T-153 review: a started ticket returning to `2-ready/` follows the project default again

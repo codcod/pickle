@@ -367,7 +367,37 @@ p board audit; echo "ALL OK"
 
 ## Review
 
-<!-- empty until IN REVIEW -->
+Review 1, 2026-12-22, of `main...feat/T-153-unattended-mode` at 7cc4939.
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F1 | blocking | correctness | — | `ticket hold`/`answer` with `--help` changes the ticket; `answer` clears a real hold and records `--help` as the human's answer | reproduced: `held T-002: TO DO`, `hold: --help`, then `hold answered: "--help" — --help`; `runTicketNote` checks only the id for a leading `-` | print usage for a help flag |
+| F2 | blocking | spec-unclear | — | a ticket held from review cannot be resumed as documented: the manual says "run the phase again", validate refuses `5-rework/`, and regular rework has no path when no finding was recorded | `lifecycle.adoc` § Holds; `procedure-rework.md` step 2; only `unattended.md` §5 has the no-commit path | say that a review hold resumes with rework, and give `procedure-rework.md` that path |
+| F3 | blocking | spec-unclear | — | a plain trigger on a held ticket whose process is regular never raises the question: the step sits under the unattended-ticket section, and `, unattended` does not write `process:` | `skill/SKILL.md`, section "A plain trigger on an unattended ticket" | make the held check apply to every plain trigger |
+| F4 | blocking | spec-unclear | — | "certify ticket T-NNN" without `, unattended` is advertised in the skill description but has no procedure, so an agent may run a normal validate and ask to publish | `skill/SKILL.md` description and *When to use* | route the plain form to `unattended.md` §6 |
+| F5 | non-blocking | correctness | folded T-155 | a picked-up ticket that returns to `2-ready/` with no `process:` field follows the project default again, so a later default change can turn started work unattended (follows decisions 2 and 3) | reproduced: hold after `process = "unattended"` was added, next pickup wrote `process: unattended` | T-155 decides before the loop can act on it |
+| F6 | non-blocking | docs-gap | fixed inline | the manual says changing the project default does not touch work in progress, which F5 makes false | `lifecycle.adoc` § Choosing | narrow the sentence |
+| F7 | non-blocking | correctness | noted | a 300-rune question full of `→` doubles when sanitised and exceeds the History warning limit (decision 5's rationale) | reproduced: `History entry 2026-12-22 is 630 runes (limit 400)` | validate after sanitising |
+| F8 | non-blocking | correctness | noted | after a review hold is answered, the REWORK "open findings" cell still shows `held: <question>` until the next move | `Answer` adds a note line; the cell reads the last transition's reason | skip an answered `held:` reason |
+| F9 | non-blocking | docs-gap | fixed inline | the second list of writing commands (under `pickle serve`) omits `ticket hold` and `ticket answer` | `cli-reference.adoc` | add both |
+| F10 | non-blocking | stale-xref | fixed inline | "every settable field renders on the board" is no longer true of `process` | `cli-reference.adoc` under `ticket set` | reword |
+| F11 | non-blocking | docs-gap | fixed inline | changing `process` in `pickle.toml` changes board rows, so `board audit` errors until `board sync`; undocumented | board marks read the project default | say to run `pickle board sync` |
+| F12 | non-blocking | docs-gap | fixed inline | the manual says a question is stored as written, but a quote at either end is dropped on read | `parseFrontmatter` quote trim (decision 5) | add the clause |
+| F13 | non-blocking | spec-unclear | fixed inline | the take-over step runs `ticket set` before the procedures switch to the base branch | `skill/SKILL.md`; rules §0 already requires the base branch | say "on the base branch" |
+| F14 | non-blocking | stale-xref | fixed inline | the design document still says "proposal, nothing built" | `tickets/design/2026-12-22-unattended-brine.md` | update the status line |
+
+Dispositions: fixed inline 7 (F6, F9–F14), folded 1 (F5 → T-155), noted 2 (F7, F8), new ticket 0.
+cost: estimated L, actual L
+
+- [x] Reviewer independence (step 0): delegated; none of the delegated findings discarded
+- [x] In-tree stale-branch check (step 0a): branch rebased, `./pickle doctor` 0 errors, 0 warnings
+- [x] Implementation audit: `just build`, `test`, `lint`, `docs-check` and acceptance step 2 re-run by the delegated reviewer (`ALL OK`); step 3 was run by the authoring session only and not repeated
+- [x] Correctness hunt (step 3): host code-review tool at high, run by the orchestrator (no findings discarded); angle 7 by the delegated reviewer, no security finding
+- [x] Consistency audit (step 4)
+- [x] Documentation audit (step 4a): F6, F9–F12
+- [x] Docs-readability pass (step 4b): skipped, optional and not run
+- [x] Findings recorded with severity, class and disposition
+- [ ] Verdict: `5-rework/`; steps 7–9 run on the re-review
 
 ## History
 
@@ -377,3 +407,4 @@ p board audit; echo "ALL OK"
 - 2026-12-22 — READY → IN DEVELOPMENT: picked up
 - 2026-12-22 — acceptance step 3: both `claude -p` sessions met their expectation (`--quiet` ended in 2-ready with three `(agent decision)` marks and no branch; removing `--shout` set a `hold:` and stayed in 1-to-do)
 - 2026-12-22 — IN DEVELOPMENT → IN REVIEW: acceptance green
+- 2026-12-22 — IN REVIEW → REWORK: review 1: 4 blocking findings (F1-F4)

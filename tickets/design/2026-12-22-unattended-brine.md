@@ -1,6 +1,6 @@
 # Unattended brine
 
-Status: proposal, nothing built.
+Status: step 1 of the build (T-153) is in review; no loop exists yet.
 
 A ticket goes through one of two processes. **Regular brine** is today's flow, unchanged and the default.
 **Unattended brine** needs no human between filing the ticket and a certified PR, unless the ticket is held.
