@@ -439,6 +439,22 @@ cost: estimated L, actual L
 
 `just build`, `test`, `lint`, `docs-check` and acceptance step 2 pass.
 
+Review 3, 2026-12-22, scoped to the round 2 fix diff `787cdca..a12d77a`. F15 and F17 closed; F16 closed in `procedure-rework.md` step 2 only.
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F24 | blocking | spec-unclear | — | `unattended.md` §5 sends a reworked ticket back to review when the *answer* needs no code change, even with blocking findings still open; it overrides the regular step | `unattended.md` §5 last bullet against `procedure-rework.md` step 2; traced by reading | require that neither the answer nor an open finding needs a change, or point to step 2 |
+| F25 | blocking | spec-unclear | — | a hold answer can still be dropped: step 2 puts it in scope, but step 3 fixes "only the listed findings", step 5 records only findings, and a scoped re-review checks only findings and diff (raised from the delegated reviewer's non-blocking, as F16 was) | `procedure-rework.md` steps 3 and 5; `review-protocol.md` §1 and §6a | name the answer in steps 3 and 5 and in the scoped re-review's scope; check the same wording in `tickets-README.md` §5 and `lifecycle.adoc` |
+
+Dispositions: fixed inline 0, folded 0, noted 0, new ticket 0.
+cost: estimated L, actual L
+
+- [x] Delegated (step 0), none discarded; `./pickle doctor` clean; build, test, lint, docs-check and acceptance step 2 pass
+- [x] Host code-review tool over the fix diff, by the orchestrator; angle 7 delegated, no security finding
+- [ ] Acceptance step 3 not repeated since the later skill wording changes
+- [x] Docs-readability pass: skipped, optional and not run
+- Two rework rounds used in this session, so it stops here.
+
 ## History
 
 - 2026-12-22 — created (TO DO). source: chat: build step 1 of `tickets/design/2026-12-22-unattended-brine.md`, filed at the user's request with the other three steps
@@ -451,3 +467,4 @@ cost: estimated L, actual L
 - 2026-12-22 — REWORK → IN REVIEW: findings fixed
 - 2026-12-22 — IN REVIEW → REWORK: review 2: 3 blocking findings (F15-F17)
 - 2026-12-22 — REWORK → IN REVIEW: findings fixed
+- 2026-12-22 — IN REVIEW → REWORK: review 3: 2 blocking findings (F24, F25); two-round limit reached
