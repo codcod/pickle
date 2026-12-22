@@ -403,7 +403,7 @@ func (h *handler) ticket(w http.ResponseWriter, r *http.Request) {
 	}
 	tickets := h.load()
 	reports := buildRickReports(h.opts.Cfg, h.opts.Root)
-	view, ok := buildTicket(flow.ForName(h.opts.Cfg.FlowName()), tickets, id, h.opts.BasePath, reports)
+	view, ok := buildTicket(flow.ForName(h.opts.Cfg.FlowName()), tickets, id, h.opts.BasePath, reports, h.opts.Cfg.ProcessName())
 	if !ok {
 		http.NotFound(w, r)
 		return

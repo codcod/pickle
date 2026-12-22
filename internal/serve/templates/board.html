@@ -39,6 +39,8 @@
   <a class="tid" href="{{.BasePath}}/t/{{.ID}}">{{.ID}}</a>
   <a class="ticket-title" href="{{.BasePath}}/t/{{.ID}}">{{.Title}}</a>
   {{template "grades" .}}
+  {{if .ProcessMark}}<span class="rick-badge">{{.ProcessMark}}</span>{{end}}
+  {{if .Hold}}<span class="rick-badge hold-badge">held</span> <span class="reason">{{.Hold}}</span>{{end}}
   {{if .RickPending}}<span class="rick-badge">rick {{.RickPending}} pending</span>{{end}}
   {{if .DependsOn}}<span class="edge">depends on {{template "idlist" (idListOf .BasePath .DependsOn .States)}}</span>{{end}}
   {{if .SpawnedBy}}<span class="edge muted">from {{template "idlist" (idListOf .BasePath .SpawnedBy .States)}}</span>{{end}}

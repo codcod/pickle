@@ -1522,3 +1522,28 @@ func TestArtifactPageMarksDoneIDs(t *testing.T) {
 		t.Errorf("artifact page missing %q:\n%s", want, body)
 	}
 }
+
+// TestHoldAndProcessShown: the board row and the ticket page carry T-153's two
+// marks, with the question escaped.
+func TestHoldAndProcessShown(t *testing.T) {
+	root := newTree(t, fixture{dir: "1-to-do", id: "T-001", title: "idea", impact: "high",
+		history: []string{"- 2026-07-20 — created (TO DO). source: test"}})
+	path := filepath.Join(root, "tickets", "1-to-do", "T-001-slug.md")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Replace(string(b), "impact:", "process: unattended\nhold: keep <b> or #12?\nimpact:", 1)
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h := newHandler(t, root)
+	for _, page := range []string{"/", "/t/T-001"} {
+		body := get(t, h, page).Body.String()
+		for _, want := range []string{"keep &lt;b&gt; or #12?", "unattended", "held"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s: missing %q", page, want)
+			}
+		}
+	}
+}

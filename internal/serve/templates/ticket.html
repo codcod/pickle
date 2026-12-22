@@ -9,6 +9,8 @@
   <dl class="meta">
     <dt>status</dt><dd>{{.Status}}</dd>
     <dt>project</dt><dd>{{.Project}}</dd>
+    <dt>process</dt><dd>{{.Process}}</dd>
+    {{if .Question}}<dt>held</dt><dd>{{.Question}}</dd>{{end}}
     <dt>grades</dt><dd>{{template "grades" .}}</dd>
     <dt>depends on</dt><dd>{{if .DependsOn}}{{template "idlist" (idListOf .BasePath .DependsOn .States)}}{{else}}—{{end}}</dd>
     <dt>blocks</dt><dd>{{if .Blocks}}{{template "idlist" (idListOf .BasePath .Blocks .States)}}{{else}}—{{end}}</dd>

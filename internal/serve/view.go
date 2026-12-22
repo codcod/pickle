@@ -43,6 +43,10 @@ type Entry struct {
 	Reason     string // last transition's reason (the board's DROPPED/REWORK cell)
 	Merged     string // merge History line, "" when unmerged
 	File       string // filename, for orientation
+	// Hold and ProcessMark are the board's two marks (T-153): the open question,
+	// and the effective process when it differs from the project default.
+	Hold        string
+	ProcessMark string
 	// Search is the lowercased "<id> <title>", precomputed so the board
 	// page's search box (T-104) is a dumb substring test in JS against a
 	// server-supplied attribute, rather than duplicating case-folding and
@@ -173,7 +177,7 @@ type BoardView struct {
 // board.Sort-ordered, with its WIP count/limit when the status is WIP-limited
 // — the one grouping rule both the active-state lanes and the remaining
 // sections share (T-104), so it is written once rather than twice.
-func stateChildGroup(def *flow.Definition, tickets []*ticket.Ticket, st flow.State, p config.Project, wip map[string]map[string]int, byID map[string]*ticket.Ticket, basePath string, reports map[string]rickstatus.Report, states IDStates) ChildGroup {
+func stateChildGroup(def *flow.Definition, tickets []*ticket.Ticket, st flow.State, p config.Project, wip map[string]map[string]int, byID map[string]*ticket.Ticket, basePath string, reports map[string]rickstatus.Report, states IDStates, processDefault string) ChildGroup {
 	var group []*ticket.Ticket
 	for _, t := range tickets {
 		if t.Dir == st.Dir && t.Project() == p.Name {
@@ -189,7 +193,7 @@ func stateChildGroup(def *flow.Definition, tickets []*ticket.Ticket, st flow.Sta
 		}
 	}
 	for _, t := range group {
-		cg.Entries = append(cg.Entries, newEntry(def, t, st.Name, basePath, reports, states))
+		cg.Entries = append(cg.Entries, newEntry(def, t, st.Name, basePath, reports, states, processDefault))
 	}
 	return cg
 }
@@ -223,7 +227,7 @@ func buildBoard(def *flow.Definition, tickets []*ticket.Ticket, cfg *config.Conf
 	for _, p := range cfg.Projects {
 		row := ChildRow{Child: p.Name}
 		for _, st := range active {
-			cg := stateChildGroup(def, tickets, st, p, wip, byID, basePath, reports, states)
+			cg := stateChildGroup(def, tickets, st, p, wip, byID, basePath, reports, states, cfg.ProcessName())
 			row.Lanes = append(row.Lanes, Lane{
 				Status: st.Name, Entries: cg.Entries, Count: cg.Count, Limit: cg.Limit,
 			})
@@ -239,7 +243,7 @@ func buildBoard(def *flow.Definition, tickets []*ticket.Ticket, cfg *config.Conf
 		}
 		section := Section{Status: st.Name}
 		for _, p := range cfg.Projects {
-			cg := stateChildGroup(def, tickets, st, p, wip, byID, basePath, reports, states)
+			cg := stateChildGroup(def, tickets, st, p, wip, byID, basePath, reports, states, cfg.ProcessName())
 			section.Total += cg.Count
 			section.Children = append(section.Children, cg)
 		}
@@ -261,7 +265,8 @@ func buildBoard(def *flow.Definition, tickets []*ticket.Ticket, cfg *config.Conf
 	return view
 }
 
-func newEntry(def *flow.Definition, t *ticket.Ticket, statusName, basePath string, reports map[string]rickstatus.Report, states IDStates) Entry {
+func newEntry(def *flow.Definition, t *ticket.Ticket, statusName, basePath string, reports map[string]rickstatus.Report, states IDStates, processDefault string) Entry {
+	hold, processMark := t.Marks(def, processDefault)
 	title := t.Front["title"]
 	reason, merged := ticket.LastHistoryReason(def, t.Text), ticket.MergeLine(def, t.Text)
 	return Entry{
@@ -282,6 +287,8 @@ func newEntry(def *flow.Definition, t *ticket.Ticket, statusName, basePath strin
 		ReasonHTML:  linkifyWith(reason, states),
 		MergedHTML:  linkifyWith(merged, states),
 		File:        filepath.Base(t.Path),
+		Hold:        hold,
+		ProcessMark: processMark,
 		RickPending: rickPendingCount(reports[t.Project()].For(t.ID)),
 		BasePath:    basePath,
 		States:      states,
@@ -300,11 +307,13 @@ type TicketView struct {
 	Members   []string // tickets whose family names this one (this ticket is their umbrella)
 	History   []ticket.HistoryEntry
 	Artifacts []ArtifactView // this ticket's rick artifacts, grouped/effective-flagged (T-077)
+	Process   string         // effective process (T-153)
+	Question  string         // open question, shown even on a terminal ticket
 }
 
 // buildTicket assembles one ticket's page. all is the whole tree, needed for the
 // reverse edges. It returns false when the id is unknown, so the handler can 404.
-func buildTicket(def *flow.Definition, all []*ticket.Ticket, id, basePath string, reports map[string]rickstatus.Report) (TicketView, bool) {
+func buildTicket(def *flow.Definition, all []*ticket.Ticket, id, basePath string, reports map[string]rickstatus.Report, processDefault string) (TicketView, bool) {
 	var found *ticket.Ticket
 	for _, t := range all {
 		if t.ID == id {
@@ -322,7 +331,9 @@ func buildTicket(def *flow.Definition, all []*ticket.Ticket, id, basePath string
 	}
 	states := buildIDStates(def, all)
 	view := TicketView{
-		Entry:     newEntry(def, found, statusName, basePath, reports, states),
+		Entry:     newEntry(def, found, statusName, basePath, reports, states, processDefault),
+		Process:   found.Process(def, processDefault),
+		Question:  found.Hold(),
 		History:   ticket.HistoryEntries(def, found.Text),
 		Artifacts: buildArtifacts(reports[found.Project()], id, basePath),
 	}
