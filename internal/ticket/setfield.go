@@ -38,14 +38,14 @@ import (
 // SettableFields lists the frontmatter/heading fields `pickle ticket set`
 // may change. depends-on: is deliberately absent — it is list-valued and
 // gates pickup, out of scope for a single-value surgical edit.
-var SettableFields = []string{"impact", "complexity", "cost", "family", "title"}
+var SettableFields = []string{"impact", "complexity", "cost", "family", "process", "title"}
 
 // SetField returns text with field rewritten to value, or a refusal error
 // naming what went wrong. id is the ticket's id — used only by the title
 // path, to find its one legal `# <id> — …` heading line.
 func SetField(text, id, field, value string) (string, error) {
 	switch field {
-	case "impact", "complexity", "cost", "family":
+	case "impact", "complexity", "cost", "family", "process":
 		return setFrontmatterLine(text, field, value)
 	case "title":
 		return setTitleAndHeading(text, id, value)
@@ -84,11 +84,40 @@ func findFrontmatterKeyLine(lines []string, closeAt int, key string) int {
 	return target
 }
 
+// optionalFields are the keys setFrontmatterLine may add when they are absent.
+var optionalFields = []string{"family", "process", "hold"}
+
+// SetHold returns text with the hold: field set to question. hold is not a
+// SettableField: only `ticket hold` writes it, because it also moves the ticket.
+func SetHold(text, question string) (string, error) {
+	return setFrontmatterLine(text, "hold", question)
+}
+
+// RemoveField returns text without key's frontmatter line, refusing unless
+// only that line is gone and the result parses without the key.
+func RemoveField(text, key string) (string, error) {
+	lines := strings.Split(text, "\n")
+	closeAt, ok := frontmatterBounds(lines)
+	if !ok {
+		return "", fmt.Errorf("no frontmatter block")
+	}
+	at := findFrontmatterKeyLine(lines, closeAt, key)
+	if at == -1 {
+		return "", fmt.Errorf("frontmatter has no %q key to remove", key)
+	}
+	result := strings.Join(slices.Delete(slices.Clone(lines), at, at+1), "\n")
+	fm, dupes, ok := parseFrontmatter(result)
+	if _, still := fm[key]; !ok || len(dupes) > 0 || still {
+		return "", fmt.Errorf("could not remove %s cleanly; remove it by hand", key)
+	}
+	return result, nil
+}
+
 // setFrontmatterLine rewrites key's line to "key: value". impact, complexity
 // and cost are required keys (Scaffold always writes them) and must already
 // have a line to rewrite — a missing one means the ticket is already
-// malformed, and this refuses rather than guessing where to add it. family
-// is optional (T-059): when absent, a new "family: value" line is inserted
+// malformed, and this refuses rather than guessing where to add it. The
+// optionalFields may be absent: a new "key: value" line is then inserted
 // immediately before "impact:", mirroring Scaffold's own key order
 // (internal/ticket/ticket.go's Scaffold).
 func setFrontmatterLine(text, key, value string) (string, error) {
@@ -109,7 +138,7 @@ func setFrontmatterLine(text, key, value string) (string, error) {
 			return "", fmt.Errorf("setting %s would touch more than the one intended line; refusing", key)
 		}
 	} else {
-		if key != "family" {
+		if !slices.Contains(optionalFields, key) {
 			return "", fmt.Errorf("frontmatter has no %q key to set (a required key can only be missing on an already-malformed ticket)", key)
 		}
 		impactAt := findFrontmatterKeyLine(lines, closeAt, "impact")

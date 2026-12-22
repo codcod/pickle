@@ -22,6 +22,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/codcod/pickle/internal/config"
 	"github.com/codcod/pickle/internal/flow"
 )
 
@@ -49,6 +50,55 @@ func (t *Ticket) Base() string { return strings.TrimSuffix(filepath.Base(t.Path)
 
 // Project is the project: frontmatter value.
 func (t *Ticket) Project() string { return t.Front["project"] }
+
+// Process is the ticket's effective process (T-153): its process: field, else
+// projectDefault up to pickup, else regular.
+func (t *Ticket) Process(def *flow.Definition, projectDefault string) string {
+	if p := t.Front["process"]; p != "" {
+		return p
+	}
+	if def.BeforePickup(t.Dir) {
+		return projectDefault
+	}
+	return config.ProcessRegular
+}
+
+// Hold is the open question the ticket is held on, or "" when it is not held.
+func (t *Ticket) Hold() string { return t.Front["hold"] }
+
+// Marks is what the board and the dashboard flag on a ticket: its open
+// question, and its effective process when that differs from the project
+// default. A terminal ticket carries no marks.
+func (t *Ticket) Marks(def *flow.Definition, projectDefault string) (question, process string) {
+	if st, _ := def.ByDir(t.Dir); st.Terminal {
+		return "", ""
+	}
+	if p := t.Process(def, projectDefault); p != projectDefault {
+		process = p
+	}
+	return t.Hold(), process
+}
+
+// MaxQuestionRuneLen keeps a hold's History line under the audit's length warning.
+const MaxQuestionRuneLen = 300
+
+// ValidateQuestion checks a hold question: one non-empty line of at most
+// MaxQuestionRuneLen runes. Quotes and spaces at either end are trimmed by the
+// frontmatter read, so a question of only those would not be a hold at all.
+func ValidateQuestion(q string) error {
+	switch {
+	case strings.Trim(q, " \t\"'") == "":
+		return errors.New("question is empty")
+	case strings.ContainsAny(q, lineBreaks):
+		return errors.New("question may not contain newlines")
+	case utf8.RuneCountInString(q) > MaxQuestionRuneLen:
+		return fmt.Errorf("question exceeds %d runes", MaxQuestionRuneLen)
+	}
+	return nil
+}
+
+// lineBreaks are the characters a single-line frontmatter value may not carry.
+const lineBreaks = "\n\r\u0085\u2028\u2029"
 
 // IDShapePattern is the bare id-shape regex fragment shared by every site
 // that spells out a ticket id's shape: an uppercase-led prefix of uppercase
@@ -317,7 +367,7 @@ func parseFrontmatter(text string) (fm map[string]string, dupes []string, ok boo
 			continue
 		}
 		key, val := m[1], m[2]
-		if key != "title" { // titles may legitimately contain '#'
+		if key != "title" && key != "hold" { // titles and hold questions may legitimately contain '#'
 			val = inlineHash.ReplaceAllString(val, "")
 		}
 		if _, seen := fm[key]; seen && !dupeSeen[key] {
@@ -868,7 +918,7 @@ func ValidateTitle(title string) error {
 		// an unsluggable title like "###" still reaches that fallback, by design.
 		return errors.New("title is empty")
 	}
-	if strings.ContainsAny(title, "\n\r\u0085\u2028\u2029") {
+	if strings.ContainsAny(title, lineBreaks) {
 		return errors.New("title may not contain newlines (it is written into the frontmatter, the heading and a board cell)")
 	}
 	if utf8.RuneCountInString(title) > MaxTitleRuneLen {

@@ -938,3 +938,39 @@ func TestTruncateRace(t *testing.T) {
 		t.Errorf("%d truncated/partial read(s), e.g.: %s", len(readErrs), readErrs[0])
 	}
 }
+
+// TestRenderMarks covers T-153 decision 10. TestRenderGolden already pins that a
+// tree with no process or hold renders as before.
+func TestRenderMarks(t *testing.T) {
+	root := t.TempDir()
+	fm := func(id, title, extra string) string {
+		return strings.Replace(ticketBody(id, title, "high", created), "impact:", extra+"impact:", 1)
+	}
+	mkTicket(t, root, "1-to-do", "T-001", "a", fm("T-001", "Plain", ""))
+	mkTicket(t, root, "1-to-do", "T-002", "b", fm("T-002", "Held", "hold: why?\n"))
+	mkTicket(t, root, "1-to-do", "T-003", "c", fm("T-003", "Auto", "process: unattended\n"))
+	mkTicket(t, root, "1-to-do", "T-004", "d", fm("T-004", "Both", "process: unattended\nhold: why?\n"))
+	mkTicket(t, root, "3-in-development", "T-005", "e", fm("T-005", "Started", ""))
+	mkTicket(t, root, "6-done", "T-006", "f", fm("T-006", "Shipped", "hold: why?\n"))
+
+	cfg := testCfg()
+	got := Render(testDef, loadTree(t, root), cfg, "2026-07-26")
+	for _, want := range []string{
+		"| T-001 | Plain |", "| T-002 | **held** · Held |", "| T-003 | **unattended** · Auto |",
+		"| T-004 | **held** · **unattended** · Both |", "| T-005 | Started |", "| T-006 | Shipped |",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+
+	cfg.Process = config.ProcessUnattended
+	got = Render(testDef, loadTree(t, root), cfg, "2026-07-26")
+	for _, want := range []string{
+		"| T-001 | Plain |", "| T-003 | Auto |", "| T-005 | **regular** · Started |", "| T-006 | Shipped |",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("unattended project: missing %q in:\n%s", want, got)
+		}
+	}
+}

@@ -6,6 +6,9 @@ project: <child-project name>   # which registered child-project this ticket tar
 depends-on: []              # hard dependencies only (other T-NNN ids, any child-project); [] if none
 spawned-by: []              # lineage only — ticket(s) this was born from; [] if none; NEVER gates pickup
 # family: T-NNN             # optional single umbrella id (same child); groups pickup order on the board; NEVER gates; omit if none
+# process: unattended       # optional: overrides pickle.toml's process (regular|unattended); omit to follow the project
+# The open question of a held ticket. `pickle ticket hold` writes it and `pickle ticket answer` clears it:
+# hold: <question>
 impact: critical|high|medium|low
 complexity: high|medium|low
 cost: S|M|L|XL               # implementation effort — see tickets/README.md §3
@@ -66,7 +69,7 @@ local base** —
 `git fetch origin <base> && git diff --name-only origin/<base>...HEAD | grep '^tickets/'` must
 print nothing, or push `origin <base>` first (rules §0 explains why, and why the default
 `umbrella` layout has nothing to check here) — then push and open the
-merge request — **merging is always the human's.**
+merge request — **in regular brine, merging is always the human's.**
 
 > **Project configuration wins.** The branch name above uses the flow's default prefixes
 > (`feat/`, `T`); the commit policy stated is also a default. The project's `AGENTS.md` /

@@ -564,3 +564,19 @@ func TestBrineStatesMatchShippedRules(t *testing.T) {
 		}
 	}
 }
+
+// TestBeforePickupAndHoldTarget pins T-153's two derived facts for every state.
+func TestBeforePickupAndHoldTarget(t *testing.T) {
+	def := Default()
+	before := map[string]bool{"1-to-do": true, "2-ready": true}
+	target := map[string]string{"3-in-development": "2-ready", "4-in-review": "5-rework"}
+	for _, s := range def.States() {
+		if got := def.BeforePickup(s.Dir); got != before[s.Dir] {
+			t.Errorf("BeforePickup(%s) = %v, want %v", s.Dir, got, before[s.Dir])
+		}
+		got, ok := def.HoldTarget(s.Dir)
+		if got.Dir != target[s.Dir] || ok != (target[s.Dir] != "") {
+			t.Errorf("HoldTarget(%s) = %q, %v, want %q", s.Dir, got.Dir, ok, target[s.Dir])
+		}
+	}
+}

@@ -1738,3 +1738,32 @@ func TestConcurrentTicketNewGetsDistinctIDs(t *testing.T) {
 		t.Errorf("board audit reported errors after concurrent creates:\n%s", auditOut)
 	}
 }
+
+// TestTicketHoldAnswerAndProcess drives T-153's CLI surface end to end.
+func TestTicketHoldAnswerAndProcess(t *testing.T) {
+	newProject(t)
+	run := func(want int, args ...string) {
+		t.Helper()
+		var got int
+		var stderr string
+		captureStdout(t, func() {
+			stderr = captureStderr(t, func() { got = Run(os.DirFS(repoRoot), "test", args) })
+		})
+		if got != want {
+			t.Errorf("%v: exit %d, want %d: %s", args, got, want, stderr)
+		}
+	}
+	run(exitOK, "ticket", "new", "plain", "--project", "demo")
+	run(exitError, "ticket", "set", "T-001", "--process", "auto")
+	run(exitError, "ticket", "set", "T-001", "--process", "")
+	run(exitOK, "ticket", "set", "T-001", "--process", "unattended")
+	run(exitUsage, "ticket", "hold", "T-001")
+	run(exitUsage, "ticket", "answer", "T-001")
+	run(exitError, "ticket", "answer", "T-001", "yes")
+	run(exitUsage, "ticket", "hold", "T-001", "--help")
+	run(exitOK, "ticket", "hold", "T-001", "which way?")
+	// Still held afterwards: a help flag must not be taken as the answer.
+	run(exitUsage, "ticket", "answer", "T-001", "-h")
+	run(exitUsage, "ticket", "answer", "T-001", "--h")
+	run(exitOK, "ticket", "answer", "T-001", "left")
+}

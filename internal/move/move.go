@@ -27,7 +27,7 @@ type Result struct {
 	From     string // source status display name
 	To       string // target status display name
 	Path     string // new path, relative to root
-	OldPath  string // previous path, relative to root (the file this move removed)
+	OldPath  string // previous path, relative to root (the file removed); "" when the ticket stayed put
 	Warnings []string
 }
 
@@ -115,9 +115,16 @@ func move(root string, cfg *config.Config, id, token, reason string) (Result, er
 	if target.Dir == t.Dir {
 		return res, fmt.Errorf("%s is already in %s", id, from.Name)
 	}
-	if _, ok := def.Kind(t.Dir, target.Dir); !ok {
+	kind, ok := def.Kind(t.Dir, target.Dir)
+	if !ok {
 		return res, fmt.Errorf("illegal transition %s → %s (from %s, legal: %s)",
 			from.Name, target.Name, from.Name, legalTargets(def, t.Dir))
+	}
+	// A held ticket carries an open question, so it may step back, go to rework
+	// or be dropped, but never advance towards DONE (T-153).
+	if q := t.Hold(); q != "" && kind == flow.Forward {
+		return res, fmt.Errorf("cannot move %s to %s: it is held on %q — answer first: pickle ticket answer %s \"<text>\"",
+			id, target.Name, q, id)
 	}
 	if def.RequiresReason(t.Dir, target.Dir) && reason == "" {
 		return res, fmt.Errorf("moving %s to %s requires --reason", id, target.Name)
@@ -174,29 +181,48 @@ func move(root string, cfg *config.Config, id, token, reason string) (Result, er
 	}
 
 	// --- apply (all checks passed) ---
-	// D7 (T-014·4): write the updated text to the NEW path first, then remove the
-	// old file — never append-then-rename. A crash between the two leaves a
-	// duplicate id, which the audit reports and a human recovers by deleting the
-	// stale copy; it can no longer leave a ticket whose History records a
-	// transition that did not happen.
-	newText := appendHistory(t.Text, from.Name, target.Name, reason)
-	newRel := filepath.Join("tickets", target.Dir, t.Base()+".md")
+	text := t.Text
+	// Pickup pins an inherited unattended process to the ticket: from here on
+	// the project default no longer reaches it (T-153). t still sits before
+	// pickup, so Process reads the project default.
+	if target.Dir == def.Pickup().Dir && t.Front["process"] == "" &&
+		t.Process(def, cfg.ProcessName()) == config.ProcessUnattended {
+		var err error
+		if text, err = ticket.SetField(text, id, "process", config.ProcessUnattended); err != nil {
+			return res, fmt.Errorf("%s: %w", id, err)
+		}
+	}
+	return apply(root, cfg, def, t, target.Dir, appendHistory(text, from.Name, target.Name, reason), res)
+}
+
+// apply writes text as t's new content under tickets/dir, removes the old file
+// when the path changed, regenerates the board and audits — the tail every
+// writer in this package shares, under the partial-failure contract on Move.
+//
+// D7 (T-014·4): write the updated text to the NEW path first, then remove the
+// old file — never append-then-rename. A crash between the two leaves a
+// duplicate id, which the audit reports and a human recovers by deleting the
+// stale copy; it can no longer leave a ticket whose History records a
+// transition that did not happen.
+func apply(root string, cfg *config.Config, def *flow.Definition, t *ticket.Ticket, dir, text string, res Result) (Result, error) {
+	newRel := filepath.Join("tickets", dir, t.Base()+".md")
 	newPath := filepath.Join(root, newRel)
 	if err := os.MkdirAll(filepath.Dir(newPath), 0o755); err != nil {
 		return res, err
 	}
-	if err := atomicfile.WriteFile(newPath, []byte(newText)); err != nil {
+	if err := atomicfile.WriteFile(newPath, []byte(text)); err != nil {
 		return res, err
 	}
-	oldRel := filepath.Join("tickets", from.Dir, t.Base()+".md")
-	if err := os.Remove(t.Path); err != nil {
-		return res, err
+	if dir != t.Dir {
+		if err := os.Remove(t.Path); err != nil {
+			return res, err
+		}
+		res.OldPath = filepath.Join("tickets", t.Dir, t.Base()+".md")
 	}
 	res.Path = newRel
-	res.OldPath = oldRel
 
 	if err := board.Regenerate(def, root, cfg); err != nil {
-		return res, fmt.Errorf("moved file but failed to regenerate board: %w", err)
+		return res, fmt.Errorf("wrote the ticket but failed to regenerate board: %w", err)
 	}
 
 	// Post-move self-check: the tree must stay audit-clean.
@@ -252,28 +278,36 @@ func checkWIP(tickets []*ticket.Ticket, cfg *config.Config, proj string, target 
 	return nil
 }
 
-// appendHistory inserts a dated transition bullet at the end of the ## History
-// section (before the next ## heading, or EOF).
+// appendHistory records a transition under ## History.
 func appendHistory(text, from, to, reason string) string {
-	date := time.Now().Format("2006-01-02")
-	line := fmt.Sprintf("- %s — %s → %s", date, from, to)
+	body := from + " → " + to
 	if reason != "" {
-		line += ": " + reason
+		body += ": " + reason
 	}
+	return appendNote(text, body)
+}
 
+// appendNote records a dated bullet under ## History.
+func appendNote(text, body string) string {
+	return appendToSection(text, "## History", "- "+time.Now().Format("2006-01-02")+" — "+body)
+}
+
+// appendToSection inserts line at the end of the section headed by heading
+// (before the next ## heading, or EOF).
+func appendToSection(text, heading, line string) string {
 	lines := strings.Split(text, "\n")
 	histStart := -1
 	for i, ln := range lines {
-		if strings.TrimSpace(ln) == "## History" {
+		if strings.TrimSpace(ln) == heading {
 			histStart = i
 			break
 		}
 	}
-	if histStart == -1 { // no History section: append one
+	if histStart == -1 { // no such section: append one
 		out := strings.TrimRight(text, "\n")
-		return out + "\n\n## History\n\n" + line + "\n"
+		return out + "\n\n" + heading + "\n\n" + line + "\n"
 	}
-	// End of the History section: next "## " heading, or EOF.
+	// End of the section: next "## " heading, or EOF.
 	end := len(lines)
 	for i := histStart + 1; i < len(lines); i++ {
 		if strings.HasPrefix(lines[i], "## ") {

@@ -329,6 +329,35 @@ func (d *Definition) DependencySatisfied() State { return d.depSat }
 // non-terminal state, so this accessor cannot fail.
 func (d *Definition) Pickup() State { return d.pickup }
 
+// BeforePickup reports whether dir is a state a ticket passes through before it
+// is picked up: one that precedes Pickup() in lifecycle order (T-153).
+func (d *Definition) BeforePickup(dir string) bool {
+	for _, s := range d.states {
+		if s.Dir == d.pickup.Dir {
+			break
+		}
+		if s.Dir == dir {
+			return true
+		}
+	}
+	return false
+}
+
+// HoldTarget is where a held ticket goes so that it stops filling a WIP slot:
+// for a WIP-limited state, the allowed target that is neither terminal nor
+// WIP-limited. It reports false for every other state (T-153).
+func (d *Definition) HoldTarget(dir string) (State, bool) {
+	if d.byDir[dir].WIPKey == "" {
+		return State{}, false
+	}
+	for _, s := range d.Allowed(dir) {
+		if !s.Terminal && s.WIPKey == "" {
+			return s, true
+		}
+	}
+	return State{}, false
+}
+
 // Requirements returns dir's gate table (State.Requires), in table order, as
 // a clone — the same mutation-safety contract every other slice-returning
 // accessor on this type makes. An unknown dir returns nil, mirroring Allowed.

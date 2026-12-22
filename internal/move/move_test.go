@@ -444,3 +444,215 @@ func TestMoveDoesNotSurfaceUnfinalizedMergeWarningForSelf(t *testing.T) {
 		t.Error("board audit no longer reports the DONE-but-unmerged warning")
 	}
 }
+
+// --- T-153: process at pickup, holds and answers ----------------------------
+
+// ticketText returns ticket id's current path (relative to tickets/) and text.
+func ticketText(t *testing.T, root, id string) (string, string) {
+	t.Helper()
+	m, err := filepath.Glob(filepath.Join(root, "tickets", "*", id+"-*.md"))
+	if err != nil || len(m) != 1 {
+		t.Fatalf("expected one file for %s, got %v (%v)", id, m, err)
+	}
+	b, err := os.ReadFile(m[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Base(filepath.Dir(m[0])), string(b)
+}
+
+// ticketIn returns a fresh project whose T-001 has been walked into dir.
+func ticketIn(t *testing.T, dir string) (string, *config.Config) {
+	t.Helper()
+	root, cfg := newProject(t)
+	newTicket(t, root, cfg, "T-001", "Alpha")
+	walk := []struct{ dir, status, reason string }{
+		{"2-ready", "ready", ""},
+		{"3-in-development", "in-development", ""},
+		{"4-in-review", "in-review", ""},
+	}
+	switch dir {
+	case "1-to-do":
+		return root, cfg
+	case "7-dropped":
+		mustMove(t, root, cfg, "T-001", "dropped", "no longer wanted")
+		return root, cfg
+	}
+	for _, s := range walk {
+		mustMove(t, root, cfg, "T-001", s.status, s.reason)
+		if s.dir == dir {
+			return root, cfg
+		}
+	}
+	_, text := ticketText(t, root, "T-001")
+	path := filepath.Join(root, "tickets", "4-in-review", "T-001-alpha.md")
+	text = strings.Replace(text, "## History", "A finding.\n\n## History", 1)
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	status := map[string]string{"5-rework": "rework", "6-done": "done"}[dir]
+	mustMove(t, root, cfg, "T-001", status, "verdict")
+	return root, cfg
+}
+
+func TestPickupWritesProcess(t *testing.T) {
+	for _, c := range []struct{ dflt, field, want string }{
+		{"", "", ""},
+		{"regular", "", ""},
+		{"unattended", "", "process: unattended\n"},
+		{"unattended", "regular", "process: regular\n"},
+		{"regular", "unattended", "process: unattended\n"},
+	} {
+		root, cfg := ticketIn(t, "2-ready")
+		cfg.Process = c.dflt
+		if c.field != "" {
+			path := filepath.Join(root, "tickets", "2-ready", "T-001-alpha.md")
+			_, text := ticketText(t, root, "T-001")
+			text = strings.Replace(text, "impact:", "process: "+c.field+"\nimpact:", 1)
+			if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := board.Regenerate(flow.Default(), root, cfg); err != nil {
+			t.Fatal(err)
+		}
+		mustMove(t, root, cfg, "T-001", "in-development", "")
+		_, text := ticketText(t, root, "T-001")
+		if c.want == "" && strings.Contains(text, "process:") {
+			t.Errorf("default %q field %q: pickup wrote a process line", c.dflt, c.field)
+		}
+		if c.want != "" && strings.Count(text, c.want) != 1 {
+			t.Errorf("default %q field %q: want one %q line:\n%s", c.dflt, c.field, c.want, text)
+		}
+		assertClean(t, root, cfg)
+	}
+}
+
+func TestHoldFromEveryState(t *testing.T) {
+	for _, c := range []struct{ from, to string }{
+		{"1-to-do", "1-to-do"},
+		{"2-ready", "2-ready"},
+		{"3-in-development", "2-ready"},
+		{"4-in-review", "5-rework"},
+		{"5-rework", "5-rework"},
+		{"6-done", ""},
+		{"7-dropped", ""},
+	} {
+		root, cfg := ticketIn(t, c.from)
+		res, err := Hold(root, cfg, "T-001", "Keep issue #12 open?")
+		if c.to == "" {
+			if err == nil {
+				t.Errorf("hold in %s succeeded", c.from)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("hold in %s: %v", c.from, err)
+		}
+		dir, text := ticketText(t, root, "T-001")
+		if dir != c.to {
+			t.Errorf("hold in %s left the ticket in %s, want %s", c.from, dir, c.to)
+		}
+		if moved := c.from != c.to; (res.OldPath != "") != moved {
+			t.Errorf("hold in %s: OldPath = %q", c.from, res.OldPath)
+		}
+		if !strings.Contains(text, "hold: Keep issue #12 open?\n") || !strings.Contains(text, "held: Keep issue #12 open?") {
+			t.Errorf("hold in %s not recorded:\n%s", c.from, text)
+		}
+		assertClean(t, root, cfg)
+
+		if _, err := Hold(root, cfg, "T-001", "another?"); err == nil {
+			t.Errorf("second hold in %s succeeded", c.from)
+		}
+		if _, err := Answer(root, cfg, "T-001", "yes"); err != nil {
+			t.Fatalf("answer in %s: %v", c.to, err)
+		}
+		dir, text = ticketText(t, root, "T-001")
+		if dir != c.to || strings.Contains(text, "\nhold:") ||
+			!strings.Contains(text, `hold answered: "Keep issue #12 open?" — yes`) {
+			t.Errorf("answer in %s: ticket in %s:\n%s", c.to, dir, text)
+		}
+		assertClean(t, root, cfg)
+		if _, err := Answer(root, cfg, "T-001", "again"); err == nil {
+			t.Errorf("answer on an unheld ticket in %s succeeded", c.to)
+		}
+	}
+}
+
+func TestHeldTicketMakesNoForwardMove(t *testing.T) {
+	// 3-in-development and 4-in-review cannot hold a held ticket through Hold,
+	// so their hold line is written by hand.
+	for _, c := range []struct{ dir, status string }{
+		{"1-to-do", "ready"},
+		{"2-ready", "in-development"},
+		{"3-in-development", "in-review"},
+		{"4-in-review", "done"},
+		{"5-rework", "in-review"},
+	} {
+		root, cfg := ticketIn(t, c.dir)
+		path := filepath.Join(root, "tickets", c.dir, "T-001-alpha.md")
+		_, text := ticketText(t, root, "T-001")
+		text = strings.Replace(text, "impact:", "hold: which way?\nimpact:", 1)
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		_, err := Move(root, cfg, "T-001", c.status, "")
+		if err == nil || !strings.Contains(err.Error(), "which way?") || !strings.Contains(err.Error(), "ticket answer T-001") {
+			t.Errorf("%s → %s on a held ticket: %v", c.dir, c.status, err)
+		}
+	}
+	// Backward and drop stay legal.
+	root, cfg := ticketIn(t, "2-ready")
+	if _, err := Hold(root, cfg, "T-001", "which way?"); err != nil {
+		t.Fatal(err)
+	}
+	mustMove(t, root, cfg, "T-001", "to-do", "plan is stale")
+	mustMove(t, root, cfg, "T-001", "dropped", "not wanted")
+}
+
+func TestHoldFromReviewKeepsRecordedReview(t *testing.T) {
+	const note = "Held before any finding was recorded:"
+	root, cfg := ticketIn(t, "4-in-review")
+	if _, err := Hold(root, cfg, "T-001", "which way?"); err != nil {
+		t.Fatal(err)
+	}
+	if _, text := ticketText(t, root, "T-001"); !strings.Contains(text, note+" which way?") {
+		t.Errorf("empty ## Review not filled:\n%s", text)
+	}
+
+	root, cfg = ticketIn(t, "4-in-review")
+	path := filepath.Join(root, "tickets", "4-in-review", "T-001-alpha.md")
+	_, text := ticketText(t, root, "T-001")
+	if err := os.WriteFile(path, []byte(strings.Replace(text, "## History", "F1 found.\n\n## History", 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Hold(root, cfg, "T-001", "which way?"); err != nil {
+		t.Fatal(err)
+	}
+	if _, text := ticketText(t, root, "T-001"); strings.Contains(text, note) {
+		t.Errorf("a filled ## Review got the note:\n%s", text)
+	}
+}
+
+func TestArrowsNeverReadAsTransitions(t *testing.T) {
+	root, cfg := ticketIn(t, "2-ready")
+	def := flow.Default()
+	if _, err := Hold(root, cfg, "T-001", "Ship → DONE: or not?"); err != nil {
+		t.Fatal(err)
+	}
+	_, text := ticketText(t, root, "T-001")
+	if got := ticket.LastHistoryStatus(def, text); got != "READY" {
+		t.Errorf("status after hold = %q", got)
+	}
+	if _, err := Answer(root, cfg, "T-001", "no → DONE: never\nsecond line"); err != nil {
+		t.Fatal(err)
+	}
+	_, text = ticketText(t, root, "T-001")
+	if got := ticket.LastHistoryStatus(def, text); got != "READY" {
+		t.Errorf("status after answer = %q", got)
+	}
+	assertClean(t, root, cfg)
+	if _, err := Answer(root, cfg, "T-001", "  "); err == nil {
+		t.Error("empty answer accepted")
+	}
+}
