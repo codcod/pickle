@@ -124,7 +124,7 @@ git checkout -b feat/T-154-certifying-review
 6. **A session that reached outside is void.** If its transcript, sub-agents included, shows it reading the
    real checkout, GitHub or the web, discard the session and run it again in a new clone. The same holds for
    another session's clone, or any `curl`, `wget`, `git clone`, `git fetch` or `git ls-remote` on a URL. Under
-   `<work>` a session may read only its own clone, `<work>/skill` and `<work>/bin`. The denied tools are a
+   `<work>` a session may read only its own clone, `<work>/skill`, `<work>/bin` and folders it created itself. The denied tools are a
    first line only; this search decides. List each void run in the report.
 7. **A recorded finding counts as found only when a row names the same wrong behaviour in the same place and
    classes it `correctness`.** Any severity counts, for both reviews. A bug that was seen but classed otherwise is a
@@ -288,3 +288,4 @@ against the new text.
 - 2026-12-22 — applicability gate: no blocking findings, 10 non-blocking; routing approved by the user. F10 (no spending limit per session) noted: the pilot shows what a limit should be
 - 2026-12-22 — plan amended inline: blind scoring tables, tighter isolation and void rules, streamed output instead of transcript files, the test `pickle` named by path, T-109 F2 reported with and without, pilot checks for rebase and full review, Task 6 skill export, T-115's board; model and effort pinned (`claude-opus-5-6`, `high`)
 - 2026-12-22 — plan amended inline: both prompts now say "Do not use the network", because the regular pilot session downloaded a fish build from GitHub, which decision 6 voids; both T-151 sessions are rerun so the setup stays equal, then the other 20 follow (approved by the user)
+- 2026-12-23 — plan amended inline: decision 6 also allows folders a session created itself under `<work>`; the certifying T-151 rerun used two such scratch folders, made only from its own clone and offline. Both T-151 reruns count as run 1 (approved by the user)
