@@ -9,22 +9,22 @@ hand — edit the tickets. Hand-written planning notes live in [`NOTES.md`](NOTE
 **WIP limits (per child-project):**
 - `pickle`: `3-in-development/` ≤ 1 · `4-in-review/` ≤ 1
 
-Last updated: 2026-12-22
+Last updated: 2026-12-24
 
 ## IN DEVELOPMENT
+
+### pickle (0/1)
+
+| id | title | depends-on |
+|---|---|---|
+
+## IN REVIEW
 
 ### pickle (1/1)
 
 | id | title | depends-on |
 |---|---|---|
 | T-154 | replay the certifying review against past reviews before a loop relies on it | [T-153] |
-
-## IN REVIEW
-
-### pickle (0/1)
-
-| id | title | depends-on |
-|---|---|---|
 
 ## REWORK
 
