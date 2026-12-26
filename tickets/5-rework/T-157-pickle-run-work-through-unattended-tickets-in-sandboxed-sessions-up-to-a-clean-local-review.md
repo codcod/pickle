@@ -480,7 +480,25 @@ cost: estimated L, actual L
 - [x] Findings recorded; moved to `5-rework/`.
 
 Observation, no finding: a branch that was rebased by hand and force-pushed is held with "both have commits that the other
-lacks". The hold is safe, and deleting neither copy but pushing one that contains both, or deleting the one on origin, ends it.
+lacks". The hold is safe and its question names two ways out, but none that takes the rebased branch as it is.
+
+### Rework fix record — round 2 (commit f62ce02)
+
+- **R1:** the loop looks for the last recorded commit before it chooses a copy, and holds the ticket when this clone lacks it,
+  whatever origin has. New: an answer without a push continues without that commit, for a machine that is gone. Before, the
+  same question came back every time. The question and the manual say so.
+- **R2:** a pushed commit that the last recorded one already contains is not new, so a forgotten push is noticed after the
+  branch was published, too.
+- **R3:** a dropped result and a refinement no longer change what the loop remembers of origin.
+- **R4:** the second Ctrl-C kills the session; the run then ends as usual and releases its lock. Without a session it ends
+  pickle at once, as before.
+- **R5:** a branch without common history is a failed attempt.
+- **R6:** the package comment names `branch.go`.
+
+Verified on f62ce02: build, test, lint, docs-check, `go vet` for Windows, `internal/run` with `-race`, and the acceptance script
+(`ALL OK`). R1 to R5 have regression tests that failed before the fix. The reviewer's reproductions, replayed on the new
+code, all behave correctly. In Docker, with a stand-in for `claude`: a clean review, and no container left after a timeout.
+The live check with a real token was not repeated.
 
 ## History
 
