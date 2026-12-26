@@ -314,3 +314,4 @@ cost: estimated M, actual M
 - 2026-12-26 — IN DEVELOPMENT → IN REVIEW: acceptance green
 - 2026-12-26 — IN REVIEW → DONE: review clean: 0 blocking, 5 non-blocking (1 fixed inline, 4 noted); publish pending approval
 - 2026-12-26 — published with user approval: PR #117, awaiting the human merge
+- 2026-12-26 — merged to main (9784f5f, https://github.com/codcod/pickle/commit/9784f5f)
