@@ -1,6 +1,6 @@
 # Unattended brine
 
-Status: step 1 of the build (T-153) is not merged yet; no loop exists.
+Status (2026-12-26): steps 1 and 2 of the build are done (T-153, T-154). No loop exists yet; T-155 comes next.
 
 A ticket goes through one of two processes. **Regular brine** is today's flow, unchanged and the default.
 **Unattended brine** needs no human between filing the ticket and a certified PR, unless the ticket is held.
@@ -43,7 +43,7 @@ Four rules keep the two apart on a shared board:
    your bookkeeping commit is pushed.
 3. **Switching to unattended works only in `1-to-do/` and `2-ready/`.** Later states may depend on a branch
    that exists only in your checkout. `pickle ticket set` refuses the switch there.
-4. **Pickup writes the process into the ticket.** Changing the project default later does not affect work
+4. **Pickup writes the process into the ticket,** `regular` included (from T-155 on). Changing the project default later does not affect work
    already in progress. A ticket past `2-ready/` with no `process:` field counts as regular.
 
 Regular tickets count towards the WIP limits. With the default limit of one, a regular ticket in
@@ -293,8 +293,8 @@ list must name both.
 
 ## Where the loop runs
 
-Proposed: your own machine for version 1, with GitHub Actions as a possible later host. This has to be
-settled before `pickle run` is built, because Actions would replace part of the trust boundary.
+Your own machine for version 1, decided on 2026-12-26. GitHub Actions stays a possible later host; it would
+replace part of the trust boundary.
 
 | | Own machine | GitHub Actions |
 |---|---|---|
@@ -368,8 +368,10 @@ unattended, T-075 would be selected first and held as an umbrella, which leaves 
 2. **The replay**, as a retro. It needs only step 1, and a failure here changes the certifying review before
    the loop is built around it.
 3. **`pickle run` with `merge = "human"`.** Selection, `run:` lines, locks, clones, sandbox and probe, session
-   checks, commands, PR, CI, certifying review, the check of `main` after a merge.
-4. **`merge = "auto"`.** Merge and revert. Starts after both thresholds are met.
+   checks, commands, PR, CI, certifying review, the check of `main` after a merge. Split on 2026-12-26 into the
+   selection with `--dry-run` (T-155), the sessions up to a clean local review (T-157), and pull requests with the
+   certificate (T-158).
+4. **`merge = "auto"`** (T-156). Merge, revert and the `protected` paths. Starts after both thresholds are met.
 
 Step 3 overrides the entry in `NOTES.md` § *Field-finding triage (2026-09-20)* that rejected a GitHub
 dependency; there the evidence was one incident, and here the loop cannot work without it. Step 4 makes the

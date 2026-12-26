@@ -2,7 +2,7 @@
 id: T-156
 title: pickle run merges certified low-complexity tickets itself
 project: pickle
-depends-on: [T-155]
+depends-on: [T-158]
 spawned-by: []
 impact: medium-high
 complexity: medium
@@ -41,6 +41,9 @@ If either fails, this ticket stays in `1-to-do/`.
   any other commit.
 - **Refusal.** `merge = "auto"` does not start when the probe shows that the sandbox can push or is signed in
   to `gh`.
+- **Protected paths.** The `protected` list in `[unattended]`: a pull request that changes the rules its own work is
+  judged by always waits for your merge (confirmed by the user on 2026-12-26). The design has the default list. This
+  repository must also name `skill/` and `justfile`.
 - **Revert.** When the commands fail on `main` after the loop's own merge, it opens a revert pull request and
   merges it once the commands pass on it. The ticket goes to `5-rework/` with a hold, and the run stops.
 - **README.** § *Is brine right for you?* says brine does not fit if "You want agents to push and merge on
@@ -64,3 +67,4 @@ have needed a change. A human still cuts every release.
 
 - 2026-12-22 — created (TO DO). source: chat: build step 4 of `tickets/design/2026-12-22-unattended-brine.md`, filed at the user's request with the other three steps
 - 2026-12-26 — impact sweep (T-154 review): condition 1 is met, by a tie that the user accepted; condition 2 is still open
+- 2026-12-26 — T-155 was split: this ticket now depends on T-158, and the `protected` paths moved here (user decisions)
