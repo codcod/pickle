@@ -461,3 +461,4 @@ stand-in for `claude`: a clean review, and no container left after a timeout.
 - 2026-12-26 — IN DEVELOPMENT → IN REVIEW: validation requested by the user; acceptance script green, live check not run yet
 - 2026-12-26 — plan amended inline: the acceptance script also isolates git's global config (review 1, F9)
 - 2026-12-26 — IN REVIEW → REWORK: review 1: 6 blocking findings (F1-F6), 1 fixed inline, 2 noted
+- 2026-12-26 — REWORK → IN REVIEW: findings fixed
