@@ -345,8 +345,9 @@ move to `5-rework/` and dropping stay legal.
   list-valued and gates pickup).
 - **Process (`process`).** `regular` stops for a human; `unattended` decides or holds. The
   `process` key of `pickle.toml` is the default (missing means `regular`), and an optional
-  `process:` field overrides it. From pickup on, a ticket without the field is regular; pickup
-  writes the field when the ticket inherits `unattended`. `pickle ticket set --process
+  `process:` field overrides it. Pickup writes the field whenever it is missing, so a later
+  change of the default does not reach a started ticket. A ticket picked up by an older version of
+  pickle may still lack the field; from pickup on it is regular. `pickle ticket set --process
   unattended` is refused once a ticket is picked up.
 - **Holds (`hold`).** The open question a ticket waits on. `pickle ticket hold` sets it, moving the
   ticket out of a WIP-limited state, and `pickle ticket answer` clears it. Never edit it by hand.

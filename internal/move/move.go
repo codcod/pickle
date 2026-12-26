@@ -151,7 +151,7 @@ func move(root string, cfg *config.Config, id, token, reason string) (Result, er
 	// WIP gate: moving into a WIP-limited state (in-development / in-review
 	// for brine).
 	if target.WIPKey != "" {
-		if err := checkWIP(tickets, cfg, proj, target); err != nil {
+		if err := CheckWIP(tickets, cfg, proj, target); err != nil {
 			return res, err
 		}
 	}
@@ -163,32 +163,19 @@ func move(root string, cfg *config.Config, id, token, reason string) (Result, er
 	// depends-on only — spawned-by is lineage and must never gate a pickup,
 	// which is what move_test.go's TestSpawnedByDoesNotGatePickup guards.
 	if target.Dir == def.Pickup().Dir {
-		for _, dep := range t.DependsOn {
-			dt, ok := byID[dep]
-			if !ok {
-				return res, fmt.Errorf("cannot pick up %s: dependency %s does not exist", id, dep)
-			}
-			if dt.Dir != def.DependencySatisfied().Dir {
-				st, _ := def.ByDir(dt.Dir)
-				return res, fmt.Errorf("cannot pick up %s: dependency %s is in %s (must be %s and merged)",
-					id, dep, st.Name, def.DependencySatisfied().Name)
-			}
-			if !ticket.HasMergeLine(def, dt.Text) {
-				return res, fmt.Errorf("cannot pick up %s: dependency %s is %s but not recorded as merged to its child's base",
-					id, dep, def.DependencySatisfied().Name)
-			}
+		if err := UnmetDependency(def, t, byID); err != nil {
+			return res, fmt.Errorf("cannot pick up %s: %w", id, err)
 		}
 	}
 
 	// --- apply (all checks passed) ---
 	text := t.Text
-	// Pickup pins an inherited unattended process to the ticket: from here on
-	// the project default no longer reaches it (T-153). t still sits before
-	// pickup, so Process reads the project default.
-	if target.Dir == def.Pickup().Dir && t.Front["process"] == "" &&
-		t.Process(def, cfg.ProcessName()) == config.ProcessUnattended {
+	// Pickup pins the effective process to the ticket, so that the project
+	// default no longer reaches it, even if it returns to a state before pickup
+	// (T-155). t still sits before pickup, so Process reads the project default.
+	if target.Dir == def.Pickup().Dir && t.Front["process"] == "" {
 		var err error
-		if text, err = ticket.SetField(text, id, "process", config.ProcessUnattended); err != nil {
+		if text, err = ticket.SetField(text, id, "process", t.Process(def, cfg.ProcessName())); err != nil {
 			return res, fmt.Errorf("%s: %w", id, err)
 		}
 	}
@@ -257,7 +244,29 @@ func withoutUnfinalizedMerge(warnings, unfinalized []string) []string {
 	return kept
 }
 
-func checkWIP(tickets []*ticket.Ticket, cfg *config.Config, proj string, target flow.State) error {
+// UnmetDependency returns the first depends-on of t that is not done and merged,
+// or nil when t may be picked up. byID indexes the whole tree.
+func UnmetDependency(def *flow.Definition, t *ticket.Ticket, byID map[string]*ticket.Ticket) error {
+	satisfied := def.DependencySatisfied()
+	for _, dep := range t.DependsOn {
+		dt, ok := byID[dep]
+		if !ok {
+			return fmt.Errorf("dependency %s does not exist", dep)
+		}
+		if dt.Dir != satisfied.Dir {
+			st, _ := def.ByDir(dt.Dir)
+			return fmt.Errorf("dependency %s is in %s (must be %s and merged)", dep, st.Name, satisfied.Name)
+		}
+		if !ticket.HasMergeLine(def, dt.Text) {
+			return fmt.Errorf("dependency %s is %s but not recorded as merged to its child's base", dep, satisfied.Name)
+		}
+	}
+	return nil
+}
+
+// CheckWIP returns an error when child proj has no room for one more ticket in
+// target.
+func CheckWIP(tickets []*ticket.Ticket, cfg *config.Config, proj string, target flow.State) error {
 	p, ok := cfg.Project(proj)
 	if !ok {
 		return nil // unregistered project is an audit concern, not a move gate

@@ -497,8 +497,8 @@ func ticketIn(t *testing.T, dir string) (string, *config.Config) {
 
 func TestPickupWritesProcess(t *testing.T) {
 	for _, c := range []struct{ dflt, field, want string }{
-		{"", "", ""},
-		{"regular", "", ""},
+		{"", "", "process: regular\n"},
+		{"regular", "", "process: regular\n"},
 		{"unattended", "", "process: unattended\n"},
 		{"unattended", "regular", "process: regular\n"},
 		{"regular", "unattended", "process: unattended\n"},
@@ -518,14 +518,32 @@ func TestPickupWritesProcess(t *testing.T) {
 		}
 		mustMove(t, root, cfg, "T-001", "in-development", "")
 		_, text := ticketText(t, root, "T-001")
-		if c.want == "" && strings.Contains(text, "process:") {
-			t.Errorf("default %q field %q: pickup wrote a process line", c.dflt, c.field)
-		}
-		if c.want != "" && strings.Count(text, c.want) != 1 {
+		if strings.Count(text, c.want) != 1 {
 			t.Errorf("default %q field %q: want one %q line:\n%s", c.dflt, c.field, c.want, text)
 		}
 		assertClean(t, root, cfg)
 	}
+}
+
+// A ticket started as regular stays regular when it returns to READY and the
+// project default changes meanwhile (F5 of the T-153 review).
+func TestPickedUpTicketKeepsProcess(t *testing.T) {
+	root, cfg := ticketIn(t, "3-in-development")
+	if _, err := Hold(root, cfg, "T-001", "Keep it?"); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Process = config.ProcessUnattended
+	if err := board.Regenerate(flow.Default(), root, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Answer(root, cfg, "T-001", "yes"); err != nil {
+		t.Fatal(err)
+	}
+	mustMove(t, root, cfg, "T-001", "in-development", "")
+	if _, text := ticketText(t, root, "T-001"); strings.Count(text, "process: regular\n") != 1 {
+		t.Errorf("want one process: regular line:\n%s", text)
+	}
+	assertClean(t, root, cfg)
 }
 
 func TestHoldFromEveryState(t *testing.T) {
