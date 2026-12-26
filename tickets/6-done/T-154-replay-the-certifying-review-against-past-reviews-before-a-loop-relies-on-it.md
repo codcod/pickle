@@ -308,7 +308,7 @@ cost: estimated L, actual XL — 55 sessions instead of 22, because the totals w
 - [x] Docs-readability pass: skipped, no shipped docs changed
 - [x] Findings recorded with severity, class and disposition; summary and cost lines present
 - [x] Ticket moved to `tickets/5-rework/`
-- [ ] Other references, impact sweep and summary: after the re-review
+- [x] Other references, impact sweep and summary: done in round 2
 
 ### Rework fix record — round 1 (commit a38c58c)
 
@@ -321,6 +321,32 @@ cost: estimated L, actual XL — 55 sessions instead of 22, because the totals w
   only local test servers and quoted documentation.
 - **F5:** `prepare`, `setup`, `run` and `scan` make both paths absolute first. `prepare` and `setup` worked with a relative
   `<work>`, and `run` still refuses a results folder inside it. No new session was started.
+
+### Round 2 (2026-12-26, scoped re-review)
+
+F1, F2, F3 and F5 are closed. F4 is closed for the shapes it named, with the gaps in R1.
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| R1 | non-blocking | correctness | noted | `scan` still misses `~<user>/…` paths and `go mod download` or `tidy` | Planted commands give no hit. Of the 44 streams, none has a `~<user>` path and one runs `go mod tidy -diff` (T-143 regular 2). It printed nothing, the same command works offline on that branch, and no other project's module entered the Go cache after the sessions began, so the session stays valid | Add both patterns if the script is used again |
+| R2 | non-blocking | spec-unclear | fixed inline | Note (c) leaves out that the recorded fix also stops the bug in row F1 | Built both commits, with `.claude/skills` linked to `.agents/skills`: `upgrade` deletes the skill at `678ae87` and refuses at `2730bfc` | One sentence added. The mark stands under decision 7: a different directory is deleted |
+
+0 blocking; 2 non-blocking: 1 fixed inline (R2), 1 noted (R1).
+
+cost: estimated L, actual XL — as in round 1
+
+- [x] Reviewer independence (step 0): delegated to a fresh reviewer; no finding discarded
+- [x] In-tree stale-branch check (step 0a): no feature branch; `pickle doctor` 0 errors, 1 warning that is not T-154's
+- [x] Implementation audit: acceptance test re-run and met, all 56 `found` marks compared with the recorded findings, fix diff `a38c58c` read
+- [x] Correctness hunt: one-pass angle hunt over `a38c58c` by the delegated reviewer, no sub-agents; R1 reproduced
+- [x] Consistency audit
+- [x] Documentation audit: nothing user-facing; `just build`, `just test`, `just lint` and `just docs-check` clean
+- [x] Docs-readability pass: skipped, no shipped docs changed
+- [x] Findings recorded with severity, class and disposition; summary and cost lines present
+- [x] Ticket moved to `tickets/6-done/`
+- [x] Other references: the design document's threshold still holds as written, so no edit
+- [x] Impact sweep: T-156's first condition marked as met; T-155 quotes no result and needs no change
+- [x] Summary presented; no child-project commit, push or pull request, because Task 6 did not run
 
 ## History
 
@@ -335,3 +361,4 @@ cost: estimated L, actual XL — 55 sessions instead of 22, because the totals w
 - 2026-12-26 — IN REVIEW → REWORK: review: 1 blocking (F1: T-143 F1 wrongly marked found, 28 to 28 instead of 29 to 28), 6 non-blocking (2 fixed inline, 4 noted)
 - 2026-12-26 — user decision (Task 5): the corrected 28 to 28 tie on all 20 findings meets the threshold, although 26 to 27 without T-109 F2 would miss it by one. Task 6 does not apply and T-155 may start
 - 2026-12-26 — REWORK → IN REVIEW: findings fixed
+- 2026-12-26 — IN REVIEW → DONE: review round 2 clean: 0 blocking, 2 non-blocking (1 fixed inline, 1 noted); certifying and regular reviews tie at 28 of 40, threshold met by user decision

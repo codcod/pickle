@@ -27,7 +27,8 @@ automatic merge*.
 `depends-on:` cannot express this condition, so check it when refining and again at pickup:
 
 1. The replay in T-154 met its threshold: the certifying review finds at least as many recorded `correctness`
-   findings as a regular review.
+   findings as a regular review. **Met on 2026-12-26, by a tie:** 28 of 40 each, accepted by the user. Without
+   T-109 F2 it is one short, 26 to 27 (`tickets/retros/2026-12-22-t154-replay.md`).
 2. With `merge = "human"`, you merged 10 certified pull requests in a row at the certified commit. The count is
    recorded in `tickets/retros/`.
 
@@ -62,3 +63,4 @@ have needed a change. A human still cuts every release.
 ## History
 
 - 2026-12-22 — created (TO DO). source: chat: build step 4 of `tickets/design/2026-12-22-unattended-brine.md`, filed at the user's request with the other three steps
+- 2026-12-26 — impact sweep (T-154 review): condition 1 is met, by a tie that the user accepted; condition 2 is still open
