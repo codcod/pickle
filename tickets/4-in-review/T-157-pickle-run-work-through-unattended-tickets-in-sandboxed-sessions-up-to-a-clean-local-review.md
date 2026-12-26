@@ -425,7 +425,7 @@ cost: estimated L, actual L
 - [x] Impact sweep: T-158 and T-156 are unrefined and nothing they state is made false.
 - [ ] Commit message and merge-request attributes: due after a clean re-review.
 
-### Rework fix record — round 1 (commit 6d800db)
+### Rework fix record — round 1 (commits 157b229..322ecd4)
 
 - **F1:** before it implements, reworks or reviews, the loop fetches the ticket's branch from origin and takes what is
   newer there (`internal/run/branch.go`). It holds the ticket when both copies have commits of their own, when the ticket
