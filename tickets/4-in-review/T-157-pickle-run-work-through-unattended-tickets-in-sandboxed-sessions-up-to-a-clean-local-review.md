@@ -664,6 +664,28 @@ stand-in for `claude` that ignores every signal and prints all the time, behind 
 after two SIGHUPs, two Ctrl-C or two timeouts, and never two at once. Two timeouts of a silent one behind the pipe, and of a
 printing one without the pipe, gave the same. The live check with a real token was not repeated.
 
+### Review 7 (2026-12-26) — scoped re-review of 4632a02..886d72d, blocking
+
+W1 and W2 are closed. The fix of W1 opens a hole in the sandbox (X1).
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| X1 | blocking | correctness | — | After every session the loop writes `.git/pickle-stop` in the work clone, on the host, where the session controls the path. If the session made it a symlink, the loop empties the file it points to, which can be any file of the user, also from inside the Docker sandbox. If it is a FIFO, the loop hangs for good and keeps its locks. Caused by the fix of W1. | Reproduced with `sandbox = ["env"]`: a file outside the clones went from 17 to 0 bytes and the run gave no warning; with a FIFO the loop still hung after 20 s, `refs/pickle/loop` on the remote. The reviewer did the first with real Docker too, on a path that the container had no mount for. `session.go:106,118,136`. | Write the request where a session cannot: in the trusted clone, which the sandbox mounts read-only, and pass that path to `pickle supervise`. Or keep the place and open it with `os.OpenRoot` and `O_EXCL`. Test both cases. |
+| X2 | non-blocking | correctness | noted | If the sandbox kills `pickle supervise` with SIGKILL, `.git/pickle-running` stays. The loop then waits 40 s although nothing runs, warns, and ends the run after one attempt. It errs on the safe side, and such a sandbox breaks the rule to pass SIGTERM on. | Reproduced with a wrapper that answers SIGTERM with SIGKILL: 42 s from the start with a timeout of 2 s, then the warning. `session.go:155`. | — |
+
+Dispositions: 0 fixed inline, 1 noted (X2), 0 folded, 0 new tickets; 1 blocking (X1).
+
+cost: estimated L, actual L
+
+- [x] Reviewer independence (step 0): delegated to a fresh reviewer; the orchestrator wrote the fixes. Both findings were reproduced by the orchestrator, 0 discarded.
+- [x] Stale-branch check (step 0a): `pickle doctor` calls the branch stale. Not rebased, for the reason given in review 2; the reviewer read the ticket from `main`.
+- [x] Implementation audit (scoped): build, test, lint, docs-check, `go vet` for Windows and the acceptance script (`ALL OK`) pass; `internal/run` also with `-race`.
+- [x] Correctness hunt: angle hunt, one pass over the fix diff, all eight angles, by the delegated reviewer; no host tool, no sub-agents.
+- [x] Consistency audit: comments, code and manual agree; X1 goes against the trust boundary in the design document.
+- [x] Documentation audit: the pages on `pickle run` agree with the code. Docs check clean.
+- [x] Docs-readability pass: skipped, no dedicated reviewer available.
+- [x] Findings recorded; moved to `5-rework/`.
+
 ## History
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
