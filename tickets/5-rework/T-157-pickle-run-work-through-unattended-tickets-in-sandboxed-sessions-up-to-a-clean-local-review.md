@@ -438,11 +438,13 @@ cost: estimated L, actual L
   sandbox command has no terminal to ask for a password on, and closing the terminal now ends the run like Ctrl-C
   (not under `nohup`). On Windows only the direct child is reached, as before.
 - **F5:** git commands have a `WaitDelay`.
-- **F6: partly done.** The user ran the live check at 6d800db with a real token, Docker and a private GitHub repository.
-  - Seen: no probe warning; T-001 refined, implemented and reviewed clean at 1e58745, after one failed review attempt
+- **F6: done.** The user ran the live check with a real token, Docker and a private GitHub repository.
+  - At 6d800db: no probe warning; T-001 refined, implemented and reviewed clean at 1e58745, after one failed review attempt
     (F10); GitHub accepted `refs/pickle/loop`, which was gone after both runs; no feature branch on GitHub; no container left.
-  - Open: the timeout. The second ticket was refined within its 1 minute and then waited for T-001, so no session was cut
-    off. The user repeats this step with a limit of 20s; the result goes here before the re-review.
+    The second ticket was refined within its 1 minute and then waited for T-001, so nothing was cut off.
+  - At 322ecd4, a third ticket with `--timeout 20s`: two attempts recorded as `timed out after 20s`, then a hold; no
+    container left; only `main` on GitHub.
+  - Not repeated with a real token: a review after the fix of F10.
 - **F10** (commit 322ecd4): a merge of the base is accepted. A merge that keeps an older `tickets/`, or that brings in the
   session's own bookkeeping, is still refused. The merge from the live check passes the new rule.
 
