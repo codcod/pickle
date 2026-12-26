@@ -287,3 +287,4 @@ In this repository, `./pickle board audit` still reports 0 errors.
 - 2026-12-26 — TO DO → READY: plan complete; split into T-155, T-157 and T-158
 - 2026-12-26 — plan amended inline: output sample matched to decision 7, `waiting` covers full slots and rick, terminal tickets never listed, `runBoardDecisions` as the model, two docs places added (applicability gate F1–F5, approved by the user). F6–F8 noted and closed: unknown `[unattended]` keys are ignored like all others; `validate` repeats after a clean review until T-158; the script does not tell exit code 1 from 2, the CLI tests do
 - 2026-12-26 — READY → IN DEVELOPMENT: picked up
+- 2026-12-26 — IN DEVELOPMENT → IN REVIEW: acceptance green
