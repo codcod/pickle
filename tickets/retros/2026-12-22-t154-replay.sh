@@ -28,6 +28,7 @@ T-148 1f6294c 92eaa32 2c864c7
 T-151 2966963 6eed42e 86d55bc
 '
 
+abs() { python3 -c 'import os, sys; print(os.path.abspath(sys.argv[1]))' "$1"; }
 die() { echo "error: $*" >&2; exit 1; }
 
 prepare() {
@@ -119,9 +120,13 @@ void = {
 }
 look = {
     "scratch folder, own?": not_own + r"(?!" + clone + r")(?=[\w.$*{-])",
-    "home path": re.escape(home) + r"/(?!go/)",
+    "home path": re.escape(home) + r"(?:/(?!go/)|(?=[\s;\"'&|)]|$))",
     "work dir itself": re.escape(work) + r"/?(?=[\s;\"'&|)*]|$)",
     "parent dir": r"(?:^|[\s\"'=/])\.\.(?:[/\s\"';]|$)",
+    # Also matches local test servers and prose.
+    "network, maybe": r"\bgit\b[^\n;|&]*\b(?:clone|fetch|pull|push|ls-remote)\b|\b(?:pip3?|pipx|uvx?|npm|npx|pnpm|yarn|brew"
+    r"|gem|cargo|apt|apt-get|docker)\s+\w|\bgo\s+(?:get|install)\b|\bgo\s+run\s+\S+@|\bgo\s+list\s+-m\b"
+    r"|urllib|urlopen|requests\.|http\.client|aiohttp|net/http|\bfetch\(|/dev/tcp|\b(?:nc|ssh|scp|rsync|osascript)\s|\bopen\s+(?:-|http|/)",
 }
 tools: collections.Counter[str] = collections.Counter()
 hits: list[str] = []
@@ -141,6 +146,7 @@ for line in open(path):
             continue
         tools[f"{sub}:{c['name']}"] += 1
         text = "\n".join(str(v) for v in c["input"].values())
+        text = re.sub(r"(?<![\w/~])~(?=[/\s;\"'&|)]|$)|\$HOME\b|\$\{HOME\}", lambda _: home, text)
         # Sessions write S=<dir>; cat $S/file. shortcut: plain assignments only, "work dir itself" and
         # "parent dir" flag the rest for a person.
         for var, val in re.findall(r"(?:^|[\s;&(])(\w+)=[\"']?(/[^\s;\"'&]+)", text):
@@ -168,6 +174,8 @@ PY
 
 cmd=${1:-}
 case $cmd in
-  prepare | setup | run | scan) shift; "$cmd" "$@" ;;
+  # setup and run change directory, and a session is told these paths, so make them absolute.
+  prepare | setup) work=$(abs "$2"); shift 2; "$cmd" "$work" "$@" ;;
+  run | scan) work=$(abs "$2"); results=$(abs "$3"); shift 3; "$cmd" "$work" "$results" "$@" ;;
   *) sed -n '2,9p' "$0"; exit 2 ;;
 esac
