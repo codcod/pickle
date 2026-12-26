@@ -20,10 +20,11 @@ Last updated: 2026-12-26
 
 ## IN REVIEW
 
-### pickle (0/1)
+### pickle (1/1)
 
 | id | title | depends-on |
 |---|---|---|
+| T-157 | pickle run: work through unattended tickets in sandboxed sessions up to a clean local review | [T-155] |
 
 ## REWORK
 
@@ -31,7 +32,6 @@ Last updated: 2026-12-26
 
 | id | title | open findings |
 |---|---|---|
-| T-157 | pickle run: work through unattended tickets in sandboxed sessions up to a clean local review | review 2: 5 blocking findings (R1-R5), 1 fixed inline |
 
 ## READY (impact order, per child)
 
