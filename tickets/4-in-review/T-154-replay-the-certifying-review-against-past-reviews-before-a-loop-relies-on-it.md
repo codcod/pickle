@@ -310,6 +310,18 @@ cost: estimated L, actual XL — 55 sessions instead of 22, because the totals w
 - [x] Ticket moved to `tickets/5-rework/`
 - [ ] Other references, impact sweep and summary: after the re-review
 
+### Rework fix record — round 1 (commit a38c58c)
+
+- **F1:** the mark is `missed`. Totals, the verdict, both notes on it, the *Misses* row, the run-to-run counts and
+  the extra-findings counts follow, and the user's decision is recorded. Every total was recounted from the
+  marks table by script.
+- **F2, F3:** notes (a) and (b) and the *How firm* bullets corrected.
+- **F4:** `scan` expands `~` and `$HOME`, and lists other network commands for a person to judge. Planted reads of the real
+  checkout and planted network commands are all reported. Run again over the 44 counted streams, its `VOID?` hits are
+  only local test servers and quoted documentation.
+- **F5:** `prepare`, `setup`, `run` and `scan` make both paths absolute first. `prepare` and `setup` worked with a relative
+  `<work>`, and `run` still refuses a results folder inside it. No new session was started.
+
 ## History
 
 - 2026-12-22 — created (TO DO). source: chat: build step 2 of `tickets/design/2026-12-22-unattended-brine.md`, filed at the user's request with the other three steps
@@ -322,3 +334,4 @@ cost: estimated L, actual XL — 55 sessions instead of 22, because the totals w
 - 2026-12-24 — IN DEVELOPMENT → IN REVIEW: acceptance green: certifying review found 29 of 40, regular 28 of 40 over two runs; threshold met, Task 6 not needed; report in tickets/retros/2026-12-22-t154-replay.md
 - 2026-12-26 — IN REVIEW → REWORK: review: 1 blocking (F1: T-143 F1 wrongly marked found, 28 to 28 instead of 29 to 28), 6 non-blocking (2 fixed inline, 4 noted)
 - 2026-12-26 — user decision (Task 5): the corrected 28 to 28 tie on all 20 findings meets the threshold, although 26 to 27 without T-109 F2 would miss it by one. Task 6 does not apply and T-155 may start
+- 2026-12-26 — REWORK → IN REVIEW: findings fixed

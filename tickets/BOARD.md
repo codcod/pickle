@@ -20,10 +20,11 @@ Last updated: 2026-12-26
 
 ## IN REVIEW
 
-### pickle (0/1)
+### pickle (1/1)
 
 | id | title | depends-on |
 |---|---|---|
+| T-154 | replay the certifying review against past reviews before a loop relies on it | [T-153] |
 
 ## REWORK
 
@@ -31,7 +32,6 @@ Last updated: 2026-12-26
 
 | id | title | open findings |
 |---|---|---|
-| T-154 | replay the certifying review against past reviews before a loop relies on it | review: 1 blocking (F1: T-143 F1 wrongly marked found, 28 to 28 instead of 29 to 28), 6 non-blocking (2 fixed inline, 4… |
 
 ## READY (impact order, per child)
 
