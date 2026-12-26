@@ -63,6 +63,8 @@ func Run(payload fs.FS, version string, args []string) int {
 		return runTicket(args[1:])
 	case "board":
 		return runBoard(args[1:])
+	case "run":
+		return runRun(args[1:])
 	case "changelog":
 		return runChangelog(args[1:])
 	case "retro":
@@ -164,6 +166,9 @@ Flow commands:
                           each ticket's History, aggregated per child-project as
                           n/min/p50/p90/max. Read-only. --json is optional here (default
                           output is two short tables, not a document dump).
+  run --dry-run           Show the next unattended action and why the other unattended
+                          tickets wait. Read-only; starts no session. Needs an
+                          [unattended] section in pickle.toml and the in-tree layout.
   changelog check [--since <ref>] [--until <ref>] [--changelog <path>] [--section <name>] [--show-excluded]
                           Report tickets that shipped in <since>..<until> (defaults: the
                           last git tag before <until>, and HEAD) but aren't named

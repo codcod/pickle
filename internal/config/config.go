@@ -102,6 +102,7 @@ type Config struct {
 	Process        string       `toml:"process,omitempty"`
 	Layout         string       `toml:"layout,omitempty"`
 	Commit         CommitPolicy `toml:"commit"`
+	Unattended     *Unattended  `toml:"unattended,omitempty"` // nil when the section is absent
 	Projects       []Project    `toml:"project"`
 
 	path string // where this config was loaded from (not serialised)
@@ -154,6 +155,16 @@ func (c *Config) ProcessName() string {
 type CommitPolicy struct {
 	OverarchingAuto   bool `toml:"overarching_auto"`
 	ChildPublishGated bool `toml:"child_publish_gated"`
+}
+
+// MergeHuman is the one merge policy available today: a human merges every
+// pull request.
+const MergeHuman = "human"
+
+// Unattended is the [unattended] section, which opts a project into
+// `pickle run` (T-155).
+type Unattended struct {
+	Merge string `toml:"merge"`
 }
 
 // Project is one registered child-project.
@@ -283,6 +294,9 @@ func (c *Config) applyDefaults(md toml.MetaData) {
 	if !md.IsDefined("commit", "child_publish_gated") {
 		c.Commit.ChildPublishGated = DefaultChildPublishGated
 	}
+	if c.Unattended != nil && !md.IsDefined("unattended", "merge") {
+		c.Unattended.Merge = MergeHuman
+	}
 	for i := range c.Projects {
 		p := &c.Projects[i]
 		if p.BranchPrefix == "" {
@@ -328,6 +342,15 @@ func (c *Config) Validate() error {
 	}
 	if c.Layout != "" && c.Layout != LayoutUmbrella && c.Layout != LayoutInTree {
 		return fmt.Errorf("pickle.toml: layout %q is not a known layout (legal: %s, %s)", c.Layout, LayoutUmbrella, LayoutInTree)
+	}
+	if u := c.Unattended; u != nil {
+		switch u.Merge {
+		case MergeHuman:
+		case "auto":
+			return fmt.Errorf("pickle.toml: [unattended] merge = \"auto\" is not available yet (legal: %s)", MergeHuman)
+		default:
+			return fmt.Errorf("pickle.toml: [unattended] merge %q is not a known merge policy (legal: %s)", u.Merge, MergeHuman)
+		}
 	}
 	// A config with zero registered children is legal (T-108 decision 2): a
 	// freshly installed umbrella project has none until `pickle project add`
@@ -514,6 +537,9 @@ func (c *Config) Render() string {
 	b.WriteString("\n[commit]\n")
 	fmt.Fprintf(&b, "overarching_auto = %t\n", c.Commit.OverarchingAuto)
 	fmt.Fprintf(&b, "child_publish_gated = %t\n", c.Commit.ChildPublishGated)
+	if c.Unattended != nil {
+		fmt.Fprintf(&b, "\n[unattended]\nmerge = %s\n", tomlQuote(c.Unattended.Merge))
+	}
 	for _, p := range c.Projects {
 		b.WriteString("\n[[project]]\n")
 		fmt.Fprintf(&b, "name = %s\n", tomlQuote(p.Name))

@@ -62,6 +62,9 @@ Hand-edits are always preserved on load.
   reading, and what `install` writes: a child is not pushed without your
   approval. Set either to `false` explicitly to opt out. The wording rendered
   into `AGENTS.md` follows whichever way they are set (see <<cmd-upgrade>>).
+* `[unattended]` table (optional) — allows `pickle run` (<<cmd-run>>) in this project.
+  Its one key, `merge`, says who merges the pull requests of unattended tickets.
+  `"human"` is the default and the only accepted value; `"auto"` is not available yet.
 
 *Per child — the `\[[project]]` array* (one entry per connected child):
 

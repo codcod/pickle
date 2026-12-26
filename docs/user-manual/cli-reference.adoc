@@ -9,8 +9,9 @@ Commands that change an existing ticket tree (`ticket new`, `ticket move`,
 `ticket set`, `ticket hold`, `ticket answer`, `board sync`, `project add`, `project remove`) first take an exclusive lock,
 so two `pickle` commands — or a `pickle` command and `pickle serve` — cannot
 race each other. `pickle serve`, `pickle board state --json`
-(<<cmd-board-state>>), `pickle board decisions` (<<cmd-board-decisions>>) and
-`pickle board metrics` (<<cmd-board-metrics>>) take only a shared read lock,
+(<<cmd-board-state>>), `pickle board decisions` (<<cmd-board-decisions>>),
+`pickle board metrics` (<<cmd-board-metrics>>) and `pickle run --dry-run`
+(<<cmd-run>>) take only a shared read lock,
 so any number of dashboards or read-projection calls can run at once
 alongside the CLI.
 `install` is the exception: it creates the tree rather than changing one, so
@@ -81,6 +82,9 @@ the same tree. Wait for it to finish, then try again.
 
 | `pickle board metrics [--project …] [--as-of …] [--json]`
 | Report backlog dwell, lead time and open-ticket age, mined from `## History`.
+
+| `pickle run --dry-run`
+| Show the next unattended action and why the other unattended tickets wait.
 
 | `pickle retro [--since …] [--sessions …] ["question"]`
 | Print a retrospective prompt for an agent: where this project's sessions and
@@ -923,9 +927,10 @@ backward/abort:  in-development → ready,  ready → to-do,  (any non-terminal)
   never refuses — `ticket move`'s own post-move `board audit` self-check
   (below) is what reports it, as a warning.
 
-Pickup also writes `process: unattended` into a ticket that has that process only
-from the project default (<<regular-and-unattended>>). A project that never sets
-`process` gets no new line.
+Pickup also writes the ticket's process (<<regular-and-unattended>>) into its
+frontmatter when the `process:` field is missing: the project default, or `regular`
+when the project sets none. Changing the project default
+later does not affect the ticket, even if it returns to `2-ready/`.
 
 After applying, `ticket move` runs `board audit` as a self-check and fails
 loudly if the tree is no longer clean.
@@ -1046,6 +1051,11 @@ the human's and may lag) and never changes the exit code:
   and then silently self-blocks at pickup, since it can never reach
   `6-done/`), and every `spawned-by:` target exists without a ticket citing
   itself — lineage is checked for existence but *never gates* anything;
+* no tickets depend on each other in a circle: `dependency cycle: T-001 → T-002 →
+  T-001`. Tickets in such a circle could never be picked up, so this is an
+  *error*. Remove one of the `depends-on:` entries to break it. Tickets in `6-done/`
+  and `7-dropped/` are not examined. When cycles share a ticket, some may only be reported after
+  you break the first;
 * `BOARD.md`'s ticket rows match a fresh render of the ticket files — the
   board is a *generated artifact*, checked in two tiers: if every rendered
   ticket row (its status section, child sub-group, and cell text) still
@@ -1591,6 +1601,74 @@ error (exit `1`). An unknown flag or a stray positional argument is a usage
 error (exit `2`). An empty tree, or a filter combination that matches
 nothing, is exit `0` — the summary line prints `0 ticket(s), 0 open` rather
 than failing.
+
+[#cmd-run]
+== `pickle run`
+
+----
+pickle run --dry-run
+----
+
+Shows which unattended ticket (<<regular-and-unattended>>) should be worked on next,
+with which action, and why the others wait. It starts no session and changes no
+file. Only this preview exists so far: without `--dry-run` the command is refused.
+
+It needs an `[unattended]` section in `pickle.toml` (<<configuration>>):
+
+----
+[unattended]
+merge = "human"
+----
+
+Example output:
+
+----
+next: nothing to do
+held:
+  T-014 (TO DO): Keep the --shout flag?
+waiting:
+  T-012 (READY): WIP: child "demo" already at its IN REVIEW limit (1)
+  T-015 (TO DO): dependency T-012 is in READY (must be DONE and merged)
+slots:
+  IN REVIEW 1/1: T-013 (regular)
+----
+
+`next`:: The action and its ticket, for example `next: implement T-012 — quiet mode
+  (READY)`, or `nothing to do`. The first row in the table below that has a
+  workable ticket decides; within a row, the board's order decides. A workable ticket
+  that only comes later in this order is not listed anywhere.
+`held`:: Unattended tickets that wait for your answer (<<cmd-ticket-hold>>).
+`waiting`:: Unattended tickets that wait for a dependency or a WIP slot, or whose
+  child sets `rick = true`, which unattended brine does not support.
+`slots`:: Each WIP-limited status that is full, with the tickets in it. Regular
+  tickets fill slots too.
+
+[cols="1,2,1"]
+|===
+| Ticket is in | It also needs | Action
+
+| `4-in-review/` | nothing | `validate`
+| `5-rework/` | a free review slot | `rework`
+| `3-in-development/` | nothing | `return` (to `2-ready/`)
+| `2-ready/` | dependencies done and merged, free development and review slots | `implement`
+| `1-to-do/` | the same as `2-ready/` | `refine`
+|===
+
+A slot is free while its status is below the child's WIP limit. The dependency and
+WIP checks are the ones `pickle ticket move` makes (<<cmd-ticket-move>>).
+
+`return` assumes that the ticket was left over from a session that died. If somebody
+is still working on it, ignore the suggestion and let them finish. A ticket whose review came back
+clean is still shown as `validate`, because the preview does not read review results.
+
+The command reads the tickets in your current checkout and does not fetch.
+
+=== Exit codes
+
+`0` whenever it prints a preview, even when there is nothing to do. `1` when
+`pickle.toml` is missing or invalid or has no `[unattended]` section, when the
+layout is not `in-tree`, or when `pickle board audit` reports an error; a warning
+does not stop it. `2` without `--dry-run`, and for an unknown flag or argument.
 
 [#cmd-retro]
 == `pickle retro`
