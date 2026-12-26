@@ -586,6 +586,28 @@ Verified on 5b5cc47: build, test, lint, docs-check, `go vet` for Windows, `inter
 of U3 leaves no lock. In Docker, with a stand-in for `claude` that ignores every signal: no container left after two SIGHUPs,
 two Ctrl-C or two timeouts, and never two at once. The live check with a real token was not repeated.
 
+### Review 5 (2026-12-26) — scoped re-review of 926d7a6..5b5cc47, blocking
+
+U1 to U3 are closed as reported. The fix of U1 brings S2 back for one kind of sandbox wrapper (V1).
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| V1 | blocking | correctness | — | When `sandbox` is a wrapper script that pipes the output of `docker run`, for example `docker run … "$@" 2>&1 \| tee -a log`, a session that is slow to stop outlives a timeout or Ctrl-C. After a timeout the loop starts the next attempt beside it, on the same path, without a warning. Caused by the fix of U1. | Reproduced through the whole loop with the `docker` stand-in of `loop_test.go` behind such a wrapper, `--timeout 2s`: the second session started while the first was alive, and both were alive after the run. At 926d7a6 none (reviewer). With real Docker the container stayed in 3 of 3 runs (reviewer). SIGTERM ends `sh` and `tee`, so nobody holds the output any more; `finish` takes that for stopped and kills the `docker` client at once. `session.go:106,121-138`. `cli-reference.adoc:1708-1709` is untrue here. | Wait for the process group again, through SIGTERM and SIGQUIT, but report `errKilled` only when the output is still held at the end. Test it with a piping wrapper around the stand-in, and with `Stdout` and `Stderr` set. |
+| V2 | non-blocking | correctness | noted | When a sandbox did not stop and recording the attempt fails as well, the run ends with the git error only, so the user is not told that a container may still be running. | Reproduced with a remote that refuses the push: `errors.Is(err, errKilled)` is false. `loop.go:238-241`, and the earlier returns after `l.session`. | Return both errors, for example with `errors.Join`. |
+
+Dispositions: 0 fixed inline, 1 noted (V2), 0 folded, 0 new tickets; 1 blocking (V1).
+
+cost: estimated L, actual L
+
+- [x] Reviewer independence (step 0): delegated to a fresh reviewer; the orchestrator wrote the fixes. Both findings were reproduced by the orchestrator, 0 discarded.
+- [x] Stale-branch check (step 0a): `pickle doctor` calls the branch stale. Not rebased, for the reason given in review 2; the reviewer read the ticket from `main`.
+- [x] Implementation audit (scoped): build, test, lint, docs-check, `go vet` for Windows and the acceptance script (`ALL OK`) pass; `internal/run` also with `-race`.
+- [x] Correctness hunt: angle hunt, one pass over the fix diff, all eight angles, by the delegated reviewer; no host tool, no sub-agents.
+- [x] Consistency audit: the comment on `finish` is untrue for the case in V1.
+- [x] Documentation audit: the pages on `pickle run`; V1 contradicts the manual. Docs check clean.
+- [x] Docs-readability pass: skipped, no dedicated reviewer available.
+- [x] Findings recorded; moved to `5-rework/`.
+
 ## History
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
