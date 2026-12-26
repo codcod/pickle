@@ -65,7 +65,7 @@ them. The corpus (119 done tickets, `pickle board state --json`, 2026-12-22) sho
 | Human stop today | Unattended replacement |
 |---|---|
 | Refine step 3: open decisions | The agent decides, and records the choice and the rejected option under *Confirmed design decisions*, marked `(agent decision)`. It holds only for the cases in *When a ticket is held*. |
-| Refine step 6: sign-off on a new `depends-on:` | Allowed when the target exists. The loop rejects a dependency cycle, which `board audit` does not detect today. |
+| Refine step 6: sign-off on a new `depends-on:` | Allowed when the target exists. `board audit` reports a dependency cycle as an error (T-155). |
 | Implement step 3: approval of the applicability gate's routing | Non-blocking findings take their default disposition. A blocking finding sends the ticket back to `1-to-do/` once, and holds it the second time. |
 | Rework that contradicts a confirmed decision | Hold when a human made the decision. An `(agent decision)` may be changed, with the `plan amended inline:` line the rules already require. |
 | Dropping a ticket | Hold, with the recommendation and its reason. An agent never drops a human's ticket. |

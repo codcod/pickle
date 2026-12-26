@@ -13,10 +13,11 @@ Last updated: 2026-12-26
 
 ## IN DEVELOPMENT
 
-### pickle (0/1)
+### pickle (1/1)
 
 | id | title | depends-on |
 |---|---|---|
+| T-155 | pickle run --dry-run: show the next unattended action and why the other tickets wait | [T-153, T-154] |
 
 ## IN REVIEW
 
@@ -38,7 +39,6 @@ Last updated: 2026-12-26
 
 | id | title | impact | complexity | cost | depends-on | family |
 |---|---|---|---|---|---|---|
-| T-155 | pickle run --dry-run: show the next unattended action and why the other tickets wait | medium | medium | M | [T-153, T-154] |  |
 
 ## TO DO (impact order, per child)
 

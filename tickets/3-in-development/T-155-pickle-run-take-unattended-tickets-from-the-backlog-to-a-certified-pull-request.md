@@ -80,8 +80,9 @@ commits go on `main`, never on this branch.
    stable surface that nothing keeps.
 6. **The next action comes from the first table row that has a ticket, and inside a row from `board.Sort`.** No
    new score, so T-063's rejection stands.
-7. **Refining and implementing need every WIP slot of the child free; rework needs the review slot.** Regular
-   tickets count, as in the design. The check is the one `ticket move` uses.
+7. **Refining and implementing need every WIP slot of the child free; rework needs the review slot.** A slot
+   is free when the state is below its limit, not only when it is empty. Regular tickets
+   count, as in the design. The check is the one `ticket move` uses.
 8. **Only unattended tickets that are not held and whose child does not set `rick = true` are candidates.** The
    process is `ticket.Process`, never the raw field.
 9. **A dependency cycle is an audit error, and only tickets outside `6-done/` and `7-dropped/` are examined.** A
@@ -139,32 +140,35 @@ commits go on `main`, never on this branch.
   | 10 | to-do | dependencies met, all slots free | `refine` |
 
 - `internal/run/run_test.go`, table-driven: every row; each row losing to the one above it; board order inside a
-  row; regular, held and rick tickets skipped; an unmet dependency; a slot filled by a regular ticket; and an
-  empty board.
+  row; regular, held and rick tickets skipped; a dropped ticket that still has a hold, in no
+  list; an unmet dependency; a slot filled by a regular ticket; and an empty board.
 
 #### Task 6 — The command
 
-- New `internal/cli/run.go` with `runRun`, using a `flag` set as `runBoardSync` does; register it in `cli.go`
-  (dispatch and `usage`) and in `completionSpec`. Load the tickets as the other read-only commands do.
+- New `internal/cli/run.go` with `runRun`, using a `flag` set as `runBoardDecisions` does; register it in `cli.go`
+  (dispatch and `usage`) and in `completionSpec`. Audit and load the tickets inside one
+  `lock.WithShared`, and check the layout with `cfg.ResolvedLayout()`.
 - Output on stdout, exit code 0 also when nothing can be selected. Empty lists are left out:
 
   ```
-  next: implement T-012 — quiet mode (READY)
+  next: nothing to do
   held:
     T-014 (TO DO): Keep the --shout flag?
   waiting:
+    T-012 (READY): WIP: child "demo" already at its IN REVIEW limit (1)
     T-015 (TO DO): dependency T-012 is in READY (must be DONE and merged)
   slots:
     IN REVIEW 1/1: T-013 (regular)
   ```
 
-  `next: nothing to do` replaces the first line when no row matches. `held` and `waiting` list unattended
-  tickets only, and `waiting` also names tickets of a child with `rick = true`. `slots` lists the full
-  WIP-limited states with the tickets in them.
+  When a row matches, the first line is for example `next: implement T-012 — quiet mode (READY)`. `held` and
+  `waiting` list unattended tickets only, and never a done or dropped one. `waiting` gives the first reason that
+  applies: a child with `rick = true`, an unmet dependency, or a full slot in the words of `CheckWIP`.
+  `slots` lists the full WIP-limited states with the tickets in them.
 - For row 8 the first line is `next: return T-012 to READY — quiet mode (IN DEVELOPMENT)`, followed by
   `  a run treats a ticket left in development as a session that died; if one is still working on it, let it
   finish`.
-- A CLI test for each refusal in decisions 3 and 4, and one for the output above.
+- A CLI test for each refusal in decisions 3 and 4, with its exit code, and one for the output above.
 
 ### Acceptance test
 
@@ -248,7 +252,9 @@ In this repository, `./pickle board audit` still reports 0 errors.
 
 - `docs/user-manual/cli-reference.adoc`: a section `pickle run` with the anchor `cmd-run` and a row in the
   overview table; the cycle check under `pickle board audit`; the paragraph on what pickup writes under
-  `pickle ticket move`.
+  `pickle ticket move`; `pickle run --dry-run` in the list of commands that take only a shared lock. The section
+  says that a ticket whose review came back clean is still shown as `validate`.
+- `tickets/design/2026-12-22-unattended-brine.md`: `board audit` now detects cycles. Committed on `main`.
 - `docs/user-manual/configuration.adoc`: the `[unattended]` table.
 - `docs/user-manual/concepts/lifecycle.adoc`, § *Choosing*: pickup writes the process, so remove the sentence
   about returning to `2-ready/` and say that it can still apply to tickets picked up before this version. Mention
@@ -279,3 +285,5 @@ In this repository, `./pickle board audit` still reports 0 errors.
 - 2026-12-26 — user decisions at refinement: split in three (T-157, T-158), the loop runs on the user's own machine, `protected` moves to T-156, and pickup always writes the process (F5)
 - 2026-12-26 — re-graded: impact high to medium, complexity high to medium, cost L-XL to M, because the sessions, the pull requests and the certificate moved out
 - 2026-12-26 — TO DO → READY: plan complete; split into T-155, T-157 and T-158
+- 2026-12-26 — plan amended inline: output sample matched to decision 7, `waiting` covers full slots and rick, terminal tickets never listed, `runBoardDecisions` as the model, two docs places added (applicability gate F1–F5, approved by the user). F6–F8 noted and closed: unknown `[unattended]` keys are ignored like all others; `validate` repeats after a clean review until T-158; the script does not tell exit code 1 from 2, the CLI tests do
+- 2026-12-26 — READY → IN DEVELOPMENT: picked up
