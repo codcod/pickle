@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -180,6 +181,8 @@ func Audit(root string, cfg *config.Config) Result {
 		}
 	}
 
+	auditCycles(&r, def, tickets, byID)
+
 	// Board staleness check (T-044 D6, two-tiered by T-052). The board is a
 	// generated artifact, so the invariant is that its ticket rows match a
 	// fresh render — but the file also carries generated scaffolding (preamble,
@@ -349,6 +352,40 @@ func auditWIP(r *Result, def *flow.Definition, tickets []*ticket.Ticket, cfg *co
 				r.errf("WIP: child %q has %d tickets in %s (limit %d)", p, n, s.Dir, limit)
 			}
 		}
+	}
+}
+
+// auditCycles reports the dependency cycles among the live tickets, whose tickets
+// can never be picked up. Of cycles that share tickets it may name only some
+// until those are broken. A terminal ticket ends the walk, and a
+// self-dependency or a missing target has its own error (T-155).
+func auditCycles(r *Result, def *flow.Definition, tickets []*ticket.Ticket, byID map[string]*ticket.Ticket) {
+	done := map[string]bool{}
+	var path []string // the tickets on the current walk, in order
+	var visit func(id string)
+	visit = func(id string) {
+		if i := slices.Index(path, id); i >= 0 {
+			r.errf("dependency cycle: %s → %s", strings.Join(path[i:], " → "), id)
+			return
+		}
+		t, ok := byID[id]
+		if !ok || done[id] {
+			return
+		}
+		if st, _ := def.ByDir(t.Dir); st.Terminal {
+			return
+		}
+		path = append(path, id)
+		for _, dep := range t.DependsOn {
+			if dep != id {
+				visit(dep)
+			}
+		}
+		path = path[:len(path)-1]
+		done[id] = true
+	}
+	for _, t := range tickets {
+		visit(t.ID)
 	}
 }
 
