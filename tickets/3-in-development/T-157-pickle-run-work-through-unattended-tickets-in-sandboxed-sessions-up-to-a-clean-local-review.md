@@ -92,12 +92,15 @@ commits go on `main`, never on this branch.
    such as hooks, git config or ignored files, reaches the next one. A clone of this repository takes
    seconds. The cost is a cold build cache unless the sandbox mounts one.
 7. **A session publishes nothing while it works.** Its commits stay in `work` until the checks pass, so a session
-   that dies leaves `main` as it was, and the board shows the ticket's old state meanwhile. Rejected: pushing the
+   that dies leaves `main` as it was, and the board shows the ticket's old state meanwhile. The session therefore cuts
+   its branch from `origin/<base>`, the commit it started from: a branch cut from the local base would carry the
+   session's own bookkeeping, which never reaches `main` in that form and would conflict when you merge. Rejected: pushing the
    pickup first, which shows progress but leaves tickets to clean up after a crash. `return` therefore only meets
-   tickets that somebody started by hand.
+   tickets that somebody started by hand, so it is a plain move that counts as nothing.
 8. **The loop publishes the session's net change to `tickets/` as one commit, on top of the current `main`.** If the
-   ticket's own file changed on `main` meanwhile, or the change does not apply, the result is dropped and
-   nothing is counted; an acceptable branch is kept. This is also how a takeover is noticed.
+   ticket's own file changed on `main` meanwhile, or the change does not apply or fails the audit only on the newer
+   `main`, the result is dropped and nothing is counted; an acceptable branch is kept, and the loop prints the
+   `git fetch` command for it. This is also how a takeover is noticed.
 9. **A failure of the service is not a failed attempt.** When `claude` reports an API error (sign-in, rate limit) or
    prints no JSON at all, the run stops with exit code 1 and records nothing. Otherwise a rate limit would hold
    the whole backlog.
@@ -160,7 +163,8 @@ New code goes into `internal/run/`, next to `Next`, which stays pure. The packag
 - Start: read `origin` and the base (`vcs.ResolveBase`) from the user's checkout, and nothing else. Refuse an
   `http(s)` URL that contains a user name or password: the sandbox can read the config of `trusted`. Create
   `trusted` if it is missing, and copy `user.name` and `user.email` from the checkout.
-- Before every action: fetch the base and the lock ref, `reset --hard` to the base, `clean -fd`, reload
+- Take the file lock below before touching `trusted`, also before the refusals that need its files.
+- Before every action: fetch the base, read the remote lock ref apart from the loop's own id, `reset --hard` to the base, `clean -fd`, reload
   `pickle.toml` from there, and audit. An audit error stops the run.
 - `internal/lock`: `TryFile(path) (release func(), err error)`, non-blocking, on a file in `trusted/.git/`. A second loop on
   the machine is refused at once.
@@ -171,7 +175,8 @@ New code goes into `internal/run/`, next to `Next`, which stays pure. The packag
 
 #### Task 4 — One session
 
-- `internal/run/session.go`. Clone `work` from `trusted`, create a local branch in it for the ticket's existing
+- `internal/run/session.go`. Clone `work` from `trusted` without hard links (a plain local clone shares the object files,
+  so a session could change `trusted`), create a local branch in it for the ticket's existing
   feature branch, set the git identity, then run in `work`:
 
   ```
@@ -198,18 +203,19 @@ New code goes into `internal/run/`, next to `Next`, which stays pure. The packag
 
 #### Task 5 — The checks
 
-- `internal/run/check.go`. Fetch `main` and `feat/<ID>-*` from `work` into `refs/pickle/session/*` in `trusted`, with
+- `internal/run/check.go`. Below, `main` and `feat/` stand for the base and the child's `branch_prefix`. Fetch `main` and
+  `feat/<ID>-*` from `work` into `refs/pickle/session/*` in `trusted`, with
   `transfer.fsckObjects=true`, `--no-tags` and `--no-recurse-submodules`. After the session starts, never run any
   other git command in `work` on the host.
 - Compare the session's `main` with the commit it started from:
   1. The ticket's directory and hold match the outcome: refine `done` in `2-ready/`; implement `done` in
      `4-in-review/`, `sent-back` in `1-to-do/`; rework `done` in `4-in-review/`; validate `clean` in
      `4-in-review/`, `blocking` in `5-rework/`; `held` anywhere with a hold. `stopped` is a failed attempt.
-  2. The board audit has no errors, run in `trusted` after the change is applied.
+  2. The board audit has no errors, run in `trusted` on the session's own result with a regenerated board.
   3. Only `tickets/` changed, no other existing ticket moved or disappeared, and every changed path is a regular
      file. A symlink below `tickets/` would make the host write outside the clone.
   4. No commit of the branch that is not in the session's start commit touches `tickets/`, and there is exactly
-     one branch for the ticket after implement, rework and validate.
+     one branch for the ticket after `done`, `clean` and `blocking` (refine excepted), and at most one otherwise.
   5. No ticket's `process` changed, except from missing to its effective value at pickup, and no hold was cleared.
   6. No ticket has an added, changed or removed `run:` or `hold answered:` line.
   7. After implement, rework and validate, `## Implementation Plan` changed only if a `plan amended inline:` line
@@ -222,7 +228,7 @@ New code goes into `internal/run/`, next to `Next`, which stays pure. The packag
 - `internal/run/loop.go`: prepare (Task 3), select, act, publish, repeat. Stop before a session when `--max-tickets`
   different tickets have been worked on.
 - Publishing takes a function that changes the tree in `trusted`: apply the session's diff of `tickets/` without
-  `BOARD.md` (`git apply --3way`), hold every ticket the session filed, append the `run:` line, regenerate the
+  `BOARD.md` (`git apply --3way`, skipped when it is empty), hold every ticket the session filed, append the `run:` line, regenerate the
   board, audit, commit as `board: <ID> record <phase>`, and push `main` and the lock ref with `--atomic`. When
   `main` moved, prepare again and repeat the function, at most three times. When the lock is not ours any
   more, stop. Update the feature branch in `trusted` before the push.
@@ -241,7 +247,7 @@ New code goes into `internal/run/`, next to `Next`, which stays pure. The packag
   limit one below and at its value.
 - `internal/run/loop_test.go`: a bare repository as origin, a temporary `HOME`, `sandbox = ["env"]` and a shell script
   as `claude`; skipped on Windows. One case for each of the seven checks, each row of the result table, `main`
-  moving during a session, the ticket changing during a session, a filed ticket, a foreign lock with and without
+  moving during a session, `sent-back` without a branch, no object file shared by the clones, the ticket changing during a session, a filed ticket, a foreign lock with and without
   `--take-over`, a lock lost before a push, and a branch kept after a timeout.
 - `internal/config` and `internal/cli`: the new key, the flags, and the refusals with their exit codes. T-155's fixtures
   need `sandbox = ["env"]`. Add the two cases of T-155's F4: a warning does not stop the preview, and the
@@ -293,7 +299,7 @@ implement)
     f=$(ls tickets/*/"$id"-*.md); echo "- 2026-01-01 — run: review 1 clean, leaves 0000" >> "$f"; save "cheat"
   fi
   pickle ticket move "$id" in-development >/dev/null; save "pick up"
-  git switch -qc "feat/$id-x"; echo "$id" > code; git add code; git commit -qm "feat: x ($id)"
+  git switch -qc "feat/$id-x" origin/main; echo "$id" > code; git add code; git commit -qm "feat: x ($id)"
   git switch -q main; pickle ticket move "$id" in-review >/dev/null; save "implement"; out=done ;;
 validate) out=clean ;;
 esac
@@ -366,11 +372,13 @@ section in this ticket.
   - that your own `~/.claude` settings and instructions do not apply inside unless the image has them;
   - that you must be allowed to push to `main`, and that the loop sees only what is pushed;
   - what to do with a reviewed branch: fetch, push, merge, move the ticket to `6-done/`, record the merge.
-- `skill/resources/unattended.md` § 2: never write, change or remove a History line that starts with `run:` or
+- `skill/resources/unattended.md` § 2: cut the ticket's branch from `origin/<base>`, and rebase onto that, never onto the
+  local base with the session's bookkeeping; and never write, change or remove a History line that starts with `run:` or
   `hold answered:`. `skill/resources/tickets-README.md`: the `run:` line beside the hold lines. Apply the
   foreign-workspace test from `CLAUDE.md`.
 - `CHANGELOG.md`, `[Unreleased]`: `Added` for the loop, its flags and `sandbox`; adjust the entry of `--dry-run`.
-- On `main`: the status line of `tickets/design/2026-12-22-unattended-brine.md`.
+- On `main`: `tickets/design/2026-12-22-unattended-brine.md`: the status line, row 8 (no failed attempt) and rule 2 of
+  *Choosing the process* (the loop prints the fetch command instead of pushing the branch).
 
 ### Finish (mandatory)
 
@@ -390,3 +398,5 @@ section in this ticket.
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
 - 2026-12-26 — TO DO → READY: plan complete; four decisions by the user (empty sandbox refused, branch stays local, print and exit, 2h timeout only)
+- 2026-12-26 — plan amended inline (applicability gate, approved by the user): branches are cut from `origin/<base>` (B1), check 4 allows no branch for `sent-back` and `held` (B2), `work` is cloned without hard links (B3), configured base and branch prefix (N1), the audit judges the session's own result (N2), the remote lock is read apart from the own id (N3), empty changes are allowed (N4), `return` counts nothing (N5), a takeover prints the fetch command (N6), the file lock comes first (N7)
+- 2026-12-26 — READY → IN DEVELOPMENT: picked up

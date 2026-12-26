@@ -13,10 +13,11 @@ Last updated: 2026-12-26
 
 ## IN DEVELOPMENT
 
-### pickle (0/1)
+### pickle (1/1)
 
 | id | title | depends-on |
 |---|---|---|
+| T-157 | pickle run: work through unattended tickets in sandboxed sessions up to a clean local review | [T-155] |
 
 ## IN REVIEW
 
@@ -38,7 +39,6 @@ Last updated: 2026-12-26
 
 | id | title | impact | complexity | cost | depends-on | family |
 |---|---|---|---|---|---|---|
-| T-157 | pickle run: work through unattended tickets in sandboxed sessions up to a clean local review | high | high | L | [T-155] |  |
 
 ## TO DO (impact order, per child)
 
