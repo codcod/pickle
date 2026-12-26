@@ -406,8 +406,9 @@ section in this ticket.
 | F7 | non-blocking | correctness | noted | With `commit.gpgsign = true` and a key that cannot sign unattended, the run ends after its first paid session and records nothing. | Reproduced with a failing `gpg.program`: `refine T-001: done`, then `git commit: … gpg failed to sign the data`, exit 1. The lock commit uses `commit-tree`, which ignores the setting, so startup does not notice. | Try a signed commit at startup, or do not sign bookkeeping and say so. The user decides which. |
 | F8 | non-blocking | correctness | noted | A repository that takes longer than 5 minutes to clone can never start: the first clone has the same limit as every git command, and the partial clone is removed. | unreproduced: needs a very slow remote. Path: `open` → `git clone` → `gitIn` limit → deferred `RemoveAll` (`clone.go:122`). | Give the first clone a much longer limit. |
 | F9 | non-blocking | other | fixed inline | The acceptance script redirects only `HOME`. With `XDG_CONFIG_HOME` set, its `git config --global` lines overwrite the user's real git identity. | It happened in this review; the config was restored from evidence. | Script now also sets `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_NOSYSTEM`; it ends with `ALL OK` and leaves the real config unchanged. |
+| F10 | blocking | correctness | — | A session that merges `origin/<base>` into the ticket's branch is rejected for "committed tickets/ on the feature branch", though `unattended.md` §2 allows that merge. Recording a session moves the base, so `pickle doctor` calls the branch stale at every in-tree review; two merges in a row hold the ticket. | Found by the live check: review attempt 1 failed on ebf49dd, a merge whose `tickets/` is identical to `origin/main`. Reproduced in a test. `git log --full-history` lists such a merge (`check.go`, `checkBranch`). | Judge commits without merges, and a merge by what the branch ends with. |
 
-Dispositions: 1 fixed inline (F9), 2 noted (F7, F8), 0 folded, 0 new tickets; 6 blocking (F1–F6).
+Dispositions: 1 fixed inline (F9), 2 noted (F7, F8), 0 folded, 0 new tickets; 7 blocking (F1–F6, and F10 found during the rework).
 
 cost: estimated L, actual L
 
@@ -437,7 +438,13 @@ cost: estimated L, actual L
   sandbox command has no terminal to ask for a password on, and closing the terminal now ends the run like Ctrl-C
   (not under `nohup`). On Windows only the direct child is reached, as before.
 - **F5:** git commands have a `WaitDelay`.
-- **F6: open.** The user runs the live check with a real token; the result goes here before the re-review.
+- **F6: partly done.** The user ran the live check at 6d800db with a real token, Docker and a private GitHub repository.
+  - Seen: no probe warning; T-001 refined, implemented and reviewed clean at 1e58745, after one failed review attempt
+    (F10); GitHub accepted `refs/pickle/loop`, which was gone after both runs; no feature branch on GitHub; no container left.
+  - Open: the timeout. The second ticket was refined within its 1 minute and then waited for T-001, so no session was cut
+    off. The user repeats this step with a limit of 20s; the result goes here before the re-review.
+- **F10** (commit 322ecd4): a merge of the base is accepted. A merge that keeps an older `tickets/`, or that brings in the
+  session's own bookkeeping, is still refused. The merge from the live check passes the new rule.
 
 Verified: build, test, lint, docs-check, `go vet` for Windows, and the acceptance script (`ALL OK`). The reproductions of F1
 to F4 were replayed with the new binary; F5 has a test. Each fix has a regression test that fails without it. In Docker, with a
