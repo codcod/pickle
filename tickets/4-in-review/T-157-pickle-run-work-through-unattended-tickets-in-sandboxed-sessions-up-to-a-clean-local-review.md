@@ -601,3 +601,4 @@ two Ctrl-C or two timeouts, and never two at once. The live check with a real to
 - 2026-12-26 — IN REVIEW → REWORK: review 3: 3 blocking findings (S1-S3); second round of this rework, stopped at the cap
 - 2026-12-26 — REWORK → IN REVIEW: findings fixed
 - 2026-12-26 — IN REVIEW → REWORK: review 4: 3 blocking findings (U1-U3)
+- 2026-12-26 — REWORK → IN REVIEW: findings fixed
