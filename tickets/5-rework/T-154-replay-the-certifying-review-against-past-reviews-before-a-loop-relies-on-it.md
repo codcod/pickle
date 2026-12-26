@@ -278,7 +278,37 @@ against the new text.
 
 ## Review
 
-<!-- empty until IN REVIEW -->
+### Round 1 (2026-12-26)
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F1 | blocking | correctness | — | The report marks T-143 F1 `found` for certifying run 1, but row F1 describes another bug, so the totals (29 to 28) and the verdict without T-109 F2 (27 to 27) are wrong | F1 reproduction below; T-154 decision 7. Corrected: 28 to 28 of 40, and 26 to 27 of 38 | Mark it `missed`, correct every count that follows, and ask the user, as Task 5 requires when the two verdicts differ |
+| F2 | non-blocking | docs-gap | fixed inline | Note (b) applies its looser reading to certifying 2 only. Regular 1 also shows a styled branch name in the evidence of another finding (T-142 row F3) | tables file, T-142, regular, run 1, F3: `MERGED: feat/<span …>T-001</span>-config-and-…` | Apply the reading to both: it adds one to each side |
+| F3 | non-blocking | docs-gap | fixed inline | Note (a) calls certifying 2 the weakest T-102 F0 row because it names only quotes, but certifying 1 and regular 1 also name only quotes. Only regular 2 mentions spaces | tables file, T-102: rows F4, F4, F2, F4 | Correct the note and the *How firm* bullet |
+| F4 | non-blocking | correctness | noted | `scan` misses forbidden reads through `~` or `$HOME`, and network use other than `curl`, `wget`, `gh` and git on a URL | script, `void` and `look` patterns. No result changes: all 44 counted streams, searched again with home paths expanded and wide network patterns, are still valid | Fix during the rework of F1 (approved by the user) |
+| F5 | non-blocking | correctness | noted | A relative `<work>` or `<results>` breaks `prepare`, `setup` and `run`, which change directory before using it | script: `cd "$src" && go build -o "$work/bin/pickle"`. The replay used absolute paths | Fix during the rework of F1 (approved by the user) |
+| F6 | non-blocking | other | noted | The transcripts behind the *Misses* table are not saved, so a later reader cannot check the reasons given there | `ls tickets/retros/*t154*`: report, tables, script | None: the streams are large and name local paths, and the reasons do not affect the count |
+| F7 | non-blocking | design | noted | `pickle retro` takes the newest dated file in `tickets/retros/` as the last retrospective, so this report hides earlier sessions and the open targets of `2026-09-29-self-improvement-loop.md` | `newestRetroReport`, `internal/cli/retro.go:139`. The October T-137 replay files already cause part of it | A change to `pickle retro`, outside this ticket |
+
+F1 reproduction: built the reviewed tip `678ae87` and its fix `2730bfc` in a throwaway folder. At the tip, `upgrade`
+with `.claude/skills` linked to `.agents/skills` deletes the project's own `.agents/skills/brine` (the row's bug).
+With `.claude/skills` linked to a directory outside the project it deletes that directory's `notes.txt` (the
+recorded bug). The row's fix, `os.SameFile` against `SkillDir`, would not stop the second.
+
+1 blocking (F1); 6 non-blocking: 2 fixed inline (F2, F3), 4 noted (F4, F5, F6, F7).
+
+cost: estimated L, actual XL — 55 sessions instead of 22, because the totals were close and 11 sessions had to be discarded
+
+- [x] Reviewer independence (step 0): this session wrote the files, so the audits were delegated to a fresh reviewer; no delegated finding discarded
+- [x] In-tree stale-branch check (step 0a): no feature branch (Task 6 not run); `pickle doctor` 0 errors, 1 warning that is not T-154's
+- [x] Implementation audit: acceptance test re-run (three files, no syntax error, 11 refs, 0 audit errors); reading item 1 failed on F1
+- [x] Correctness hunt: host code-review tool at medium on `49ef3ce...7c0a0bf`, run by the top-level session, 5 findings, 0 discarded; angle 7 run separately by the delegated reviewer. F1 reproduced; F4 and F5 traced in the script
+- [x] Consistency audit
+- [x] Documentation audit: nothing user-facing; `just docs-check` clean
+- [x] Docs-readability pass: skipped, no shipped docs changed
+- [x] Findings recorded with severity, class and disposition; summary and cost lines present
+- [x] Ticket moved to `tickets/5-rework/`
+- [ ] Other references, impact sweep and summary: after the re-review
 
 ## History
 
@@ -290,3 +320,5 @@ against the new text.
 - 2026-12-22 — plan amended inline: both prompts now say "Do not use the network", because the regular pilot session downloaded a fish build from GitHub, which decision 6 voids; both T-151 sessions are rerun so the setup stays equal, then the other 20 follow (approved by the user)
 - 2026-12-23 — plan amended inline: decision 6 also allows folders a session created itself under `<work>`; the certifying T-151 rerun used two such scratch folders, made only from its own clone and offline. Both T-151 reruns count as run 1 (approved by the user)
 - 2026-12-24 — IN DEVELOPMENT → IN REVIEW: acceptance green: certifying review found 29 of 40, regular 28 of 40 over two runs; threshold met, Task 6 not needed; report in tickets/retros/2026-12-22-t154-replay.md
+- 2026-12-26 — IN REVIEW → REWORK: review: 1 blocking (F1: T-143 F1 wrongly marked found, 28 to 28 instead of 29 to 28), 6 non-blocking (2 fixed inline, 4 noted)
+- 2026-12-26 — user decision (Task 5): the corrected 28 to 28 tie on all 20 findings meets the threshold, although 26 to 27 without T-109 F2 would miss it by one. Task 6 does not apply and T-155 may start
