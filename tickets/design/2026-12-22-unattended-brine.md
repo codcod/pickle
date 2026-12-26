@@ -1,7 +1,7 @@
 # Unattended brine
 
 Status (2026-12-26): steps 1 and 2 of the build are done (T-153, T-154), and the preview of
-step 3 (T-155). No loop exists yet; T-157 comes next.
+step 3 (T-155). No loop exists yet; T-157 is refined and comes next.
 
 A ticket goes through one of two processes. **Regular brine** is today's flow, unchanged and the default.
 **Unattended brine** needs no human between filing the ticket and a certified PR, unless the ticket is held.
@@ -227,12 +227,14 @@ has not been repeated with the new rule.
 Sessions run code and read the web without a human approving each command, so the design assumes a
 session can go wrong.
 
-- **Two clones.** Sessions work in a work clone whose only remote is a local trusted clone. The loop
+- **Two clones.** Sessions work in a work clone, made afresh for each session, whose only remote is a local
+  trusted clone. Nothing a session does reaches `main` before its result is accepted. The loop
   fetches commits by SHA into the trusted clone and pushes from there. It never runs git hooks, git
   config or project commands from the work clone outside the sandbox. The trusted clone is mounted read-only
   in the sandbox. Your own checkout is not used.
 - **A sandbox prefix.** `sandbox` in `pickle.toml` is a command prefix, for example a `docker run` line.
-  Agent sessions and project commands both run behind it.
+  Agent sessions and project commands both run behind it. While it is empty, `pickle run` refuses to start;
+  `["env"]` is the deliberate way to run without isolation (decided on 2026-12-26).
 - **A probe.** At startup the loop tries `git push --dry-run` to the real remote and `gh auth status` from
   inside the sandbox. If either succeeds, `merge = "auto"` is refused, and `merge = "human"` starts with a
   warning.
@@ -397,4 +399,5 @@ README line "You want agents to push and merge on their own" wrong, so it change
 
 - The ruleset sets `require_extra_approval_for_unattributed_changes`. Its effect on merges by the loop's
   identity is unknown; step 3 must test it.
-- Claude Code's sign-in inside a container is untested here.
+- Claude Code's sign-in inside a container: the token variable is read there (tried on 2026-12-26 with a made-up
+  token). A run with a real one is part of T-157's acceptance test.

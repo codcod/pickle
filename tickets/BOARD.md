@@ -38,6 +38,7 @@ Last updated: 2026-12-26
 
 | id | title | impact | complexity | cost | depends-on | family |
 |---|---|---|---|---|---|---|
+| T-157 | pickle run: work through unattended tickets in sandboxed sessions up to a clean local review | high | high | L | [T-155] |  |
 
 ## TO DO (impact order, per child)
 
@@ -45,7 +46,6 @@ Last updated: 2026-12-26
 
 | id | title | impact | complexity | cost | depends-on | family |
 |---|---|---|---|---|---|---|
-| T-157 | pickle run: work through unattended tickets in sandboxed sessions up to a clean local review | high | high | L | [T-155] |  |
 | T-158 | pickle run: publish reviewed tickets as pull requests and certify the exact commit | high | high | L | [T-157] |  |
 | T-075 | interoperate with rick: pickle owns the queue, rick owns per-ticket execution | high | high | XL | [] |  |
 | T-078 | draft rick Revise feedback in the browser for pasting into the agent TUI | medium | low | S | [T-077] | T-075 |

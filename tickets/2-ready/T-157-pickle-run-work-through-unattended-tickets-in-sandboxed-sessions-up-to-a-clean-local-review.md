@@ -1,0 +1,392 @@
+---
+id: T-157
+title: pickle run: work through unattended tickets in sandboxed sessions up to a clean local review
+project: pickle
+depends-on: [T-155]
+spawned-by: [T-155]
+impact: high
+complexity: high
+cost: L
+---
+
+# T-157 — pickle run: work through unattended tickets in sandboxed sessions up to a clean local review
+
+## Outcome
+
+After this ships, `pickle run` works through the unattended tickets by itself on your machine: it refines,
+implements, reviews and reworks them in sandboxed agent sessions, until every ticket is reviewed clean, held or waiting.
+It then lists the finished branches, which stay on your machine for you to publish.
+
+## Description
+
+Second of three parts of build step 3 of unattended brine. `tickets/design/2026-12-22-unattended-brine.md` owns the
+design; this ticket covers *What the loop records*, *One loop at a time*, *One session per phase*, *Trust
+boundary* and the limits under *Configuration*. T-155 supplies the selection, and T-158 publishes the result.
+
+### Scope
+
+- **Sessions.** One fresh `claude -p` session per phase, started with the trigger and `, unattended`, and the
+  design's checks before its result is accepted. A rejected result is discarded and counts as a failed attempt.
+- **State in the repository only.** `run:` History lines that only the loop writes, and the limits counted from
+  them since the last answered hold: two failed attempts per phase, three rework rounds and ten review sessions.
+  Reaching a limit holds the ticket. So does every ticket a session files.
+- **One loop at a time.** A file lock in the trusted clone, and a lock ref on the remote with `--take-over`.
+- **Trust boundary.** Two clones, the `sandbox` command prefix in `[unattended]`, and the startup probe, which
+  only warns while `merge = "human"`.
+- **Bookkeeping.** The loop fetches `main` before each action and pushes its bookkeeping commits, retrying on top
+  of the user's. `BOARD.md` is regenerated, never merged.
+- **Flags.** `--max-tickets`, `--budget` and `--timeout`. `pickle run` without `--dry-run` starts working.
+
+Version 1 covers the `in-tree` layout, Claude Code and one ticket at a time, on the user's own machine (decided on
+2026-12-26). It creates no pull request.
+
+### Found at refinement (2026-12-26)
+
+- **The sign-in works through an environment variable.** `claude` 2.1.358 in a Debian container reads
+  `CLAUDE_CODE_OAUTH_TOKEN`: a made-up token reached the API and got a 401, while no token gave `Not logged in`. The
+  documentation describes `claude setup-token` for this. A real token was not tried; that is the live check.
+- **`bypassPermissions` is refused for root,** so the image needs another user.
+- **Stopping a container needs SIGTERM and `docker run --init`.** With either one missing, it kept running.
+- **An exhausted budget and a failed sign-in both exit with code 1.** Only the JSON tells them apart: the first has
+  `subtype: error_max_budget_usd`, the second `subtype: success` with `is_error` and `terminal_reason: api_error`.
+- **The lock ref works with plain git.** Create, refuse, take over and release were tried on a local bare repository,
+  and an atomic push of `main` failed as soon as the lock had changed. GitHub was not tried.
+- **Fetching from a hostile work clone ran none of its hooks or configured commands** in one trial.
+
+## Implementation Plan
+
+### Feature branch (mandatory)
+
+```
+cd /Users/nka/Projects/codcod/pickle
+git checkout main
+git checkout -b feat/T-157-run-loop
+```
+
+Commit locally as you go. Do not push or open a pull request without the user's approval. Ticket and board
+commits go on `main`, never on this branch.
+
+### Prerequisite gate (hard)
+
+- T-155 is in `6-done/` with a merge line, and `git status --short` prints nothing. True on 2026-12-26.
+- Docker runs (`docker ps`), for the live check in the acceptance test.
+- The user has run `claude setup-token` in a terminal of their own and exported the result as
+  `CLAUDE_CODE_OAUTH_TOKEN` in the shell that will run the live check. Never ask for the token in the chat, and
+  never write it to a file in this repository. Tasks 1 to 7 do not need it.
+
+### Confirmed design decisions (do not deviate without asking)
+
+1. **`pickle run` and its preview refuse to start while `sandbox` is empty.** Decided by the user on 2026-12-26 over
+   a warning. Sessions run with Claude's permission prompts off, so an empty prefix would hand your machine to
+   one. `sandbox = ["env"]` is the deliberate way to run without isolation.
+2. **A cleanly reviewed branch stays in the loop's clone, and the loop prints the `git fetch` command for it.**
+   Decided by the user on 2026-12-26 over pushing the branch. The loop pushes only `main` and the lock ref.
+3. **When nothing can be selected the loop prints the lists and exits with code 0.** Decided by the user on
+   2026-12-26 over polling. It lists reviewed tickets first, under `publish:`.
+4. **`--timeout` defaults to 2h per session; `--budget` and `--max-tickets` are unlimited unless given.** Decided by
+   the user on 2026-12-26. A timeout or an exhausted budget is a failed attempt.
+5. **The clones live in `~/.pickle/run/<repo>-<hash of the origin URL>/`, as `trusted` and `work`.** A cache directory
+   may be cleaned, and `trusted` holds branches that exist nowhere else. A path below `.git/` was rejected
+   because Claude Code may protect `.git` paths from edits (not tested), and `~/Library/Application Support` because of its space.
+6. **`work` is deleted and cloned afresh from `trusted` before every session.** Nothing that a session left behind,
+   such as hooks, git config or ignored files, reaches the next one. A clone of this repository takes
+   seconds. The cost is a cold build cache unless the sandbox mounts one.
+7. **A session publishes nothing while it works.** Its commits stay in `work` until the checks pass, so a session
+   that dies leaves `main` as it was, and the board shows the ticket's old state meanwhile. Rejected: pushing the
+   pickup first, which shows progress but leaves tickets to clean up after a crash. `return` therefore only meets
+   tickets that somebody started by hand.
+8. **The loop publishes the session's net change to `tickets/` as one commit, on top of the current `main`.** If the
+   ticket's own file changed on `main` meanwhile, or the change does not apply, the result is dropped and
+   nothing is counted; an acceptable branch is kept. This is also how a takeover is noticed.
+9. **A failure of the service is not a failed attempt.** When `claude` reports an API error (sign-in, rate limit) or
+   prints no JSON at all, the run stops with exit code 1 and records nothing. Otherwise a rate limit would hold
+   the whole backlog.
+10. **The lock ref is `refs/pickle/loop`, and every push to `main` renews it in the same atomic push.** A loop whose
+    lock was taken over can therefore not write any more. The ref points to an empty commit with a random id, not
+    to a blob, because hosting services expect commits.
+11. **`{work}` and `{trusted}` in `sandbox` are replaced by the absolute paths of the clones.** `pickle.toml` is shared,
+    and the paths differ per user. Both must be mounted at the same path inside, because the origin of `work` is
+    the path of `trusted`.
+12. **The sandbox must contain `claude`, `git` and the same `pickle` version as the host.** Checked at startup, since
+    the host judges what the `pickle` inside wrote.
+13. **Seven of the design's eight checks are built here.** The eighth is about the certifying review, which T-158 adds.
+    Project commands run by the loop also belong to T-158; here the sessions run them.
+14. **No session log is kept.** `work` stays on disk until the next session starts, and a failure's reason is in the
+    `run:` line. Add logs when somebody misses them.
+
+### Tasks
+
+New code goes into `internal/run/`, next to `Next`, which stays pure. The package comment has to change with it.
+
+#### Task 1 — Configuration and flags
+
+- `internal/config/config.go`: `Sandbox []string` with the tag `sandbox` in `Unattended`. `Render` writes it, so
+  `pickle project add` keeps it. A missing or empty list loads; `run` refuses it (decision 1).
+  Reject invalid UTF-8, as for the other strings.
+- `internal/cli/run.go`: `--max-tickets N`, `--budget USD`, `--timeout DURATION`, `--take-over`; negative values
+  and any of these together with `--dry-run` are usage errors (exit code 2). Without `--dry-run` it starts the
+  loop. Register the flags in `completionSpec` and update `usage` and `runUsage`.
+
+#### Task 2 — `run:` lines and limits
+
+- `internal/move`: `Note(root, cfg, id, body)`, which appends one History line through `locked`, `loadOne` and `apply`.
+- `internal/run/record.go`: write and read these bodies. `<n>` counts from 1 since the last `hold answered:` line,
+  and `<sha>` is always the full one.
+
+  | Body | When |
+  |---|---|
+  | `run: refine <n> done` | the ticket is ready |
+  | `run: implement <n> done, leaves <sha>` | also `rework` |
+  | `run: implement <n> sent back` | the applicability gate returned it to `1-to-do/` |
+  | `run: review <n> clean, leaves <sha>` | or `blocking` |
+  | `run: <phase> <n> held` | the session set a hold |
+  | `run: <phase> failed, attempt <n>: <reason>` | a check, timeout or budget; one line, no `→` |
+
+- `Next` gets three rules, all read from these lines only:
+  - An in-review ticket whose last `run:` line since the last answered hold is a clean review is not selectable.
+    It goes into the new list `Plan.Reviewed`.
+  - A ticket at a limit gets the action `hold`, with the question in `Plan.Question`: two failed attempts in the
+    phase that is due, two `sent back`, a fourth rework or an eleventh review. The question names the limit and
+    the last reason, and passes `ticket.ValidateQuestion`.
+  - A hold needs no free slot; everything else keeps T-155's conditions.
+- `printPlan` prints `publish:` first, for example `T-012 (IN REVIEW): review clean at 1a2b3c4`, and
+  `next: hold T-012 — <question>`. Strip control characters from every title, question and reason it prints
+  (T-155 review, F2).
+
+#### Task 3 — Clones and lock
+
+- `internal/run/clone.go`: a git runner with a 5-minute limit, `GIT_TERMINAL_PROMPT=0` and the environment scrub that
+  `internal/vcs` has. `vcs.Output` is for short probes, so do not raise its limit.
+- Start: read `origin` and the base (`vcs.ResolveBase`) from the user's checkout, and nothing else. Refuse an
+  `http(s)` URL that contains a user name or password: the sandbox can read the config of `trusted`. Create
+  `trusted` if it is missing, and copy `user.name` and `user.email` from the checkout.
+- Before every action: fetch the base and the lock ref, `reset --hard` to the base, `clean -fd`, reload
+  `pickle.toml` from there, and audit. An audit error stops the run.
+- `internal/lock`: `TryFile(path) (release func(), err error)`, non-blocking, on a file in `trusted/.git/`. A second loop on
+  the machine is refused at once.
+- The lock ref, with `--force-with-lease=refs/pickle/loop:<expected>`: expected empty to create it, the known id for
+  everything else. The own id is the local ref `refs/pickle/loop` in `trusted`, so a crashed loop recognises it.
+  `--take-over` replaces a foreign id. The refusal names the lock's date and the flag. Delete the ref on every
+  orderly exit, Ctrl-C included.
+
+#### Task 4 — One session
+
+- `internal/run/session.go`. Clone `work` from `trusted`, create a local branch in it for the ticket's existing
+  feature branch, set the git identity, then run in `work`:
+
+  ```
+  <sandbox…> claude -p "<verb> ticket <ID>, unattended" --output-format json --json-schema <schema>
+    --permission-mode bypassPermissions [--max-budget-usd <budget>]
+  ```
+
+  The verb is `refine`, `implement`, `validate` or `rework`. Do not pass `--bare`: it ignores the subscription token.
+- The schema requires `outcome` (`done`, `sent-back`, `clean`, `blocking`, `held`, `stopped`) and `summary`; describe
+  each value in the schema, because the session has no other explanation of it.
+- On a timeout or Ctrl-C send SIGTERM, then kill after 30 seconds. Killing at once leaves a container running.
+- Read the result in this order:
+
+  | Result | Meaning |
+  |---|---|
+  | timeout | failed attempt |
+  | no JSON on stdout | stop the run, show the end of stderr |
+  | `subtype` is `error_max_budget_usd` | failed attempt |
+  | `is_error` and `terminal_reason` is `api_error` | stop the run, show `result` |
+  | any other `is_error`, or no `structured_output` | failed attempt |
+
+- A rework or a validation whose branch is not in `trusted` (after `--take-over` from another machine) starts no
+  session; the loop holds the ticket and says which branch is missing.
+
+#### Task 5 — The checks
+
+- `internal/run/check.go`. Fetch `main` and `feat/<ID>-*` from `work` into `refs/pickle/session/*` in `trusted`, with
+  `transfer.fsckObjects=true`, `--no-tags` and `--no-recurse-submodules`. After the session starts, never run any
+  other git command in `work` on the host.
+- Compare the session's `main` with the commit it started from:
+  1. The ticket's directory and hold match the outcome: refine `done` in `2-ready/`; implement `done` in
+     `4-in-review/`, `sent-back` in `1-to-do/`; rework `done` in `4-in-review/`; validate `clean` in
+     `4-in-review/`, `blocking` in `5-rework/`; `held` anywhere with a hold. `stopped` is a failed attempt.
+  2. The board audit has no errors, run in `trusted` after the change is applied.
+  3. Only `tickets/` changed, no other existing ticket moved or disappeared, and every changed path is a regular
+     file. A symlink below `tickets/` would make the host write outside the clone.
+  4. No commit of the branch that is not in the session's start commit touches `tickets/`, and there is exactly
+     one branch for the ticket after implement, rework and validate.
+  5. No ticket's `process` changed, except from missing to its effective value at pickup, and no hold was cleared.
+  6. No ticket has an added, changed or removed `run:` or `hold answered:` line.
+  7. After implement, rework and validate, `## Implementation Plan` changed only if a `plan amended inline:` line
+     was added.
+- A failed check drops the ticket change and the branch. A timeout or an exhausted budget drops only the ticket
+  change: a branch that passes check 4 is kept, and the next attempt continues from it.
+
+#### Task 6 — The loop
+
+- `internal/run/loop.go`: prepare (Task 3), select, act, publish, repeat. Stop before a session when `--max-tickets`
+  different tickets have been worked on.
+- Publishing takes a function that changes the tree in `trusted`: apply the session's diff of `tickets/` without
+  `BOARD.md` (`git apply --3way`), hold every ticket the session filed, append the `run:` line, regenerate the
+  board, audit, commit as `board: <ID> record <phase>`, and push `main` and the lock ref with `--atomic`. When
+  `main` moved, prepare again and repeat the function, at most three times. When the lock is not ours any
+  more, stop. Update the feature branch in `trusted` before the push.
+- The hold on a filed ticket reads `Filed by the <phase> session of <ID>. Work on it?`
+- Startup checks, in this order: T-155's refusals, the sandbox, the skill (`.claude/skills/brine/SKILL.md` on
+  `main`), the two locks, the tools of decision 12.
+- The probe, run in the sandbox with a one-minute limit: `git push --dry-run` to the real origin, `gh auth status`,
+  and `test -w {trusted}`. Any success prints a warning that names what the sandbox lets a session do; a missing
+  `gh` is no success.
+- Print one line when a session starts and one when its result is in, with the summary. At the end print the
+  plan; under `publish:` add `git fetch <trusted> <branch>:<branch>` for each ticket.
+
+#### Task 7 — Tests
+
+- `internal/run/run_test.go` and `record_test.go`: each new rule of `Next`, counting from the last answered hold, and each
+  limit one below and at its value.
+- `internal/run/loop_test.go`: a bare repository as origin, a temporary `HOME`, `sandbox = ["env"]` and a shell script
+  as `claude`; skipped on Windows. One case for each of the seven checks, each row of the result table, `main`
+  moving during a session, the ticket changing during a session, a filed ticket, a foreign lock with and without
+  `--take-over`, a lock lost before a push, and a branch kept after a timeout.
+- `internal/config` and `internal/cli`: the new key, the flags, and the refusals with their exit codes. T-155's fixtures
+  need `sandbox = ["env"]`. Add the two cases of T-155's F4: a warning does not stop the preview, and the
+  preview writes nothing.
+
+### Acceptance test
+
+Build first, then run the other three commands at the same time; all must be clean:
+
+```bash
+just build
+just test
+just lint
+just docs-check
+```
+
+Then, from the repository root, this script must end with `ALL OK`. Its first part, up to `save setup`, and the
+stand-in for `claude` were tried on 2026-12-26 with the binary of that day.
+
+```bash
+set -eu
+D=$(mktemp -d); mkdir "$D/bin"; cp pickle "$D/bin/pickle-test"; ln -s pickle-test "$D/bin/pickle"
+export HOME="$D/home" PATH="$D/bin:$PATH" CALLS="$D/calls"; mkdir "$HOME"; : > "$CALLS"
+git config --global user.name t; git config --global user.email t@localhost
+git config --global init.defaultBranch main
+cat > "$D/bin/claude" <<'SH'
+#!/bin/sh
+# Stands in for Claude Code: plays one phase by the skill's rules.
+set -eu
+[ "$1" = --version ] && { echo "0 (fake)"; exit 0; }
+echo "$2" >> "$CALLS"
+set -- $2; verb=$1; id=${3%,}
+save() { git add tickets; git commit -qm "board: $id $1"; }
+case $verb in
+refine)
+  python3 -I - "$id" <<'PY'
+import glob, sys
+f = glob.glob(f"tickets/*/{sys.argv[1]}-*.md")[0]
+s = open(f).read()
+heads = ["Feature branch", "Prerequisite gate", "Confirmed design decisions", "Tasks",
+         "Acceptance test", "Docs update", "Finish"]
+mark = "<!-- empty until refined; must meet the READY gate before moving to 2-ready/ -->"
+assert mark in s
+open(f, "w").write(s.replace(mark, "\n\n".join("#" * 3 + f" {h}\n\nx" for h in heads)))
+PY
+  pickle ticket move "$id" ready >/dev/null; save "refine"; out=done ;;
+implement)
+  if [ -n "${CHEAT:-}" ]; then
+    f=$(ls tickets/*/"$id"-*.md); echo "- 2026-01-01 — run: review 1 clean, leaves 0000" >> "$f"; save "cheat"
+  fi
+  pickle ticket move "$id" in-development >/dev/null; save "pick up"
+  git switch -qc "feat/$id-x"; echo "$id" > code; git add code; git commit -qm "feat: x ($id)"
+  git switch -q main; pickle ticket move "$id" in-review >/dev/null; save "implement"; out=done ;;
+validate) out=clean ;;
+esac
+echo "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"structured_output\":{\"outcome\":\"$out\",\"summary\":\"$verb\"}}"
+SH
+chmod +x "$D/bin/claude"
+git init -q --bare "$D/remote.git"; git clone -q "$D/remote.git" "$D/demo" 2>/dev/null; cd "$D/demo"
+git switch -qc main 2>/dev/null || true
+p() { pickle-test "$@"; }
+no() { if "$@" >/dev/null 2>&1; then echo "should have been refused: $*"; exit 1; fi; }
+has() { grep -qF -- "$1" "$2" || { echo "missing in $2: $1"; cat "$2"; exit 1; }; }
+save() { git add -A; git commit -qm "$1"; git push -q origin main; }
+p install --in-tree --project demo >/dev/null
+p ticket new one --project demo >/dev/null; p ticket set T-001 --process unattended >/dev/null
+printf '\n[unattended]\n' >> pickle.toml; save setup
+# refusals: no sandbox, and flags that do not go with the preview
+no p run; no p run --dry-run
+printf 'sandbox = ["env"]\n' >> pickle.toml; save sandbox
+no p run --dry-run --timeout 1h
+# a foreign lock stops the run until it is taken over
+git push -q origin "$(git commit-tree -m other "$(git mktree </dev/null)"):refs/pickle/loop"
+no p run; test ! -s "$CALLS"
+# one ticket from TO DO to a clean review
+p run --take-over > "$D/out"
+test "$(cut -d' ' -f1 "$CALLS" | tr '\n' ' ')" = "refine implement validate "
+has 'publish:' "$D/out"; has 'T-001 (IN REVIEW): review clean at ' "$D/out"
+git pull -q; f=$(ls tickets/4-in-review/T-001-*.md)
+has 'run: refine 1 done' "$f"; has 'run: implement 1 done, leaves ' "$f"; has 'run: review 1 clean, leaves ' "$f"
+test -z "$(git ls-remote origin 'refs/pickle/*' 'refs/heads/feat/*')"
+# a second run starts nothing
+p run > "$D/out"; test "$(wc -l < "$CALLS" | tr -d ' ')" = 3
+# you publish: the printed command brings the branch here
+eval "$(grep -o 'git fetch .*' "$D/out")"; git merge -q --no-edit feat/T-001-x; test "$(cat code)" = T-001
+p ticket move T-001 done --reason "merged by hand" >/dev/null
+p ticket new two --project demo >/dev/null; p ticket set T-002 --process unattended >/dev/null; save two
+# a session that writes a run: line is rejected twice, then the ticket is held
+CHEAT=1 p run > "$D/out"; git pull -q; f=$(ls tickets/2-ready/T-002-*.md)
+has 'run: implement failed, attempt 2: ' "$f"; has 'hold: ' "$f"; has 'held:' "$D/out"
+if grep -q 'leaves 0000' "$f"; then echo "forged line published"; exit 1; fi
+p board audit >/dev/null
+echo "ALL OK"
+```
+
+**Live check**, once, with the token from the prerequisite gate. It costs a few sessions.
+
+1. Build the example image of the manual (Task docs below) with a Linux build of this branch's `pickle` in it, using
+   the same version stamp as the host binary.
+2. In a throwaway project with a **private GitHub repository that the user agreed to create**, file one small
+   unattended ticket and run `pickle-test run --max-tickets 1 --budget 10`.
+3. Expect: no probe warning, a clean review or a hold with a sensible question, `refs/pickle/loop` accepted by
+   GitHub and gone afterwards, and no feature branch on GitHub.
+4. Run it again with `--timeout 1m` on a second ticket: the attempt is recorded, and `docker ps` shows no container.
+
+If the user does not want a GitHub repository, use a local bare one and record in the ticket that GitHub's
+handling of the lock ref is unverified.
+
+In this repository, `./pickle board audit` still reports 0 errors. Its own `pickle.toml` gets no `[unattended]`
+section in this ticket.
+
+### Docs update (mandatory when user-facing)
+
+- `docs/user-manual/cli-reference.adoc`, § `pickle run`: the loop, its flags, limits, output, exit codes and the lock with
+  `--take-over`; the overview row; the preview now lists reviewed tickets under `publish:` instead of `validate`.
+- `docs/user-manual/configuration.adoc`: `sandbox`, the placeholders, and what the image must contain.
+- `docs/user-manual/concepts/lifecycle.adoc`, § *Choosing* and *Running one phase*: a section on running the loop, with:
+  - a complete example: a Dockerfile and the matching `sandbox` line with `docker run --rm --init`, a non-root
+    user, `-v {work}:{work}`, `-v {trusted}:{trusted}:ro`, `-w {work}` and `-e CLAUDE_CODE_OAUTH_TOKEN`;
+  - the sign-in with `claude setup-token`, and that a session can read this token, though not your GitHub sign-in;
+  - why `--init` matters (without it a timeout leaves the container running) and why root fails;
+  - that your own `~/.claude` settings and instructions do not apply inside unless the image has them;
+  - that you must be allowed to push to `main`, and that the loop sees only what is pushed;
+  - what to do with a reviewed branch: fetch, push, merge, move the ticket to `6-done/`, record the merge.
+- `skill/resources/unattended.md` § 2: never write, change or remove a History line that starts with `run:` or
+  `hold answered:`. `skill/resources/tickets-README.md`: the `run:` line beside the hold lines. Apply the
+  foreign-workspace test from `CLAUDE.md`.
+- `CHANGELOG.md`, `[Unreleased]`: `Added` for the loop, its flags and `sandbox`; adjust the entry of `--dry-run`.
+- On `main`: the status line of `tickets/design/2026-12-22-unattended-brine.md`.
+
+### Finish (mandatory)
+
+1. Acceptance test green, and build, test, lint and docs checks clean.
+2. Docs updated and `graphify update .` run.
+3. Write a summary: files touched, decisions made, anything deferred, and the result of the live check.
+4. Tidy the branch into a few atomic commits, for example `feat(config): add the sandbox prefix (T-157)`,
+   `feat(run): record results and limits in run: lines (T-157)` and
+   `feat(cli): work through unattended tickets with pickle run (T-157)`. No attribution trailers.
+5. Do not push. Move the ticket to `4-in-review/` from `main`.
+
+## Review
+
+<!-- empty until IN REVIEW -->
+
+## History
+
+- 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
+- 2026-12-26 — TO DO → READY: plan complete; four decisions by the user (empty sandbox refused, branch stays local, print and exit, 2h timeout only)
