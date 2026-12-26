@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -638,6 +639,49 @@ wip_in_review = 1
 	res := Audit(root, loadCfg(t, root))
 	if !containsAny(res.Errors, "family T-001 is in a different child-project") {
 		t.Fatalf("expected a cross-child family error; errors: %v", res.Errors)
+	}
+}
+
+// TestAuditCycles: every depends-on cycle among live tickets is one error.
+func TestAuditCycles(t *testing.T) {
+	merged := func(id, deps string) string {
+		return withMergeLine(ticketFile(id, "pickle", deps, "low", "DONE"))
+	}
+	for _, c := range []struct {
+		name string
+		deps map[string]string // ticket id → depends-on, all in 1-to-do
+		done map[string]string // the same, in 6-done
+		want []string
+	}{
+		{name: "two tickets", deps: map[string]string{"T-001": "[T-002]", "T-002": "[T-001]"},
+			want: []string{"dependency cycle: T-001 → T-002 → T-001"}},
+		{name: "three tickets", deps: map[string]string{"T-001": "[T-002]", "T-002": "[T-003]", "T-003": "[T-001]"},
+			want: []string{"dependency cycle: T-001 → T-002 → T-003 → T-001"}},
+		{name: "two separate cycles, one entered from outside", deps: map[string]string{
+			"T-001": "[T-002]", "T-002": "[T-003]", "T-003": "[T-002]", "T-004": "[T-005]", "T-005": "[T-004]"},
+			want: []string{"dependency cycle: T-002 → T-003 → T-002", "dependency cycle: T-004 → T-005 → T-004"}},
+		{name: "diamond", deps: map[string]string{
+			"T-001": "[T-002, T-003]", "T-002": "[T-004]", "T-003": "[T-004]", "T-004": "[]"}},
+		{name: "through a done ticket", deps: map[string]string{"T-001": "[T-002]"}, done: map[string]string{"T-002": "[T-001]"}},
+		{name: "self-dependency has its own error", deps: map[string]string{"T-001": "[T-001]"},
+			want: []string{"1-to-do/T-001-x.md: depends-on lists itself"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root := t.TempDir()
+			mk(t, root, "pickle.toml", cfgBody)
+			mkStatusDirs(t, root)
+			for id, deps := range c.deps {
+				mk(t, root, "tickets/1-to-do/"+id+"-x.md", ticketFile(id, "pickle", deps, "low", "TO DO"))
+			}
+			for id, deps := range c.done {
+				mk(t, root, "tickets/6-done/"+id+"-x.md", merged(id, deps))
+			}
+			renderBoard(t, root)
+			got := Audit(root, loadCfg(t, root)).Errors
+			if !slices.Equal(got, c.want) {
+				t.Errorf("errors = %q, want %q", got, c.want)
+			}
+		})
 	}
 }
 
