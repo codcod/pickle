@@ -276,7 +276,31 @@ In this repository, `./pickle board audit` still reports 0 errors.
 
 ## Review
 
-<!-- empty until IN REVIEW -->
+Review of 2026-12-26, branch `feat/T-155-run-dry-run` at 83853f9; the inline fixes were then squashed in (tip 276bb69).
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F1 | non-blocking | correctness | noted | a cycle is reported twice when a `depends-on:` list repeats an id | reproduced: T-001 `[T-002, T-002]` and T-002 `[T-001, T-001]` gave the same error line twice; the verdict is still right | skip repeated ids in `auditCycles` |
+| F2 | non-blocking | design | noted | `run --dry-run` prints titles and hold questions with their control characters, so a crafted ticket can restyle the terminal | reproduced with ESC and OSC bytes; `board decisions` does the same, so it predates this branch | fix once for all CLI output; remember it when T-157 is refined |
+| F3 | non-blocking | docs-gap | fixed inline | a workable ticket that only comes after the chosen one is in no list, and the manual did not say so | `run_test.go`, "ready beats to do"; `cli-reference.adoc` § `pickle run` | one sentence added |
+| F4 | non-blocking | test-gap | noted | no Go test shows that an audit warning does not stop the preview, or that it writes nothing | only the acceptance script covers both | add a CLI case when `run` is next changed |
+| F5 | non-blocking | design | noted | `slots:` lines do not name the child, which would be ambiguous with two children | in-tree means one child, and `doctor` checks that | name the child if another layout is supported |
+
+Disposition: 1 fixed inline (F3), 4 noted (F1, F2, F4, F5), 0 folded, 0 new tickets.
+cost: estimated M, actual M
+
+- [x] Reviewer independence: audits delegated to a fresh sub-agent, because the orchestrator wrote the branch. No delegated finding discarded.
+- [x] In-tree stale-branch check: `pickle doctor` warned, the branch was rebased onto `main`, then clean.
+- [x] Implementation audit: tasks 1 to 6 and decisions met. Acceptance script `ALL OK`; build, test, lint and docs checks clean, and repeated after the inline fixes.
+- [x] Correctness hunt: host tool (`/code-review medium`), run by the top-level session, no findings and none discarded. Angle 7 ran separately in the delegated review (F2).
+- [x] Consistency audit.
+- [x] Documentation audit: coverage present, search-based sweep of the docs tree, docs build clean.
+- [x] Docs-readability pass: fresh sub-agent, 9 suggestions, 0 fabricated, 0 outside the diff, all 9 applied.
+- [x] Findings recorded with severity, class and disposition.
+- [x] Ticket moved to `6-done/`.
+- [x] Governing documents: the design doc's status line and its line on cycles updated.
+- [x] Impact sweep: T-156, T-157 and T-158 need no change.
+- [ ] Commits and pull request presented for approval; remote base check before pushing.
 
 ## History
 
@@ -288,3 +312,4 @@ In this repository, `./pickle board audit` still reports 0 errors.
 - 2026-12-26 — plan amended inline: output sample matched to decision 7, `waiting` covers full slots and rick, terminal tickets never listed, `runBoardDecisions` as the model, two docs places added (applicability gate F1–F5, approved by the user). F6–F8 noted and closed: unknown `[unattended]` keys are ignored like all others; `validate` repeats after a clean review until T-158; the script does not tell exit code 1 from 2, the CLI tests do
 - 2026-12-26 — READY → IN DEVELOPMENT: picked up
 - 2026-12-26 — IN DEVELOPMENT → IN REVIEW: acceptance green
+- 2026-12-26 — IN REVIEW → DONE: review clean: 0 blocking, 5 non-blocking (1 fixed inline, 4 noted); publish pending approval

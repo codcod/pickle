@@ -1,6 +1,7 @@
 # Unattended brine
 
-Status (2026-12-26): steps 1 and 2 of the build are done (T-153, T-154). No loop exists yet; T-155 comes next.
+Status (2026-12-26): steps 1 and 2 of the build are done (T-153, T-154), and the preview of
+step 3 (T-155). No loop exists yet; T-157 comes next.
 
 A ticket goes through one of two processes. **Regular brine** is today's flow, unchanged and the default.
 **Unattended brine** needs no human between filing the ticket and a certified PR, unless the ticket is held.
