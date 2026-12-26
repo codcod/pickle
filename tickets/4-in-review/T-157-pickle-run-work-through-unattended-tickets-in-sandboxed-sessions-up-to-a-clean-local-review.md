@@ -547,6 +547,30 @@ Verified on 926d7a6: build, test, lint, docs-check, `go vet` for Windows, `inter
 container left after two SIGHUPs (5 trials), two Ctrl-C, or two timeouts, never two containers at once, and the lock was
 released each time. The live check with a real token was not repeated.
 
+### Review 4 (2026-12-26) — scoped re-review of f62ce02..926d7a6, blocking
+
+S1 to S3 are closed.
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| U1 | blocking | correctness | — | After a timeout the loop can decide that the sandbox did not stop, although only zombies or a leftover background process remain. The run then ends and the timeout is not recorded, so every run pays for the same session again and the limit of two attempts never applies. Caused by the fix of S1 and S2. | Reproduced with `sandbox = ["env"]` and a session that leaves a background process ignoring SIGTERM and SIGQUIT: three runs, no `run:` line, no hold; f62ce02 holds after two attempts. The reviewer saw the same with zombies in a Linux container without `--init`. `session.go:98-121`, `group_unix.go:16`. On Windows every timeout would take this path (traced, no machine). | Record the attempt before ending the run. Do not count zombies. |
+| U2 | blocking | test-gap | — | `TestStopReachesIntoAContainer` fails at random: a second SIGHUP 0.1 ms after the first is lost, and the test then waits for its grace of one minute. | 1 of 12 runs failed (reviewer: 3 of 25): `two hangups at once: took 1m0.4…s`. The product is right: the session gets its normal 30 s. | Send the second signal after a pause. |
+| U3 | blocking | correctness | — | A second Ctrl-C can leave the lock on the remote: the terminal also interrupts the `git push` that deletes it. The manual says that the lock is deleted, "Ctrl-C included". | Reproduced in a pseudo-terminal with a push slowed to 1.5 s: `could not release the lock on the remote: git push: signal: interrupt`, `refs/pickle/loop` still there. | Protect or repeat that push. |
+
+Dispositions: 0 fixed inline, 0 noted, 0 folded, 0 new tickets; 3 blocking (U1–U3). The reviewer proposed U3 as non-blocking;
+it blocks because the manual promises otherwise and the fix changes behaviour.
+
+cost: estimated L, actual L
+
+- [x] Reviewer independence (step 0): delegated to a fresh reviewer; the orchestrator wrote the fixes. All three findings were reproduced by the orchestrator, 0 discarded.
+- [x] Stale-branch check (step 0a): `pickle doctor` calls the branch stale. Not rebased, for the reason given in review 2; the reviewer read the ticket from `main`.
+- [x] Implementation audit (scoped): build, test, lint, docs-check, `go vet` for Windows and the acceptance script (`ALL OK`) pass, apart from U2; `internal/run` also with `-race`.
+- [x] Correctness hunt: angle hunt, one pass over the fix diff, all eight angles, by the delegated reviewer; no host tool, no sub-agents.
+- [x] Consistency audit: U1 and U3 contradict the manual.
+- [x] Documentation audit: the changed pages; docs build clean.
+- [x] Docs-readability pass: skipped, no dedicated reviewer available.
+- [x] Findings recorded; moved to `5-rework/`.
+
 ## History
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
