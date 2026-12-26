@@ -529,6 +529,24 @@ cost: estimated L, actual L
 Not a finding: `internal/cli` with `-race` fails in `TestConcurrentTicketNewGetsDistinctIDs`, by the reviewer's run also on
 `origin/main`; the race is in the setup of the test.
 
+### Rework fix record — round 3 (commit 926d7a6)
+
+- **S1, S2:** the loop asks a session to stop with SIGTERM once, then with SIGQUIT, after 30 seconds or at the second signal.
+  `docker run` passes both on, but exits and leaves its container running at a third SIGTERM (measured) or a SIGKILL. New:
+  sessions start as `pickle supervise claude …` inside the sandbox, a command that is not in the help. It ends at once on
+  SIGQUIT, and the container ends with it. The loop goes on only when nothing it started is left. If a sandbox reacts to
+  neither signal for 10 more seconds, it is killed, and the run ends with a message instead of starting another session.
+  One listener now covers the whole run, so a repeated signal cannot kill pickle before it releases its lock. Consequence:
+  without a session, a second Ctrl-C no longer ends pickle at once; it ends after the git command it is running.
+- **S3:** the question offers to continue without the lost commit only when a copy is left or the ticket is in `2-ready/`.
+  Otherwise it says to push the branch, or a new one if it is lost. The manual says the same.
+- The manual no longer says that a container is left running without `--init`; tried without it, SIGQUIT ended the container.
+
+Verified on 926d7a6: build, test, lint, docs-check, `go vet` for Windows, `internal/run` with `-race`, and the acceptance script
+(`ALL OK`). The new tests for S1 to S3 fail on f62ce02. In Docker, with a stand-in for `claude` that ignores every signal: no
+container left after two SIGHUPs (5 trials), two Ctrl-C, or two timeouts, never two containers at once, and the lock was
+released each time. The live check with a real token was not repeated.
+
 ## History
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
