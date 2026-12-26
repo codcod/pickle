@@ -1,7 +1,7 @@
 # Unattended brine
 
 Status (2026-12-26): steps 1 and 2 of the build are done (T-153, T-154), and the preview of
-step 3 (T-155). No loop exists yet; T-157 is refined and comes next.
+step 3 (T-155). The loop up to a clean local review (T-157) is built on its branch and not merged yet.
 
 A ticket goes through one of two processes. **Regular brine** is today's flow, unchanged and the default.
 **Unattended brine** needs no human between filing the ticket and a certified PR, unless the ticket is held.
@@ -39,8 +39,8 @@ Four rules keep the two apart on a shared board:
 1. **The loop acts only on unattended tickets.** It never moves, reviews or merges a regular one.
 2. **A plain trigger takes the ticket over.** "implement ticket T-153" without the word `unattended`, on an
    unattended ticket, first sets it to `regular`. You can do this in any state. The loop fetches `main`
-   before each action and before it accepts a session's result. When it sees the change it pushes the
-   ticket's branch, so you can continue from it, and leaves the ticket alone. It sees the change only once
+   before each action and before it accepts a session's result. When it sees the change it prints the
+   command that fetches the ticket's branch, so you can continue from it, and leaves the ticket alone. It sees the change only once
    your bookkeeping commit is pushed.
 3. **Switching to unattended works only in `1-to-do/` and `2-ready/`.** Later states may depend on a branch
    that exists only in your checkout. `pickle ticket set` refuses the switch there.
@@ -90,7 +90,7 @@ tickets and takes the first row that applies:
 | 5 | In review, last review clean, branch tip is the commit that review left | Merge `main` in if it gained code. Push, open the PR, wait for CI, start the certifying review |
 | 6 | In review, anything else | "validate ticket" |
 | 7 | In rework, fewer than three rounds, review slot free | "rework ticket" |
-| 8 | In development (a session died) | Move back to `2-ready/`, keep the branch, count one failed attempt |
+| 8 | In development (somebody started it by hand) | Move back to `2-ready/` and keep the branch. The loop's own sessions never leave a ticket here, so nothing is counted |
 | 9 | Ready, dependencies done and merged, development and review slots free | "implement ticket" |
 | 10 | To do, dependencies done and merged, development and review slots free | "refine ticket" |
 | 11 | Nothing selectable | Stop, and list open PRs, held and blocked tickets, and any regular ticket that fills a WIP slot |

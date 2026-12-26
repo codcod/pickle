@@ -398,5 +398,5 @@ section in this ticket.
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
 - 2026-12-26 — TO DO → READY: plan complete; four decisions by the user (empty sandbox refused, branch stays local, print and exit, 2h timeout only)
-- 2026-12-26 — plan amended inline (applicability gate, approved by the user): branches are cut from `origin/<base>` (B1), check 4 allows no branch for `sent-back` and `held` (B2), `work` is cloned without hard links (B3), configured base and branch prefix (N1), the audit judges the session's own result (N2), the remote lock is read apart from the own id (N3), empty changes are allowed (N4), `return` counts nothing (N5), a takeover prints the fetch command (N6), the file lock comes first (N7)
+- 2026-12-26 — plan amended inline: applicability gate, approved by the user: branches are cut from `origin/<base>` (B1), check 4 allows no branch for `sent-back` and `held` (B2), `work` is cloned without hard links (B3), configured base and branch prefix (N1), the audit judges the session's own result (N2), the remote lock is read apart from the own id (N3), empty changes are allowed (N4), `return` counts nothing (N5), a takeover prints the fetch command (N6), the file lock comes first (N7)
 - 2026-12-26 — READY → IN DEVELOPMENT: picked up
