@@ -571,6 +571,21 @@ cost: estimated L, actual L
 - [x] Docs-readability pass: skipped, no dedicated reviewer available.
 - [x] Findings recorded; moved to `5-rework/`.
 
+### Rework fix record — round 4 (commit 5b5cc47)
+
+- **U1:** the loop records a timeout before it ends the run over a sandbox that did not stop. It now waits for the sandbox
+  command and for whatever still holds its output, not for everything in the process group, so zombies and background
+  processes without that output no longer count; what is left in the group is killed as before. A background process that keeps
+  the output and ignores both signals still ends the run, with the attempt recorded. The same holds for a timeout on Windows
+  (not tried on a machine).
+- **U2:** the test repeats the hangup with pauses until the session has ended.
+- **U3:** the deletion of the lock is tried up to three times when git is interrupted.
+
+Verified on 5b5cc47: build, test, lint, docs-check, `go vet` for Windows, `internal/run` with `-race`, and the acceptance script
+(`ALL OK`). The new tests for U1 and U3 fail on 926d7a6. The test of U2 passed 24 of 24 runs. The pseudo-terminal reproduction
+of U3 leaves no lock. In Docker, with a stand-in for `claude` that ignores every signal: no container left after two SIGHUPs,
+two Ctrl-C or two timeouts, and never two at once. The live check with a real token was not repeated.
+
 ## History
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
