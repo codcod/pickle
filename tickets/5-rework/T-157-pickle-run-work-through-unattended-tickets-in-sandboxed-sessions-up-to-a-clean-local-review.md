@@ -608,6 +608,24 @@ cost: estimated L, actual L
 - [x] Docs-readability pass: skipped, no dedicated reviewer available.
 - [x] Findings recorded; moved to `5-rework/`.
 
+### Rework fix record — round 5 (commit 4632a02)
+
+The user started this round and put V2 in its scope as well.
+
+- **V1:** the loop waits again for everything in the process group of the sandbox, through SIGTERM and SIGQUIT, and also for
+  whatever still holds its output. Zombies do not count: on Linux it reads the state of the group's processes from `/proc`.
+  This differs from the suggestion of the review in one point. The run ends with the warning whenever something that was alive
+  had to be killed, not only when the output is still held. Otherwise a Docker client that hangs behind a pipe would be killed,
+  its container could live on, and the loop would start the next attempt beside it. Consequence: a process that a session leaves
+  behind outside a container, and that ignores both signals, ends the run too; the timeout is recorded before. The manual says so.
+- **V2:** when the sandbox did not stop, that error is returned together with any other error after the session.
+
+Verified on 4632a02: build, test, lint, docs-check, `go vet` for Windows, `internal/run` with `-race`, and the acceptance script
+(`ALL OK`). The new tests for V1, for the hanging sandbox behind a pipe and for V2 fail on 5b5cc47. In a Linux container without
+an init, the tests for stopping and for zombies pass. In Docker, with a stand-in for `claude` that ignores every signal and
+`docker run … 2>&1 | tee -a` as the wrapper: no container left after two SIGHUPs, two Ctrl-C or two timeouts, and never two at
+once; two timeouts without the pipe gave the same. The live check with a real token was not repeated.
+
 ## History
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
