@@ -270,7 +270,8 @@ stand-in for `claude` were tried on 2026-12-26 with the binary of that day.
 ```bash
 set -eu
 D=$(mktemp -d); mkdir "$D/bin"; cp pickle "$D/bin/pickle-test"; ln -s pickle-test "$D/bin/pickle"
-export HOME="$D/home" PATH="$D/bin:$PATH" CALLS="$D/calls"; mkdir "$HOME"; : > "$CALLS"
+export HOME="$D/home" XDG_CONFIG_HOME="$D/home/.config" GIT_CONFIG_GLOBAL="$D/home/.gitconfig" GIT_CONFIG_NOSYSTEM=1
+export PATH="$D/bin:$PATH" CALLS="$D/calls"; mkdir "$HOME"; : > "$CALLS"
 git config --global user.name t; git config --global user.email t@localhost
 git config --global init.defaultBranch main
 cat > "$D/bin/claude" <<'SH'
@@ -392,7 +393,36 @@ section in this ticket.
 
 ## Review
 
-<!-- empty until IN REVIEW -->
+### Review 1 (2026-12-26) — commit 157b229, blocking
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F1 | blocking | correctness | — | The loop reviews and reworks its own old copy of a branch without noticing that the ticket's real branch moved on. The manual allows running a phase by hand on a ticket that stays unattended (`lifecycle.adoc`, *Holds*), and such commits never reach `trusted`. | Reproduced: clean review at c160b22; branch fixed by hand (c70681b), pushed to origin, hold answered, ticket moved to IN REVIEW; the next run recorded `review 1 clean, leaves c160b22…`. `prepare` fetches only the base (`clone.go:148`), `branches` reads only `trusted`. | Fetch the ticket's branch from origin when it exists, and hold the ticket when the local copy is not the newest or the ticket was moved by somebody else since the last `run:` line. T-157 decision 2 says only that the loop does not push the branch. Say in the manual how to hand a branch back. |
+| F2 | blocking | correctness | — | `publish:` prints a fetch command for a branch that is not the reviewed commit. | Reproduced with two homes: machine 1 kept a partial branch after a used-up budget, machine 2 finished the ticket (clean at 6b8ad4a), machine 1 then printed `review clean at 6b8ad4a` with a command that fetched a9f8b5f, content `PARTIAL`. `report` (`loop.go:113`) looks up by name only. | Print the command only when the tip equals `v.SHA`, else the existing "not on this machine" line. Compare the tip with the last `leaves <sha>` before validate and rework too. |
+| F3 | blocking | correctness | — | Ctrl-C just after a session ended discards its finished work and records a failed attempt; two of these hold the ticket. The manual says that an interrupted session is not counted. | Reproduced with a `git` that gets SIGINT during `fetchSession`: `run: refine failed, attempt 1: its commits could not be fetched: git -c: signal: interrupt:` was pushed. `runPhase` turns every error of `fetchSession` and `check` into `r.failed` (`loop.go:165`). | Return `errInterrupted` when `ctx` is done, and let errors of the host or of git end the run instead of counting. |
+| F4 | blocking | correctness | — | When `sandbox` is a wrapper script that does not `exec`, a timeout leaves the agent running without permission prompts, while the loop deletes `work` and starts another session on the same path. | Reproduced: `sandbox = ["…/wrap"]` with `"$@"`, `--timeout 2s`; after two attempts both stand-ins for `claude` were alive with parent 1. `cmd.Cancel` signals only the direct child (`session.go:67`). | Start the session in its own process group and signal the group, for SIGTERM and for the kill. |
+| F5 | blocking | correctness | — | The 5-minute limit on git commands does not hold: a dead connection can hang the loop with both locks taken. | Reproduced in a copy with the limit set to 2s and an ssh that sleeps 20s: `git ls-remote` returned after 20s. `gitIn` sets no `WaitDelay`, so `Output` waits for the ssh child that holds stderr (`clone.go:48`). | Set `cmd.WaitDelay`, as `session.go` does. |
+| F6 | blocking | test-gap | — | The live check of the acceptance test has not been run: no session with a real token, and GitHub's handling of the lock ref is unverified. | No token in the environment, no output of the check, no test repository. The Docker sandbox itself works with a stand-in for `claude`: clean review, and no container left after a timeout. | The user runs it after the fixes; record the result here. |
+| F7 | non-blocking | correctness | noted | With `commit.gpgsign = true` and a key that cannot sign unattended, the run ends after its first paid session and records nothing. | Reproduced with a failing `gpg.program`: `refine T-001: done`, then `git commit: … gpg failed to sign the data`, exit 1. The lock commit uses `commit-tree`, which ignores the setting, so startup does not notice. | Try a signed commit at startup, or do not sign bookkeeping and say so. The user decides which. |
+| F8 | non-blocking | correctness | noted | A repository that takes longer than 5 minutes to clone can never start: the first clone has the same limit as every git command, and the partial clone is removed. | unreproduced: needs a very slow remote. Path: `open` → `git clone` → `gitIn` limit → deferred `RemoveAll` (`clone.go:122`). | Give the first clone a much longer limit. |
+| F9 | non-blocking | other | fixed inline | The acceptance script redirects only `HOME`. With `XDG_CONFIG_HOME` set, its `git config --global` lines overwrite the user's real git identity. | It happened in this review; the config was restored from evidence. | Script now also sets `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_NOSYSTEM`; it ends with `ALL OK` and leaves the real config unchanged. |
+
+Dispositions: 1 fixed inline (F9), 2 noted (F7, F8), 0 folded, 0 new tickets; 6 blocking (F1–F6).
+
+cost: estimated L, actual L
+
+- [x] Reviewer independence (step 0): independent; a new session with no memory of writing the branch ran the audits itself.
+- [x] Stale-branch check (step 0a): `pickle doctor` shows no stale-branch warning; one unrelated warning about a line of the `AGENTS.md` block.
+- [x] Implementation audit: build, test, lint and docs-check pass; the acceptance script ends with `ALL OK`; the live check is open (F6). Tasks 1 to 7 are done in the files they name.
+- [x] Correctness hunt: host tool (`code-review`, high) run by the top-level session; 7 findings, 0 discarded, two of them merged into F1 and F7, which this session had found as well. Angle 7 ran separately: a fetch from a work clone with hostile hooks and config executed nothing. All rows reproduced except F8.
+- [x] Consistency audit.
+- [x] Documentation audit: the loop, flags, sandbox and lock are covered; whole-tree sweep found nothing else made false; the gap on handing a branch back is part of F1.
+- [x] Docs-readability pass: skipped, no dedicated reviewer available and no sub-agent started for it.
+- [x] Findings recorded with severity, class and disposition.
+- [x] Moved to `5-rework/`.
+- [ ] Governing documents: the status line of the design document is due when this ticket concludes; no loop is on `main` yet.
+- [x] Impact sweep: T-158 and T-156 are unrefined and nothing they state is made false.
+- [ ] Commit message and merge-request attributes: due after a clean re-review.
 
 ## History
 
@@ -400,3 +430,6 @@ section in this ticket.
 - 2026-12-26 — TO DO → READY: plan complete; four decisions by the user (empty sandbox refused, branch stays local, print and exit, 2h timeout only)
 - 2026-12-26 — plan amended inline: applicability gate, approved by the user: branches are cut from `origin/<base>` (B1), check 4 allows no branch for `sent-back` and `held` (B2), `work` is cloned without hard links (B3), configured base and branch prefix (N1), the audit judges the session's own result (N2), the remote lock is read apart from the own id (N3), empty changes are allowed (N4), `return` counts nothing (N5), a takeover prints the fetch command (N6), the file lock comes first (N7)
 - 2026-12-26 — READY → IN DEVELOPMENT: picked up
+- 2026-12-26 — IN DEVELOPMENT → IN REVIEW: validation requested by the user; acceptance script green, live check not run yet
+- 2026-12-26 — plan amended inline: the acceptance script also isolates git's global config (review 1, F9)
+- 2026-12-26 — IN REVIEW → REWORK: review 1: 6 blocking findings (F1-F6), 1 fixed inline, 2 noted
