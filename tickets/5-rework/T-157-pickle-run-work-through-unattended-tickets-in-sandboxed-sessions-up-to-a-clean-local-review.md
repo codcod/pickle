@@ -648,6 +648,22 @@ cost: estimated L, actual L
 - [x] Docs-readability pass: skipped, no dedicated reviewer available.
 - [x] Findings recorded; moved to `5-rework/`.
 
+### Rework fix record — round 6 (commit 886d72d)
+
+- **W1:** the loop no longer infers from the `docker` client that a session ended. `pickle supervise` keeps the file
+  `.git/pickle-running` in the work clone for as long as it runs, and the loop waits until it is gone. To end a session that is
+  slow to stop, the loop writes `.git/pickle-stop` there beside sending SIGQUIT, so it reaches a container whose client is dead.
+  If the first file stays, the run ends with the warning as before. Consequence: a sandbox that does not start in `{work}`,
+  or cannot write there, is refused with a message when a session starts; no session could work in it before either.
+- **W2 (fixed inline):** the manual says that the sandbox command must return the exit status of what it runs, and that it must
+  run the session in `{work}`.
+
+Verified on 886d72d: build, test, lint, docs-check, `go vet` for Windows, `internal/run` with `-race`, and the acceptance script
+(`ALL OK`). The new test for W1 fails on 4632a02. The stop tests pass in a Linux container without an init. In Docker, with a
+stand-in for `claude` that ignores every signal and prints all the time, behind `docker run … 2>&1 | tee -a`: no container left
+after two SIGHUPs, two Ctrl-C or two timeouts, and never two at once. Two timeouts of a silent one behind the pipe, and of a
+printing one without the pipe, gave the same. The live check with a real token was not repeated.
+
 ## History
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
