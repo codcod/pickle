@@ -219,9 +219,10 @@ stops for you: at open decisions, at the pickup gate, and before publishing. In
   to "make it a ticket, unattended". The field overrides the project default.
 
 A ticket can be switched to unattended only before pickup, and back to regular in
-any status. From pickup on, a ticket without a `process:` field is regular, so
-changing the project default does not touch a ticket in development or later. One
-that returns to `2-ready/` without the field follows the default again.
+any status. Pickup writes the process into the ticket, so changing the project
+default does not touch a ticket that was started, even if it returns to `2-ready/`.
+A ticket picked up by an older version of pickle can still lack the `process:` field.
+It is regular from pickup on, but follows the default again if it returns to `2-ready/`.
 
 The board and `pickle serve` mark tickets whose process differs from the project
 default. Changing `process` in `pickle.toml` can therefore change board rows, so
@@ -233,7 +234,8 @@ Add `, unattended` to a trigger, for example `implement ticket T-12, unattended`
 The agent finishes that one phase without asking questions, then stops.
 `certify ticket T-12, unattended` runs a second full review that leaves the
 branch unchanged. Nothing starts these sessions by itself yet, and you push and
-merge.
+merge. `pickle run --dry-run` shows which phase to run next, and which tickets wait
+for you (<<cmd-run>>).
 
 A trigger without the word takes an unattended ticket over: the agent first sets
 it to `regular`.

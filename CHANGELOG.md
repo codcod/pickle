@@ -22,8 +22,19 @@ may change in any release.
   ticket leaves its WIP slot and cannot move forward until answered (T-153).
 - The brine skill runs one phase without asking questions when a trigger ends in
   `, unattended`, and adds "certify ticket T-NNN" (T-153).
+- `pickle run --dry-run` shows the next unattended action and why the other unattended tickets
+  wait. It needs the new `[unattended]` section in `pickle.toml`, whose one key, `merge`, accepts
+  only `"human"` so far (T-155).
 - The README has an "Is brine right for you?" section: when brine fits and when it does not,
   what it costs day to day, what `pickle install` adds, and how to leave.
+
+### Changed
+
+- Pickup writes `process:` into every ticket that lacks it, `regular` included, so a started
+  ticket keeps its process when it returns to `2-ready/` and the project default changes (T-155).
+- `pickle board audit` reports a dependency cycle as an error. In a project that already has one,
+  `board audit` and the check after `pickle ticket move` now fail until a `depends-on:` entry is
+  removed (T-155).
 
 ## [1.5.0] - 2026-11-09
 

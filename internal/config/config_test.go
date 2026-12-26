@@ -1462,3 +1462,37 @@ func TestProcessKey(t *testing.T) {
 		t.Errorf("illegal process: got %v, want an error naming both legal values", err)
 	}
 }
+
+func TestUnattendedSection(t *testing.T) {
+	for _, c := range []struct {
+		section string
+		present bool
+		wantErr string
+	}{
+		{section: ""},
+		{section: "[unattended]\n", present: true},
+		{section: "[unattended]\nmerge = \"human\"\n", present: true},
+		{section: "[unattended]\nmerge = \"auto\"\n", wantErr: "not available yet"},
+		{section: "[unattended]\nmerge = \"robot\"\n", wantErr: "not a known merge policy"},
+	} {
+		cfg, err := Load(writeCfg(t, t.TempDir(), oneProject+c.section))
+		if c.wantErr != "" {
+			if err == nil || !strings.Contains(err.Error(), c.wantErr) {
+				t.Errorf("%q: got %v, want an error containing %q", c.section, err, c.wantErr)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("%q: %v", c.section, err)
+		}
+		again, err := Load(writeCfg(t, t.TempDir(), cfg.Render()))
+		if err != nil {
+			t.Fatalf("%q: reload: %v", c.section, err)
+		}
+		for what, got := range map[string]*Unattended{"load": cfg.Unattended, "round trip": again.Unattended} {
+			if (got != nil) != c.present || got != nil && got.Merge != MergeHuman {
+				t.Errorf("%q: %s gave %+v", c.section, what, got)
+			}
+		}
+	}
+}
