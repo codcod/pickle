@@ -424,6 +424,25 @@ cost: estimated L, actual L
 - [x] Impact sweep: T-158 and T-156 are unrefined and nothing they state is made false.
 - [ ] Commit message and merge-request attributes: due after a clean re-review.
 
+### Rework fix record — round 1 (commit 6d800db)
+
+- **F1:** before it implements, reworks or reviews, the loop fetches the ticket's branch from origin and takes what is
+  newer there (`internal/run/branch.go`). It holds the ticket when both copies have commits of their own, when the ticket
+  was moved to IN REVIEW by hand without a push, when the last recorded commit is not in this clone, and when origin has
+  several branches for it. A move to IN REVIEW by hand also cancels an earlier clean review; before, such a ticket was
+  listed under `publish:` without a new review. The manual says how to hand a branch back.
+- **F2:** the fetch command is printed only when the branch is at the reviewed commit.
+- **F3:** a git that was stopped or timed out ends the run, and nothing is counted.
+- **F4:** a sandbox runs in a process session of its own, and a timeout or Ctrl-C signals all of it. Two consequences: the
+  sandbox command has no terminal to ask for a password on, and closing the terminal now ends the run like Ctrl-C
+  (not under `nohup`). On Windows only the direct child is reached, as before.
+- **F5:** git commands have a `WaitDelay`.
+- **F6: open.** The user runs the live check with a real token; the result goes here before the re-review.
+
+Verified: build, test, lint, docs-check, `go vet` for Windows, and the acceptance script (`ALL OK`). The reproductions of F1
+to F4 were replayed with the new binary; F5 has a test. Each fix has a regression test that fails without it. In Docker, with a
+stand-in for `claude`: a clean review, and no container left after a timeout.
+
 ## History
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
