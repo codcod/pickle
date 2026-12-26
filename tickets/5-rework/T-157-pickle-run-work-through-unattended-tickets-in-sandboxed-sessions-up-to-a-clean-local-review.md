@@ -541,3 +541,4 @@ Not a finding: `internal/cli` with `-race` fails in `TestConcurrentTicketNewGets
 - 2026-12-26 — REWORK → IN REVIEW: findings fixed
 - 2026-12-26 — IN REVIEW → REWORK: review 2: 5 blocking findings (R1-R5), 1 fixed inline
 - 2026-12-26 — REWORK → IN REVIEW: findings fixed
+- 2026-12-26 — IN REVIEW → REWORK: review 3: 3 blocking findings (S1-S3); second round of this rework, stopped at the cap
