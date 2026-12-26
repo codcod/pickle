@@ -500,6 +500,35 @@ Verified on f62ce02: build, test, lint, docs-check, `go vet` for Windows, `inter
 code, all behave correctly. In Docker, with a stand-in for `claude`: a clean review, and no container left after a timeout.
 The live check with a real token was not repeated.
 
+### Review 3 (2026-12-26) — scoped re-review of 322ecd4..f62ce02, blocking
+
+R2, R3, R5 and R6 are closed. R1 is closed for a branch that origin has (see S3). R4 is closed only for a sandbox that is a plain
+process (see S1, S2).
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| S1 | blocking | correctness | — | Closing the terminal can leave a Docker session running without supervision or timeout, while pickle releases its lock and exits. A closing terminal can send SIGHUP twice; the second one counts as a second Ctrl-C and kills `docker run` before it has passed SIGTERM on. Caused by the fix of R4. | Reproduced: two SIGHUPs 0.1 ms apart left the container running in 8 of 8 trials, a terminal really closed in 1 of 12 (reviewer: 2 of 11, and 0 of 8 at 322ecd4). In 1 of the 8 pickle itself was killed by the signal and its lock stayed: the second listener is registered after the first is gone. `internal/run/session.go:90-101`, `internal/cli/run.go:74`. | A repeated signal must not cut the sandbox's own stop short. Leave no gap between the two listeners. |
+| S2 | blocking | correctness | — | In the Docker sandbox of the manual, SIGKILL reaches only the `docker run` client. A session that is slow to stop outlives the second Ctrl-C, against what the manual says, and also the kill 30 s after a timeout. The loop then starts the next attempt beside it, on the same path. | Reproduced with a stand-in that needs longer than 30 s to stop: container up 30 s after two Ctrl-C; after two timeouts of 5 s, two containers left. With a stand-in that stops within 2 s: none left. `cli-reference.adoc:1703-1704`. | Stop the container itself, or do not go on while it runs; otherwise say in the manual that it can outlive the kill and how to stop it. |
+| S3 | blocking | correctness | — | The new question and the manual promise that an answer without a push continues without the lost commit. When neither origin nor the clone has the branch, the usual case for a lost machine, the loop holds the ticket again on every run, whatever the answer. Caused by the fix of R1. | Reproduced: clean review, clones deleted, ticket in REWORK, answered "yes" after each run: run 1 asks about the last recorded commit, runs 2 to 4 say `Neither origin nor the clone … has a branch`. `branch.go:42-46`, `loop.go:159`, `cli-reference.adoc:1690-1691`. | Offer to continue only when a copy is left. Otherwise name the way out, in the question and in the manual. |
+
+Dispositions: 0 fixed inline, 0 noted, 0 folded, 0 new tickets; 3 blocking (S1–S3). The reviewer proposed S2 as non-blocking;
+it blocks because it has the same cause as S1 and because the check after a timeout, which the reviewer had not run, showed
+two sessions at once.
+
+cost: estimated L, actual L
+
+- [x] Reviewer independence (step 0): delegated to a fresh reviewer; the orchestrator wrote the fixes. All three findings were reproduced by the orchestrator, 0 discarded.
+- [x] Stale-branch check (step 0a): `pickle doctor` calls the branch stale. Not rebased, for the reason given in review 2; the reviewer read the ticket from `main`.
+- [x] Implementation audit (scoped): build, test, lint, docs-check, `go vet` for Windows and the acceptance script (`ALL OK`) pass; `internal/run` also with `-race`.
+- [x] Correctness hunt: angle hunt, one pass over the fix diff, all eight angles, by the delegated reviewer; no host tool, no sub-agents.
+- [x] Consistency audit: code, comments and manual agree, apart from S2 and S3.
+- [x] Documentation audit: the changed pages; S2 and S3 each need a correction in the manual. Docs build clean.
+- [x] Docs-readability pass: skipped, no dedicated reviewer available.
+- [x] Findings recorded; moved to `5-rework/`.
+
+Not a finding: `internal/cli` with `-race` fails in `TestConcurrentTicketNewGetsDistinctIDs`, by the reviewer's run also on
+`origin/main`; the race is in the setup of the test.
+
 ## History
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
