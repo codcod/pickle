@@ -452,6 +452,36 @@ Verified: build, test, lint, docs-check, `go vet` for Windows, and the acceptanc
 to F4 were replayed with the new binary; F5 has a test. Each fix has a regression test that fails without it. In Docker, with a
 stand-in for `claude`: a clean review, and no container left after a timeout.
 
+### Review 2 (2026-12-26) — scoped re-review of 157b229..322ecd4, blocking
+
+F2, F3, F5, F6 and F10 are closed. F4 is closed for the reported case (see R4), F1 only in part (R1, R2).
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| R1 | blocking | correctness | — | After a change of machine the loop reviews an older branch from origin and records it clean, although the last `run:` line names a commit that this clone lacks. The rework is lost without notice. | Reproduced: reviewed branch pushed, reworked by the loop on machine 1, then a run on machine 2: `review 2 clean, leaves <the commit before the rework>`, no hold. `syncBranch` looks for `rec.leaves` only when origin has nothing new. | Check for the recorded commit before choosing a copy. |
+| R2 | blocking | correctness | — | A ticket moved to IN REVIEW by hand with the push forgotten is reviewed as it was, once the reviewed branch had been pushed for publishing. | Reproduced: `review 2 clean` at the old commit, no hold. Origin's commit is not in `refs/pickle/taken`, so it counts as new. | A pushed commit that the last recorded one contains is not new. |
+| R3 | blocking | correctness | — | `markTaken` runs for a result that was dropped, so the next turn holds the ticket and says, wrongly, that origin has no new commits. After a refine it marks the commit of another ticket. | Reproduced both. `publish` returns nil after `drop`. | Mark only when the result was recorded and the branch was synced. |
+| R4 | blocking | correctness | — | A second Ctrl-C leaves an agent without permission prompts running when it is slow to stop. Caused by the fix of F4: the terminal's Ctrl-C no longer reaches the session. | Reproduced with a stand-in that ignores SIGTERM: alive at 322ecd4, gone at 157b229. | Kill the session on the second signal. |
+| R5 | blocking | correctness | — | A session that leaves a branch without common history ends the run and records nothing, so every run pays for it again and the limit of two attempts never applies. Caused by the fixes of F3 and F10. | Reproduced: `git diff: … no merge base`. | Count it as a failed attempt. |
+| R6 | non-blocking | stale-xref | fixed inline | The package comment of `internal/run/run.go` does not name `branch.go`. | `run.go:1-5` | Name it. |
+
+Dispositions: 1 fixed inline (R6), 0 noted, 0 folded, 0 new tickets; 5 blocking (R1–R5). The reviewer proposed R3 to R5 as
+non-blocking; they block because the fixes under review caused them.
+
+cost: estimated L, actual L
+
+- [x] Reviewer independence (step 0): delegated to a fresh reviewer; the orchestrator wrote the fixes. All six findings were verified by the orchestrator, 0 discarded.
+- [x] Stale-branch check (step 0a): `pickle doctor` calls the branch stale. Not rebased, a conscious skip: a rebase would invalidate the commits this section names, the reviewer read the ticket from `main`, and `main` changed nothing outside `tickets/`. The branch is rebased when it is tidied for publishing.
+- [x] Implementation audit (scoped): build, test, lint, docs-check, `go vet` for Windows and the acceptance script (`ALL OK`) pass; `internal/run` also with `-race`.
+- [x] Correctness hunt: angle hunt, one pass over the fix diff, all eight angles, by the delegated reviewer; no host tool, no sub-agents. All correctness rows reproduced.
+- [x] Consistency audit: R6.
+- [x] Documentation audit: the pages on `pickle run` cover the fixes; docs build clean.
+- [x] Docs-readability pass: skipped, no dedicated reviewer available.
+- [x] Findings recorded; moved to `5-rework/`.
+
+Observation, no finding: a branch that was rebased by hand and force-pushed is held with "both have commits that the other
+lacks". The hold is safe, and deleting neither copy but pushing one that contains both, or deleting the one on origin, ends it.
+
 ## History
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
