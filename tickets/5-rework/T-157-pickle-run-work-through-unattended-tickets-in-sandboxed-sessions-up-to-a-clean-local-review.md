@@ -492,3 +492,4 @@ lacks". The hold is safe, and deleting neither copy but pushing one that contain
 - 2026-12-26 — plan amended inline: the acceptance script also isolates git's global config (review 1, F9)
 - 2026-12-26 — IN REVIEW → REWORK: review 1: 6 blocking findings (F1-F6), 1 fixed inline, 2 noted
 - 2026-12-26 — REWORK → IN REVIEW: findings fixed
+- 2026-12-26 — IN REVIEW → REWORK: review 2: 5 blocking findings (R1-R5), 1 fixed inline
