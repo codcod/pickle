@@ -300,7 +300,7 @@ cost: estimated M, actual M
 - [x] Ticket moved to `6-done/`.
 - [x] Governing documents: the design doc's status line and its line on cycles updated.
 - [x] Impact sweep: T-156, T-157 and T-158 need no change.
-- [ ] Commits and pull request presented for approval; remote base check before pushing.
+- [x] Commits and pull request presented for approval; remote base check before pushing.
 
 ## History
 
@@ -313,3 +313,4 @@ cost: estimated M, actual M
 - 2026-12-26 — READY → IN DEVELOPMENT: picked up
 - 2026-12-26 — IN DEVELOPMENT → IN REVIEW: acceptance green
 - 2026-12-26 — IN REVIEW → DONE: review clean: 0 blocking, 5 non-blocking (1 fixed inline, 4 noted); publish pending approval
+- 2026-12-26 — published with user approval: PR #117, awaiting the human merge
