@@ -362,3 +362,4 @@ cost: estimated L, actual XL — as in round 1
 - 2026-12-26 — user decision (Task 5): the corrected 28 to 28 tie on all 20 findings meets the threshold, although 26 to 27 without T-109 F2 would miss it by one. Task 6 does not apply and T-155 may start
 - 2026-12-26 — REWORK → IN REVIEW: findings fixed
 - 2026-12-26 — IN REVIEW → DONE: review round 2 clean: 0 blocking, 2 non-blocking (1 fixed inline, 1 noted); certifying and regular reviews tie at 28 of 40, threshold met by user decision
+- 2026-12-26 — merged to main (commits `7c0a0bf`, `a38c58c`, `61e7219`): no feature branch, because Task 6 did not run; the report, tables and script were committed directly on `main`

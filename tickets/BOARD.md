@@ -177,7 +177,7 @@ Last updated: 2026-12-26
 | T-151 | pickle completion bash¦zsh¦fish prints a shell completion script | yes — merged to main (PR #111, d616dd3, https://github.com/codcod/pickle/commit/d616dd3) |
 | T-152 | install refusal names the defaulted child; purge refuses on .DS_Store | yes — merged to main (739280c, https://github.com/codcod/pickle/commit/739280c) |
 | T-153 | choose regular or unattended brine per project and per ticket, with holds and an unattended mode in the skill | yes — merged to main (0674cbb, https://github.com/codcod/pickle/commit/0674cbb) |
-| T-154 | replay the certifying review against past reviews before a loop relies on it | no — publish-gated |
+| T-154 | replay the certifying review against past reviews before a loop relies on it | yes — merged to main (commits `7c0a0bf`, `a38c58c`, `61e7219`): no feature branch, because Task 6 did not run; the repo… |
 
 ## DROPPED
 
