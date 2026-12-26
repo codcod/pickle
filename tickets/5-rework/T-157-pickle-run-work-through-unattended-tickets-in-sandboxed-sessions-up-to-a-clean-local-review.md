@@ -624,3 +624,4 @@ cost: estimated L, actual L
 - 2026-12-26 — REWORK → IN REVIEW: findings fixed
 - 2026-12-26 — IN REVIEW → REWORK: review 4: 3 blocking findings (U1-U3)
 - 2026-12-26 — REWORK → IN REVIEW: findings fixed
+- 2026-12-26 — IN REVIEW → REWORK: review 5: 1 blocking finding (V1), 1 noted; second round of this rework, stopped at the cap
