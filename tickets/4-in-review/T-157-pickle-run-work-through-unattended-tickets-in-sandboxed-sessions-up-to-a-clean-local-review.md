@@ -626,6 +626,28 @@ an init, the tests for stopping and for zombies pass. In Docker, with a stand-in
 `docker run … 2>&1 | tee -a` as the wrapper: no container left after two SIGHUPs, two Ctrl-C or two timeouts, and never two at
 once; two timeouts without the pipe gave the same. The live check with a real token was not repeated.
 
+### Review 6 (2026-12-26) — scoped re-review of 5b5cc47..4632a02, blocking
+
+V2 is closed. V1 is closed only for a session that prints nothing while it stops (W1).
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| W1 | blocking | correctness | — | With a wrapper that pipes the output of `docker run`, a session that is slow to stop and prints anything after SIGTERM still outlives a timeout or Ctrl-C, and the loop starts the next attempt beside it without a warning. Not new: 926d7a6 does the same (reviewer). | Reproduced with real Docker and `docker run … 2>&1 \| tee -a`, with a stand-in for `claude` that ignores SIGTERM and prints: two containers at once and two left after two timeouts, one left after two Ctrl-C, no warning. Likely the client dies of the broken pipe, so nothing is left in the process group. `session.go`, `finish` and `outlives`; `cli-reference.adoc:1708-1711` is untrue here. | Do not infer from the client that the container ended: let `pickle supervise` leave a mark in `{work}`. Or say in the manual not to pipe `docker run`. |
+| W2 | non-blocking | docs-gap | fixed inline | The manual does not say that the sandbox command must return the exit status of what it runs. Behind a plain `\| tee`, every question of the start-up check succeeds, so the loop prints false warnings and does not notice a missing tool. | Reproduced: the run warns about the GitHub sign-in, but the image has no `gh`. `configuration.adoc:68-76`. | One sentence, in the next commit of the rework. |
+
+Dispositions: 1 fixed inline (W2), 0 noted, 0 folded, 0 new tickets; 1 blocking (W1).
+
+cost: estimated L, actual L
+
+- [x] Reviewer independence (step 0): delegated to a fresh reviewer; the orchestrator wrote the fixes. Both findings were reproduced by the orchestrator, 0 discarded.
+- [x] Stale-branch check (step 0a): `pickle doctor` calls the branch stale. Not rebased, for the reason given in review 2; the reviewer read the ticket from `main`.
+- [x] Implementation audit (scoped): build, test, lint, docs-check, `go vet` for Windows and the acceptance script (`ALL OK`) pass; `internal/run` also with `-race`, and its stop tests in a Linux container without an init.
+- [x] Correctness hunt: angle hunt, one pass over the fix diff, all eight angles, by the delegated reviewer; no host tool, no sub-agents.
+- [x] Consistency audit: the comment on `finish` is untrue for the case in W1.
+- [x] Documentation audit: the pages on `pickle run`; W1 contradicts the manual, W2 is missing from it. Docs check clean.
+- [x] Docs-readability pass: skipped, no dedicated reviewer available.
+- [x] Findings recorded; moved to `5-rework/`.
+
 ## History
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
