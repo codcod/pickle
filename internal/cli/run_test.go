@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,6 +24,8 @@ func writeRunTicket(t *testing.T, root, dir, status, id, title, dependsOn, extra
 	}
 }
 
+const sandboxed = "\n[unattended]\nsandbox = [\"env\"]\n"
+
 func appendConfig(t *testing.T, root, text string) {
 	t.Helper()
 	path := filepath.Join(root, "pickle.toml")
@@ -38,7 +41,7 @@ func appendConfig(t *testing.T, root, text string) {
 func TestRunDryRunOutput(t *testing.T) {
 	const unattended = "process: unattended\n"
 	root := newProject(t)
-	appendConfig(t, root, "\n[unattended]\n")
+	appendConfig(t, root, sandboxed)
 	writeRunTicket(t, root, "2-ready", "READY", "T-012", "quiet mode", "[]", unattended)
 	writeRunTicket(t, root, "4-in-review", "IN REVIEW", "T-013", "colours", "[]", "process: regular\n")
 	writeRunTicket(t, root, "1-to-do", "TO DO", "T-014", "shout", "[]", unattended+"hold: Keep the --shout flag?\n")
@@ -81,7 +84,8 @@ slots:
 }
 
 func TestRunRefusals(t *testing.T) {
-	section := func(t *testing.T, root string) { appendConfig(t, root, "\n[unattended]\n") }
+	section := func(t *testing.T, root string) { appendConfig(t, root, sandboxed) }
+	none := func(*testing.T, string) {}
 	for _, c := range []struct {
 		name   string
 		args   []string
@@ -89,8 +93,17 @@ func TestRunRefusals(t *testing.T) {
 		code   int
 		stderr string
 	}{
-		{"without --dry-run", []string{"run"}, section, exitUsage, "only the preview exists"},
-		{"no section", []string{"run", "--dry-run"}, func(*testing.T, string) {}, exitError, "no [unattended] section"},
+		{"no repository", []string{"run"}, section, exitError, "no origin"},
+		{"no sandbox", []string{"run", "--dry-run"}, func(t *testing.T, root string) { appendConfig(t, root, "\n[unattended]\n") },
+			exitError, "sets no sandbox"},
+		{"preview with a limit", []string{"run", "--dry-run", "--timeout", "1h"}, section, exitUsage, "--dry-run takes no other flag"},
+		{"preview with --take-over", []string{"run", "--take-over", "--dry-run"}, section, exitUsage, "--dry-run takes no other flag"},
+		{"negative ticket limit", []string{"run", "--max-tickets", "-1"}, none, exitUsage, "not negative"},
+		{"negative budget", []string{"run", "--budget", "-0.5"}, none, exitUsage, "not negative"},
+		{"budget that is no number", []string{"run", "--budget", "NaN"}, none, exitUsage, "not negative"},
+		{"negative timeout", []string{"run", "--timeout", "-1s"}, none, exitUsage, "not negative"},
+		{"stray argument", []string{"run", "T-001"}, none, exitUsage, "usage: pickle run"},
+		{"no section", []string{"run", "--dry-run"}, none, exitError, "no [unattended] section"},
 		{"umbrella layout", []string{"run", "--dry-run"}, func(t *testing.T, root string) {
 			section(t, root)
 			path := filepath.Join(root, "pickle.toml")
@@ -120,4 +133,62 @@ func TestRunRefusals(t *testing.T) {
 			}
 		})
 	}
+}
+
+// T-155 review, F2 and F4: the preview prints no control characters, is not
+// stopped by an audit warning, and writes nothing.
+func TestRunDryRunOnlyReads(t *testing.T) {
+	root := newProject(t)
+	appendConfig(t, root, sandboxed)
+	writeRunTicket(t, root, "4-in-review", "IN REVIEW", "T-001", "x", "[]", "process: unattended\n")
+	writeRunTicket(t, root, "1-to-do", "TO DO", "T-002", "x", "[]", "process: unattended\nhold: Keep\x1b[31m it?\n")
+	writeRunTicket(t, root, "6-done", "DONE", "T-003", "x", "[]", "") // no merge line: a warning
+	path := filepath.Join(root, "tickets/4-in-review/T-001-fixture.md")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, append(b, "- 2026-12-26 — run: review 1 clean, leaves 1a2b3c4d5e6f\n"...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	captureStdout(t, func() { Run(nil, "test", []string{"board", "sync"}) })
+	if out := captureStdout(t, func() { Run(nil, "test", []string{"board", "audit"}) }); !strings.Contains(out, "1 warning(s)") {
+		t.Fatalf("the fixture has no warning:\n%s", out)
+	}
+
+	before := treeState(t, root)
+	var code int
+	out := captureStdout(t, func() { code = Run(nil, "test", []string{"run", "--dry-run"}) })
+	want := `publish:
+  T-001 (IN REVIEW): review clean at 1a2b3c4
+next: nothing to do
+held:
+  T-002 (TO DO): Keep[31m it?
+slots:
+  IN REVIEW 1/1: T-001 (unattended)
+`
+	if code != exitOK || out != want {
+		t.Errorf("exit %d, output:\n%s\nwant:\n%s", code, out, want)
+	}
+	if after := treeState(t, root); after != before {
+		t.Errorf("the preview changed files:\n%s\nbefore:\n%s", after, before)
+	}
+}
+
+// treeState lists every file below root with its size and modification time.
+func treeState(t *testing.T, root string) string {
+	t.Helper()
+	var b strings.Builder
+	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		fi, err := d.Info()
+		fmt.Fprintln(&b, path, fi.Size(), fi.ModTime())
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b.String()
 }

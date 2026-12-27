@@ -233,12 +233,85 @@ run `pickle board sync` afterwards.
 Add `, unattended` to a trigger, for example `implement ticket T-12, unattended`.
 The agent finishes that one phase without asking questions, then stops.
 `certify ticket T-12, unattended` runs a second full review that leaves the
-branch unchanged. Nothing starts these sessions by itself yet, and you push and
-merge. `pickle run --dry-run` shows which phase to run next, and which tickets wait
-for you (<<cmd-run>>).
+branch unchanged. You push and merge. `pickle run --dry-run` shows which phase to run
+next, and which tickets wait for you (<<cmd-run>>).
 
 A trigger without the word takes an unattended ticket over: the agent first sets
 it to `regular`.
+
+[#running-the-loop]
+=== Running the loop
+
+`pickle run` (<<cmd-run>>) runs the phases for you, up to a clean review. It works in clones
+of its own below `~/.pickle/run/`, so your checkout stays as it is. It sees only what is
+pushed: push `pickle.toml` and your tickets before you start it. You must be allowed to push
+to the base branch, because the loop pushes its bookkeeping there.
+
+Sessions run without permission prompts, so give them a sandbox. This example uses
+Docker. Create a `Dockerfile` next to a Linux build of the `pickle` version you run yourself
+(from the project's release page), and add the tools your build and tests need:
+
+----
+FROM node:22-bookworm-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates git \
+ && rm -rf /var/lib/apt/lists/*
+RUN npm install -g @anthropic-ai/claude-code
+COPY pickle /usr/local/bin/pickle
+USER node
+----
+
+Build it with `docker build -t pickle-sandbox .`, and add this to `pickle.toml`:
+
+----
+[unattended]
+sandbox = [
+  "docker", "run", "--rm", "--init",
+  "-v", "{work}:{work}",
+  "-v", "{trusted}:{trusted}:ro",
+  "-w", "{work}",
+  "-e", "CLAUDE_CODE_OAUTH_TOKEN",
+  "pickle-sandbox",
+]
+----
+
+* `USER node` is needed because Claude Code refuses to run without permission prompts as root.
+  On Linux, that user needs the same user id as you (`id -u`), or it cannot write to the
+  clone.
+* `--init` cleans up after processes that a session starts and leaves behind.
+* `{trusted}` is mounted read-only, because the loop pushes from it.
+
+Sign in for the sandbox with a token of its own, then start the loop in the same shell:
+
+----
+claude setup-token                      # prints the token
+export CLAUDE_CODE_OAUTH_TOKEN=<token>
+pickle run --max-tickets 1
+----
+
+A session can read this token. It cannot read your GitHub sign-in, unless you put that into
+the sandbox as well. At startup the loop tries to push to the remote, to use `gh` and to write
+to the trusted clone from inside the sandbox, and prints a warning for each that works.
+Your own `~/.claude` settings and instructions do not apply in the sandbox unless the
+image contains them.
+
+The loop leaves a reviewed ticket in `4-in-review/`, where it fills the review slot. To
+publish it:
+
+. Run the `git fetch` command that the loop printed under `publish:`. It creates the
+  branch in your checkout.
+. Push the branch, open a pull request and merge it.
+. Pull the base branch, run `pickle ticket move T-12 done --reason "merged"`, add the
+  merge line to `## History`, run `pickle board sync`, then commit and push.
+. Start `pickle run` again.
+
+If you change a ticket's branch yourself and want the loop to go on with it, push the branch
+to the remote before you push the ticket's move. The loop takes your commits from there. It cannot
+see a branch that exists only in your checkout. When it cannot tell which commits are
+current, it holds the ticket and says what to push.
+
+To take a ticket over while the loop runs, set it to `regular` and push that commit. The loop
+then drops the running session's bookkeeping and prints the command that fetches the branch.
 
 === Holds
 
@@ -250,9 +323,10 @@ with:
 pickle ticket answer T-12 "keep the flag"
 ----
 
-Then commit the bookkeeping and run the phase again. Keep `, unattended` on the
+Then commit and push the bookkeeping. `pickle run` continues with the ticket the next time
+it looks. To run the phase by hand instead, keep `, unattended` on the
 trigger if the ticket should stay unattended, because a plain trigger turns it
-regular. After a hold during review the ticket is in `5-rework/`, so the phase to
+regular. Push the ticket's branch as well if `pickle run` is to continue afterwards. After a hold during review the ticket is in `5-rework/`, so the phase to
 run is rework, for example `rework ticket T-12, unattended`. It applies your answer
 beside any open findings, and sends the ticket back to review even when nothing
 needs a code change.

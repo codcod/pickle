@@ -45,6 +45,7 @@ package lock
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -135,6 +136,32 @@ func WithShared(root string, fn func() error) error {
 	defer unlock(f)
 
 	return fn()
+}
+
+// ErrBusy reports that another process holds a TryFile lock.
+var ErrBusy = errors.New("the lock is held by another process")
+
+// TryFile takes an exclusive lock on the file at path, creating it if needed,
+// and returns the function that releases it. Unlike WithExclusive it never
+// waits: a holder keeps such a lock for hours (`pickle run`, T-157), so it
+// returns ErrBusy at once. The file stays, for WithExclusive's reason.
+func TryFile(path string) (release func(), err error) {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o644)
+	if err != nil {
+		return nil, fmt.Errorf("could not open the lock file: %w", err)
+	}
+	busy, err := tryLock(f, true)
+	if err == nil && busy {
+		err = ErrBusy
+	}
+	if err != nil {
+		_ = f.Close()
+		return nil, fmt.Errorf("could not lock %s: %w", path, err)
+	}
+	return func() {
+		unlock(f)
+		_ = f.Close()
+	}, nil
 }
 
 // acquire retries a non-blocking lock (exclusive, or shared when exclusive

@@ -1,6 +1,7 @@
 package lock
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"sync"
@@ -218,4 +219,21 @@ func TestLockPathFallsBackToTempDir(t *testing.T) {
 	if lockPath(dir) == lockPath(other) {
 		t.Errorf("lockPath collided for two distinct roots: %q", lockPath(dir))
 	}
+}
+
+func TestTryFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "x.lock")
+	release, err := TryFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := TryFile(path); !errors.Is(err, ErrBusy) {
+		t.Errorf("a second holder got %v, want ErrBusy", err)
+	}
+	release()
+	release, err = TryFile(path)
+	if err != nil {
+		t.Fatalf("after the release: %v", err)
+	}
+	release()
 }

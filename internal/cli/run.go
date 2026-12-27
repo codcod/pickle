@@ -1,82 +1,118 @@
 package cli
 
 import (
+	"context"
 	"flag"
 	"fmt"
+	"math"
 	"os"
+	"os/signal"
 	"strings"
+	"time"
 
-	"github.com/codcod/pickle/internal/audit"
 	"github.com/codcod/pickle/internal/config"
 	"github.com/codcod/pickle/internal/flow"
-	"github.com/codcod/pickle/internal/lock"
 	"github.com/codcod/pickle/internal/run"
 	"github.com/codcod/pickle/internal/ticket"
 )
 
-const runUsage = "usage: pickle run --dry-run"
+const runUsage = "usage: pickle run [--max-tickets N] [--budget USD] [--timeout DURATION] [--take-over]\n       pickle run --dry-run"
 
-// runRun implements `pickle run --dry-run` (T-155): the next unattended action,
-// and why the other unattended tickets wait. It has the refusals the loop
-// itself will have, so a project that passes it is set up correctly.
+const defaultRunTimeout = 2 * time.Hour
+
+// runRun implements `pickle run`: the loop (T-157), and with --dry-run the next
+// unattended action and why the other unattended tickets wait (T-155). Both
+// have the same refusals, so a project that passes the preview is set up.
 func runRun(args []string) int {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	dryRun := fs.Bool("dry-run", false, "show the next unattended action and why the other tickets wait")
+	maxTickets := fs.Int("max-tickets", 0, "stop after working on `N` tickets (0: no limit)")
+	budget := fs.Float64("budget", 0, "stop a session once it has cost this many `USD` (0: no limit)")
+	timeout := fs.Duration("timeout", defaultRunTimeout, "stop a session after this `DURATION` (0: no limit)")
+	takeOver := fs.Bool("take-over", false, "take the lock over from a loop that is not running any more")
 	if err := fs.Parse(args); err != nil {
 		return exitUsage
 	}
-	if fs.NArg() != 0 {
+	given := 0
+	fs.Visit(func(*flag.Flag) { given++ })
+	switch {
+	case fs.NArg() != 0:
 		fmt.Fprintln(os.Stderr, runUsage)
 		return exitUsage
-	}
-	if !*dryRun {
-		fmt.Fprintf(os.Stderr, "pickle run: only the preview exists so far, so nothing was started\n%s\n", runUsage)
+	case *dryRun && given > 1:
+		fmt.Fprintf(os.Stderr, "pickle run: --dry-run takes no other flag\n%s\n", runUsage)
+		return exitUsage
+	case *maxTickets < 0 || *timeout < 0 || !(*budget >= 0) || math.IsInf(*budget, 0): // !(>=) also catches NaN
+		fmt.Fprintf(os.Stderr, "pickle run: a limit must be a number that is not negative\n%s\n", runUsage)
 		return exitUsage
 	}
 
-	cfg, code := loadConfig()
+	if *dryRun {
+		cfg, code := loadConfig()
+		if code != exitOK {
+			return code
+		}
+		if err := run.Supported(cfg); err != nil {
+			return errf("run: %v", err)
+		}
+		plan, err := run.Select(cfg.Root(), cfg)
+		if err != nil {
+			return errf("run: %v", err)
+		}
+		printPlan(cfg, plan, nil)
+		return exitOK
+	}
+
+	// The checkout only says which repository is meant. The configuration comes
+	// from the base branch on the remote.
+	root, code := projectRoot()
 	if code != exitOK {
 		return code
 	}
-	if cfg.Unattended == nil {
-		return errf("run: %s has no [unattended] section — add one to use this command", config.FileName)
-	}
-	if l := cfg.ResolvedLayout(); l != config.LayoutInTree {
-		return errf("run: layout %q is not supported (needs %q)", l, config.LayoutInTree)
-	}
-	def := flow.ForName(cfg.FlowName())
-
-	var plan run.Plan
-	err := lock.WithShared(cfg.Root(), func() error {
-		if a := audit.Audit(cfg.Root(), cfg); len(a.Errors) > 0 {
-			return fmt.Errorf("board audit reports %d error(s): %s", len(a.Errors), strings.Join(a.Errors, "; "))
-		}
-		tickets, _ := ticket.LoadAll(def, cfg.Root()) // load problems are audit errors
-		plan = run.Next(def, cfg, tickets)
-		return nil
+	ctx, stop := signal.NotifyContext(context.Background(), run.StopSignals()...)
+	defer stop()
+	report, err := run.Run(ctx, run.Options{
+		Root: root, Version: Version, MaxTickets: *maxTickets, Budget: *budget, Timeout: *timeout,
+		TakeOver: *takeOver, Out: os.Stdout, Err: os.Stderr,
 	})
 	if err != nil {
 		return errf("run: %v", err)
 	}
-	printPlan(def, cfg, plan)
+	printPlan(report.Cfg, report.Plan, report.Fetch)
 	return exitOK
 }
 
-func printPlan(def *flow.Definition, cfg *config.Config, p run.Plan) {
+// printPlan prints p. fetch holds, per reviewed ticket, the command that brings
+// its branch here; it is nil for the preview, which knows no clones.
+func printPlan(cfg *config.Config, p run.Plan, fetch map[string]string) {
+	def := flow.ForName(cfg.FlowName())
 	label := func(t *ticket.Ticket) string {
 		st, _ := def.ByDir(t.Dir)
 		return fmt.Sprintf("%s (%s)", t.ID, st.Name)
 	}
 
+	if len(p.Reviewed) > 0 {
+		fmt.Println("publish:")
+		for _, v := range p.Reviewed {
+			fmt.Printf("  %s: review clean at %.7s\n", label(v.Ticket), run.OneLine(v.SHA))
+			if cmd := fetch[v.Ticket.ID]; cmd != "" {
+				fmt.Printf("    %s\n", cmd)
+			} else if fetch != nil {
+				fmt.Println("    the reviewed commit is not on this machine; the machine that ran the loop before has it")
+			}
+		}
+	}
 	if t := p.Ticket; t == nil {
 		fmt.Println("next: nothing to do")
+	} else if p.Action == run.Hold {
+		fmt.Printf("next: hold %s — %s\n", t.ID, run.OneLine(p.Question))
 	} else {
 		st, _ := def.ByDir(t.Dir)
 		to := ""
 		if p.Action == run.Return {
 			to = " to READY"
 		}
-		fmt.Printf("next: %s %s%s — %s (%s)\n", p.Action, t.ID, to, t.Front["title"], st.Name)
+		fmt.Printf("next: %s %s%s — %s (%s)\n", p.Action, t.ID, to, run.OneLine(t.Front["title"]), st.Name)
 		if p.Action == run.Return {
 			fmt.Println("  a run treats a ticket left in development as a session that died; if one is still working on it, let it finish")
 		}
@@ -84,13 +120,13 @@ func printPlan(def *flow.Definition, cfg *config.Config, p run.Plan) {
 	if len(p.Held) > 0 {
 		fmt.Println("held:")
 		for _, t := range p.Held {
-			fmt.Printf("  %s: %s\n", label(t), t.Hold())
+			fmt.Printf("  %s: %s\n", label(t), run.OneLine(t.Hold()))
 		}
 	}
 	if len(p.Waiting) > 0 {
 		fmt.Println("waiting:")
 		for _, w := range p.Waiting {
-			fmt.Printf("  %s: %s\n", label(w.Ticket), w.Reason)
+			fmt.Printf("  %s: %s\n", label(w.Ticket), run.OneLine(w.Reason))
 		}
 	}
 	if len(p.Slots) > 0 {

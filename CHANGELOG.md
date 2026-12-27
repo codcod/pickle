@@ -22,9 +22,16 @@ may change in any release.
   ticket leaves its WIP slot and cannot move forward until answered (T-153).
 - The brine skill runs one phase without asking questions when a trigger ends in
   `, unattended`, and adds "certify ticket T-NNN" (T-153).
-- `pickle run --dry-run` shows the next unattended action and why the other unattended tickets
-  wait. It needs the new `[unattended]` section in `pickle.toml`, whose one key, `merge`, accepts
-  only `"human"` so far (T-155).
+- `pickle run` works through the unattended tickets by itself: it refines, implements, reviews and
+  reworks them, one agent session per phase, until each is reviewed clean, held or waiting. It pushes
+  its bookkeeping to the base branch and a lock ref, `refs/pickle/loop`, and nothing else: reviewed
+  branches stay on your machine for you to publish. `--max-tickets`, `--budget` and `--timeout` limit
+  it, and `--take-over` replaces the lock of a run that died (T-157).
+- The new `[unattended]` section in `pickle.toml`, which `pickle run` requires. `sandbox` is the
+  command prefix that isolates its sessions, and `pickle run` refuses to start without one (T-157).
+  `merge` accepts only `"human"` so far (T-155).
+- `pickle run --dry-run` shows the next unattended action, which reviewed tickets wait to be
+  published, and why the others wait (T-155, T-157).
 - The README has an "Is brine right for you?" section: when brine fits and when it does not,
   what it costs day to day, what `pickle install` adds, and how to leave.
 

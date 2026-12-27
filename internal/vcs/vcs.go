@@ -10,11 +10,12 @@
 // warning that can never be silenced (T-051).
 //
 // It mirrors internal/hook's git plumbing deliberately rather than sharing
-// it: same repo-pinning-variable scrub, same exec-with-timeout shape. The two
-// packages are the only ones in pickle that shell out to git, each confined
-// to its own file for exactly the reason internal/hook's package doc gives —
-// keeping the dependency out of the packages that must stay testable in a
-// plain temp dir (board audit, ticket loading).
+// it: same repo-pinning-variable scrub, same exec-with-timeout shape. Besides
+// internal/run, whose job is to drive two clones (T-157), the two packages are
+// the only ones in pickle that shell out to git, each confined to its own file
+// for exactly the reason internal/hook's package doc gives — keeping the
+// dependency out of the packages that must stay testable in a plain temp dir
+// (board audit, ticket loading).
 //
 // Output (T-093) broadens this package one notch: `pickle changelog check`
 // needs git's answer to two unrelated questions (the last release tag, the
@@ -166,7 +167,7 @@ func exitCode(root string, args ...string) int {
 	// disagree with -C about which repository is meant — the same lesson
 	// internal/hook's withoutRepoEnv exists for, mirrored rather than shared
 	// (see the package doc).
-	cmd.Env = withoutRepoEnv(os.Environ())
+	cmd.Env = WithoutRepoEnv(os.Environ())
 	err := cmd.Run()
 	if err == nil {
 		return 0
@@ -193,7 +194,7 @@ func Output(root string, args ...string) (string, error) {
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", root}, args...)...)
-	cmd.Env = withoutRepoEnv(os.Environ())
+	cmd.Env = WithoutRepoEnv(os.Environ())
 	out, err := cmd.Output()
 	if err != nil {
 		return "", fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
@@ -279,10 +280,10 @@ func ResolveBase(root string) (ref, name string, ok bool) {
 // prefix — see internal/hook.repoEnv, which this deliberately mirrors.
 var repoEnv = []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX"}
 
-// withoutRepoEnv removes repoEnv entries from an environment. They must be
+// WithoutRepoEnv removes repoEnv entries from an environment. They must be
 // removed, not blanked: git reads GIT_DIR="" as an empty repository path and
 // fails outright rather than falling back to discovery.
-func withoutRepoEnv(env []string) []string {
+func WithoutRepoEnv(env []string) []string {
 	out := make([]string, 0, len(env))
 	for _, kv := range env {
 		name, _, _ := strings.Cut(kv, "=")
