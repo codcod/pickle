@@ -1,14 +1,20 @@
-// Package run selects what `pickle run` does next (T-155): the rows of the
-// unattended loop that the board alone decides. It is a pure function of the
-// ticket tree and pickle.toml, and performs nothing.
+// Package run is `pickle run`, the unattended loop. Next selects the next action
+// (T-155); it is a pure function of the ticket tree and pickle.toml. Run performs
+// the actions (T-157): loop.go turns, clone.go the two clones and the lock,
+// branch.go which copy of a ticket's branch is current, session.go one agent
+// session, check.go what its result must satisfy, and record.go the run: History
+// lines that are the loop's only state.
 package run
 
 import (
 	"fmt"
+	"strings"
 
+	"github.com/codcod/pickle/internal/audit"
 	"github.com/codcod/pickle/internal/board"
 	"github.com/codcod/pickle/internal/config"
 	"github.com/codcod/pickle/internal/flow"
+	"github.com/codcod/pickle/internal/lock"
 	"github.com/codcod/pickle/internal/move"
 	"github.com/codcod/pickle/internal/ticket"
 )
@@ -20,15 +26,24 @@ const (
 	Return    = "return" // back to READY: its session died
 	Implement = "implement"
 	Refine    = "refine"
+	Hold      = "hold" // the ticket reached a limit
 )
 
 // Plan is the next action, if any, and why the other unattended tickets wait.
 type Plan struct {
-	Action  string         // "" when nothing can be selected
-	Ticket  *ticket.Ticket // nil when nothing can be selected
-	Held    []*ticket.Ticket
-	Waiting []Waiting
-	Slots   []Slot
+	Action   string         // "" when nothing can be selected
+	Ticket   *ticket.Ticket // nil when nothing can be selected
+	Question string         // what to hold Ticket on; set for Hold only
+	Reviewed []Reviewed
+	Held     []*ticket.Ticket
+	Waiting  []Waiting
+	Slots    []Slot
+}
+
+// Reviewed is a ticket whose last review was clean: it waits to be published.
+type Reviewed struct {
+	Ticket *ticket.Ticket
+	SHA    string // the reviewed commit
 }
 
 // Waiting is a ticket that cannot be worked on yet, and the first reason why.
@@ -81,12 +96,21 @@ func Next(def *flow.Definition, cfg *config.Config, tickets []*ticket.Ticket) Pl
 				p.Held = append(p.Held, t)
 				continue
 			}
-			if err := blocked(def, cfg, tickets, byID, t, r.deps, r.slots); err != nil {
+			rec := readRecord(def, t.Text)
+			if r.action == Validate && rec.cleanAt != "" {
+				p.Reviewed = append(p.Reviewed, Reviewed{t, rec.cleanAt})
+				continue
+			}
+			action, slots, question := r.action, r.slots, rec.limit(r.action)
+			if question != "" {
+				action, slots = Hold, nil // a hold fills no slot
+			}
+			if err := blocked(def, cfg, tickets, byID, t, r.deps, slots); err != nil {
 				p.Waiting = append(p.Waiting, Waiting{t, err.Error()})
 				continue
 			}
 			if p.Ticket == nil {
-				p.Action, p.Ticket = r.action, t
+				p.Action, p.Ticket, p.Question = action, t, question
 			}
 		}
 	}
@@ -108,6 +132,44 @@ func Next(def *flow.Definition, cfg *config.Config, tickets []*ticket.Ticket) Pl
 		}
 	}
 	return p
+}
+
+// Supported refuses a configuration `pickle run` cannot work with.
+func Supported(cfg *config.Config) error {
+	if cfg.Unattended == nil {
+		return fmt.Errorf("%s has no [unattended] section — add one to use this command", config.FileName)
+	}
+	if l := cfg.ResolvedLayout(); l != config.LayoutInTree {
+		return fmt.Errorf("layout %q is not supported (needs %q)", l, config.LayoutInTree)
+	}
+	if len(cfg.Unattended.Sandbox) == 0 {
+		return fmt.Errorf("%s sets no sandbox in [unattended] — sessions run without permission prompts, so name the command "+
+			"that isolates them, or set sandbox = [\"env\"] to run without isolation", config.FileName)
+	}
+	return nil
+}
+
+// Select audits the tree at root and applies Next to it. Only an audit error
+// stops it, not a warning.
+func Select(root string, cfg *config.Config) (Plan, error) {
+	def := flow.ForName(cfg.FlowName())
+	var plan Plan
+	err := lock.WithShared(root, func() error {
+		if err := auditErr(root, cfg); err != nil {
+			return err
+		}
+		tickets, _ := ticket.LoadAll(def, root) // load problems are audit errors
+		plan = Next(def, cfg, tickets)
+		return nil
+	})
+	return plan, err
+}
+
+func auditErr(root string, cfg *config.Config) error {
+	if a := audit.Audit(root, cfg); len(a.Errors) > 0 {
+		return fmt.Errorf("board audit reports %d error(s): %s", len(a.Errors), strings.Join(a.Errors, "; "))
+	}
+	return nil
 }
 
 // blocked returns the first reason t cannot be worked on now, or nil.
