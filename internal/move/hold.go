@@ -1,6 +1,7 @@
 // Holds (T-153): `pickle ticket hold` records an open question on a ticket and
 // `pickle ticket answer` clears it. They live beside Move because a hold that
 // frees a WIP slot is a move, and both must be one write under the tree lock.
+// Note (T-157) is the same write without a hold: one History line.
 
 package move
 
@@ -94,6 +95,23 @@ func Answer(root string, cfg *config.Config, id, answer string) (Result, error) 
 		// Sanitised again: a hand-written question may still carry an arrow.
 		note := `hold answered: "` + sanitizeReason(question) + `" — ` + answer
 		return apply(root, cfg, def, t, t.Dir, appendNote(text, note), res)
+	})
+}
+
+// Note appends one dated line with body to ticket id's History. The ticket
+// stays where it is.
+func Note(root string, cfg *config.Config, id, body string) (Result, error) {
+	body = sanitizeReason(body)
+	if body == "" {
+		return Result{}, fmt.Errorf("note is empty")
+	}
+	return locked(root, func() (Result, error) {
+		def := flow.ForName(cfg.FlowName())
+		t, st, err := loadOne(def, root, id)
+		if err != nil {
+			return Result{}, err
+		}
+		return apply(root, cfg, def, t, t.Dir, appendNote(t.Text, body), Result{From: st.Name, To: st.Name})
 	})
 }
 

@@ -52,6 +52,8 @@ func TestNext(t *testing.T) {
 		held    string
 		waiting string
 		slots   string
+
+		question, reviewed string
 	}{
 		{name: "empty board"},
 		{name: "review", tickets: ts{tk(1, review)}, next: "validate T-001", slots: "IN REVIEW 1: T-001"},
@@ -85,6 +87,16 @@ func TestNext(t *testing.T) {
 
 		{name: "regular ticket fills the review slot", tickets: ts{tk(1, ready), tk(2, review, regular), tk(3, rework), tk(4, todo)},
 			waiting: "T-003: " + reviewFull + "; T-001: " + reviewFull + "; T-004: " + reviewFull, slots: "IN REVIEW 1: T-002"},
+		{name: "clean review", tickets: ts{tk(1, review, "text="+history("run: review 1 clean, leaves abc")), tk(2, ready)}, wip: 2,
+			next: "implement T-002", reviewed: "T-001 abc"},
+		{name: "review after rework", tickets: ts{tk(1, review, "text="+history("run: review 1 clean, leaves abc", "run: rework 1 done, leaves def"))},
+			next: "validate T-001", slots: "IN REVIEW 1: T-001"},
+		{name: "clean review before an answered hold", tickets: ts{tk(1, review, "text="+history("run: review 1 clean, leaves abc", `hold answered: "q" — redo`))},
+			next: "validate T-001", slots: "IN REVIEW 1: T-001"},
+		{name: "a hold needs no slot", tickets: ts{tk(1, ready, "text="+history(repeat(2, "run: implement failed, attempt 1: boom")...)), tk(2, dev, regular)},
+			next: "hold T-001", question: "2 implement attempts failed, the last one: boom. Try again?", slots: "IN DEVELOPMENT 1: T-002"},
+		{name: "a hold needs its dependencies", tickets: ts{tk(1, done), tk(2, ready, "dep=T-001", "text="+history(repeat(2, "run: implement failed, attempt 1: boom")...))},
+			waiting: "T-002: dependency T-001 is DONE but not recorded as merged to its child's base"},
 		{name: "a slot below its limit is free", tickets: ts{tk(1, ready), tk(2, review, regular), tk(3, dev, regular)}, wip: 2,
 			next: "implement T-001"},
 	} {
@@ -99,7 +111,10 @@ func TestNext(t *testing.T) {
 			if p.Ticket != nil {
 				next = p.Action + " " + p.Ticket.ID
 			}
-			var waiting, slots []string
+			var waiting, slots, reviewed []string
+			for _, v := range p.Reviewed {
+				reviewed = append(reviewed, v.Ticket.ID+" "+v.SHA)
+			}
 			for _, w := range p.Waiting {
 				waiting = append(waiting, w.Ticket.ID+": "+w.Reason)
 			}
@@ -108,6 +123,8 @@ func TestNext(t *testing.T) {
 			}
 			for _, g := range []struct{ what, got, want string }{
 				{"next", next, c.next},
+				{"question", p.Question, c.question},
+				{"reviewed", strings.Join(reviewed, "; "), c.reviewed},
 				{"held", ids(p.Held), c.held},
 				{"waiting", strings.Join(waiting, "; "), c.waiting},
 				{"slots", strings.Join(slots, "; "), c.slots},

@@ -674,3 +674,20 @@ func TestArrowsNeverReadAsTransitions(t *testing.T) {
 		t.Error("empty answer accepted")
 	}
 }
+
+func TestNote(t *testing.T) {
+	root, cfg := ticketIn(t, "2-ready")
+	if _, err := Note(root, cfg, "T-001", "run: refine failed, attempt 1: a\n→ DONE: b"); err != nil {
+		t.Fatal(err)
+	}
+	dir, text := ticketText(t, root, "T-001")
+	if want := " — run: refine failed, attempt 1: a -> DONE: b\n"; dir != "2-ready" || !strings.Contains(text, want) {
+		t.Errorf("in %s, want 2-ready and %q:\n%s", dir, want, text)
+	}
+	if got := ticket.LastHistoryStatus(flow.Default(), text); got != "READY" {
+		t.Errorf("the note reads as status %q", got)
+	}
+	if _, err := Note(root, cfg, "T-404", "x"); err == nil {
+		t.Error("a note on an unknown ticket succeeded")
+	}
+}
