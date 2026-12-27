@@ -686,6 +686,27 @@ cost: estimated L, actual L
 - [x] Docs-readability pass: skipped, no dedicated reviewer available.
 - [x] Findings recorded; moved to `5-rework/`.
 
+### Rework fix record — round 7 (commit 3c4093d)
+
+- **X1:** the loop no longer writes anything in the work clone. Before a session starts, it creates an empty file with a random
+  name, `.git/pickle-session-<random>`, in the trusted clone and passes the path to `pickle supervise`, which ends the session as
+  soon as that file is gone. To stop a session, the loop deletes the file, beside sending SIGQUIT. This is the first
+  suggestion of the review, but with a deletion in place of a write: nothing of an earlier session has to be cleaned up, and a
+  container that starts late finds no file and runs nothing. The loop still looks for `.git/pickle-running` in the work clone,
+  but only asks whether it exists. Consequence: a sandbox that cannot read `{trusted}` is refused with a message when a session
+  starts; the manual now says that it must. A loop that is killed leaves one empty file behind.
+- `pickle supervise` now returns when its command has ended, without leaving a goroutine. The old one would have ended the whole
+  process once the file was gone; the tests showed it.
+
+X2 stays as noted.
+
+Verified on 3c4093d: build, test, lint, docs-check, `go vet` for Windows, `internal/run` with `-race`, and the acceptance script
+(`ALL OK`). The tests of `internal/run` ran in three parallel parts instead of through `just test`. The new test, a session that
+plants a symlink and one that plants a FIFO, fails when the old write is put back. The stop tests pass in a Linux container without
+an init. In Docker, with a stand-in for `claude` that plants the symlink, ignores every signal and prints all the time: two
+timeouts and two Ctrl-C behind `docker run … 2>&1 | tee -a`, and two timeouts without the pipe, left the file outside the clones
+as it was, no container and no lock, and never two containers at once. The live check with a real token was not repeated.
+
 ## History
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
