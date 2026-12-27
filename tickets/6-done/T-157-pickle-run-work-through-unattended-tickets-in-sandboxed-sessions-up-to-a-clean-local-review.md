@@ -796,3 +796,4 @@ its permit file since 3c4093d, so the real `claude` has not run through the pres
 - 2026-12-27 — REWORK → IN REVIEW: findings fixed
 - 2026-12-27 — IN REVIEW → DONE: review 9 clean: Y1 closed, 1 fixed inline (Z2), 1 noted (Z1); not published yet
 - 2026-12-27 — published with user approval: PR #118, awaiting the human merge; branch tidied into caa62fc, 39cfc8f and cffacf8, the commits named in the review are on the local branch backup/T-157-before-tidy
+- 2026-12-27 — merged to main (2fbbba5, https://github.com/codcod/pickle/commit/2fbbba5)
