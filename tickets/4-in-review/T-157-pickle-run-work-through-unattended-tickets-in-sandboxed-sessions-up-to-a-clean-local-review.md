@@ -743,6 +743,33 @@ Verified on 8133718: build, test, lint, docs-check, `go vet` for Windows, `inter
 fix. In Docker, the reproduction of Y1 now shows one container at most, none left and no file left; the scenarios of round 7 gave
 the same results as before. The stop tests in a Linux container and the live check with a real token were not repeated.
 
+### Review 9 (2026-12-27) — scoped re-review of 8133718, clean
+
+Y1 is closed. No blocking finding.
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| Z1 | non-blocking | correctness | noted | When the sandbox is not a container, for example `["env"]`, the run after a killed one ends the old `claude`, but not the commands it had started. They go on and can write into the new session's work clone, which has the same path. No agent is left, so nothing goes on spending. | Reproduced by the reviewer and by the orchestrator: after `kill -9` and a second run, the first agent was gone, its background command was alive and wrote into the new clone. `Supervise` kills only its own child (`session.go`). It needs a hard kill and a sandbox that is chosen for having no isolation. | `Supervise` could end its whole process group when its permit is gone. |
+| Z2 | non-blocking | docs-gap | fixed inline | The manual said without exception that the next run ends the session of a killed one, which is not the whole truth in the case of Z1. | `cli-reference.adoc`, *What it writes*. | Fixed in b06acf8: one sentence, no behaviour change. |
+
+Dispositions: 1 fixed inline (Z2), 1 noted (Z1), 0 folded, 0 new tickets; 0 blocking.
+
+cost: estimated L, actual L
+
+- [x] Reviewer independence (step 0): delegated to a second fresh reviewer; the orchestrator wrote the fix. The one finding was reproduced by the orchestrator and split in two, 0 discarded.
+- [x] Stale-branch check (step 0a): `pickle doctor` calls the branch stale. Not rebased during the review, for the reason given in review 2; the reviewer read the ticket from `main`.
+- [x] Implementation audit (scoped): build, `just test`, lint, docs-check, `go vet` for Windows, `internal/run` with `-race` and the acceptance script (`ALL OK`) pass. Y1 replayed six times in Docker by the reviewer, never two containers. The stop tests also pass in a Linux container without an init.
+- [x] Correctness hunt: angle hunt, one pass over the fix diff, all eight angles, by the delegated reviewer; no host tool, no sub-agents. Z1 reproduced.
+- [x] Consistency audit: comments, code and test agree; the manual's one mismatch is Z2.
+- [x] Documentation audit: the pages on `pickle run`, `CHANGELOG.md` and the design document; docs check clean, also after Z2.
+- [x] Docs-readability pass: skipped, three changed sentences.
+- [x] Findings recorded; moved to `6-done/`.
+- [x] Governing documents: the design document agrees with the branch and still calls it unmerged, which is true; no change.
+- [x] Impact sweep: T-158 and T-156 need no change.
+
+Not verified: the live check with a real token last ran at 322ecd4. Sessions start through `pickle supervise` since 926d7a6 and need
+its permit file since 3c4093d, so the real `claude` has not run through the present start path; only stand-ins have.
+
 ## History
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
