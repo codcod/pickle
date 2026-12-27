@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -1468,9 +1469,14 @@ func TestUnattendedSection(t *testing.T) {
 		section string
 		present bool
 		wantErr string
+		sandbox []string
 	}{
 		{section: ""},
 		{section: "[unattended]\n", present: true},
+		{section: "[unattended]\nsandbox = []\n", present: true},
+		{section: "[unattended]\nsandbox = [\"docker\", \"-v\", \"{work}:{work}\", 'a \"b\" \\c']\n", present: true,
+			sandbox: []string{"docker", "-v", "{work}:{work}", `a "b" \c`}},
+		{section: "[unattended]\nsandbox = \"env\"\n", wantErr: "sandbox"},
 		{section: "[unattended]\nmerge = \"human\"\n", present: true},
 		{section: "[unattended]\nmerge = \"auto\"\n", wantErr: "not available yet"},
 		{section: "[unattended]\nmerge = \"robot\"\n", wantErr: "not a known merge policy"},
@@ -1490,9 +1496,16 @@ func TestUnattendedSection(t *testing.T) {
 			t.Fatalf("%q: reload: %v", c.section, err)
 		}
 		for what, got := range map[string]*Unattended{"load": cfg.Unattended, "round trip": again.Unattended} {
-			if (got != nil) != c.present || got != nil && got.Merge != MergeHuman {
+			if (got != nil) != c.present || got != nil && (got.Merge != MergeHuman || !slices.Equal(got.Sandbox, c.sandbox)) {
 				t.Errorf("%q: %s gave %+v", c.section, what, got)
 			}
 		}
+	}
+}
+
+func TestSandboxMustBeUTF8(t *testing.T) {
+	c := &Config{Unattended: &Unattended{Merge: MergeHuman, Sandbox: []string{"env", "\xff"}}}
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "sandbox is not valid UTF-8") {
+		t.Errorf("err = %v", err)
 	}
 }
