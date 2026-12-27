@@ -707,6 +707,30 @@ an init. In Docker, with a stand-in for `claude` that plants the symlink, ignore
 timeouts and two Ctrl-C behind `docker run … 2>&1 | tee -a`, and two timeouts without the pipe, left the file outside the clones
 as it was, no container and no lock, and never two containers at once. The live check with a real token was not repeated.
 
+### Review 8 (2026-12-27) — scoped re-review of 886d72d..3c4093d, blocking
+
+X1 is closed. The re-review found a session that outlives a killed loop (Y1).
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| Y1 | blocking | correctness | — | When the loop itself is killed (SIGKILL, out of memory), the session in its container keeps running, and nothing applies its timeout any more. The next `pickle run` on the machine starts another session beside it, on the same path, without a warning. Not caused by the fix of X1: `lockLocal` never ended an old session (read at 886d72d, not run). | Reproduced with real Docker by the reviewer and by the orchestrator: `kill -9` of the loop during a session, then `run --timeout 3s`: two containers at once, the first one still up after the second run had ended with exit code 0, `trusted/.git/pickle-session-*` left. `clone.go`, `lockLocal`. The manual describes a run after a killed one, but does not mention the session (`cli-reference.adoc`, *What it writes*). | In `lockLocal`, with the lock held, delete what is left of `trusted/.git/pickle-session-*`: the old `pickle supervise` then ends its session. Add a regression test and a sentence in the manual. |
+
+Dispositions: 0 fixed inline, 0 noted, 0 folded, 0 new tickets; 1 blocking (Y1). The reviewer proposed Y1 as non-blocking, because
+it needs a hard kill and is older than the diff. It blocks because the manual supports that case, the session can spend without a
+limit, and reviews 3, 5 and 6 blocked on the same outcome. Round 7's "a loop that is killed leaves one empty file behind" was
+incomplete: the session stays as well.
+
+cost: estimated L, actual L
+
+- [x] Reviewer independence (step 0): delegated to a fresh reviewer; the orchestrator wrote the fixes. Y1 was reproduced by the orchestrator, 0 discarded.
+- [x] Stale-branch check (step 0a): `pickle doctor` calls the branch stale. Not rebased, for the reason given in review 2; the reviewer read the ticket from `main`.
+- [x] Implementation audit (scoped): build, test, lint, docs-check, `go vet` for Windows and the acceptance script (`ALL OK`) pass; `internal/run` also with `-race`. X1 replayed in Docker by the reviewer, the FIFO only by the test.
+- [x] Correctness hunt: angle hunt, one pass over the fix diff, all eight angles, by the delegated reviewer; no host tool, no sub-agents.
+- [x] Consistency audit: comments, callers and tests agree; the fix matches the trust boundary in the design document.
+- [x] Documentation audit: the changed page and the Docker example agree with the code; the manual's gap is part of Y1. Docs check clean.
+- [x] Docs-readability pass: skipped, one changed sentence.
+- [x] Findings recorded; moved to `5-rework/`.
+
 ## History
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
