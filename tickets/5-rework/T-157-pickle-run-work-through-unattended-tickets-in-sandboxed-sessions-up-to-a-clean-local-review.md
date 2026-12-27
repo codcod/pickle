@@ -731,6 +731,18 @@ cost: estimated L, actual L
 - [x] Docs-readability pass: skipped, one changed sentence.
 - [x] Findings recorded; moved to `5-rework/`.
 
+### Rework fix record — round 8 (commit 8133718)
+
+- **Y1:** once a run holds the file lock on the machine, it deletes every `.git/pickle-session-*` that is left in the trusted
+  clone. With the lock held, such a file can only come from a loop that was killed; its `pickle supervise` finds the file gone and
+  ends the session, long before the new run starts one. The manual says that the session of a killed run goes on without a time
+  limit until the next run on that machine ends it.
+
+Verified on 8133718: build, test, lint, docs-check, `go vet` for Windows, `internal/run` with `-race`, and the acceptance script
+(`ALL OK`). The tests of `internal/run` ran in three parallel parts instead of through `just test`. The new test fails without the
+fix. In Docker, the reproduction of Y1 now shows one container at most, none left and no file left; the scenarios of round 7 gave
+the same results as before. The stop tests in a Linux container and the live check with a real token were not repeated.
+
 ## History
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
