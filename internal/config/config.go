@@ -165,6 +165,9 @@ const MergeHuman = "human"
 // `pickle run` (T-155).
 type Unattended struct {
 	Merge string `toml:"merge"`
+	// Sandbox is the command prefix every agent session runs behind (T-157).
+	// Empty loads, but `pickle run` refuses it.
+	Sandbox []string `toml:"sandbox"`
 }
 
 // Project is one registered child-project.
@@ -350,6 +353,11 @@ func (c *Config) Validate() error {
 			return fmt.Errorf("pickle.toml: [unattended] merge = \"auto\" is not available yet (legal: %s)", MergeHuman)
 		default:
 			return fmt.Errorf("pickle.toml: [unattended] merge %q is not a known merge policy (legal: %s)", u.Merge, MergeHuman)
+		}
+		for _, arg := range u.Sandbox {
+			if !utf8.ValidString(arg) {
+				return errors.New("pickle.toml: [unattended] sandbox is not valid UTF-8")
+			}
 		}
 	}
 	// A config with zero registered children is legal (T-108 decision 2): a
@@ -538,7 +546,11 @@ func (c *Config) Render() string {
 	fmt.Fprintf(&b, "overarching_auto = %t\n", c.Commit.OverarchingAuto)
 	fmt.Fprintf(&b, "child_publish_gated = %t\n", c.Commit.ChildPublishGated)
 	if c.Unattended != nil {
-		fmt.Fprintf(&b, "\n[unattended]\nmerge = %s\n", tomlQuote(c.Unattended.Merge))
+		quoted := make([]string, len(c.Unattended.Sandbox))
+		for i, arg := range c.Unattended.Sandbox {
+			quoted[i] = tomlQuote(arg)
+		}
+		fmt.Fprintf(&b, "\n[unattended]\nmerge = %s\nsandbox = [%s]\n", tomlQuote(c.Unattended.Merge), strings.Join(quoted, ", "))
 	}
 	for _, p := range c.Projects {
 		b.WriteString("\n[[project]]\n")
