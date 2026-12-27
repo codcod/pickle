@@ -197,7 +197,9 @@ exception: when the retracted decision made the code ship wrong behaviour, the f
 
 A hold and its answer are History lines too. `pickle ticket hold` writes `held: <question>`, as
 the reason of the transition line when the hold moves the ticket, and `pickle ticket answer` writes
-`hold answered: "<question>" — <text>`.
+`hold answered: "<question>" — <text>`. `pickle run` records what each of its sessions came to in a
+line that starts with `run:`, for example `run: review 2 clean, leaves <sha>`, and counts its limits
+from these lines, starting after the last answered hold. Only those commands write such lines.
 
 ## 2. Statuses
 

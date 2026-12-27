@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+
+	"github.com/codcod/pickle/internal/run"
 )
 
 // Payload is the embedded skill payload (the resources/ tree), injected by main.
@@ -65,6 +67,11 @@ func Run(payload fs.FS, version string, args []string) int {
 		return runBoard(args[1:])
 	case "run":
 		return runRun(args[1:])
+	case "supervise": // what `pickle run` starts in its sandbox; not for people, so not in usage
+		if len(args) < 3 {
+			return exitUsage
+		}
+		return run.Supervise(args[1], args[2:])
 	case "changelog":
 		return runChangelog(args[1:])
 	case "retro":
@@ -166,9 +173,15 @@ Flow commands:
                           each ticket's History, aggregated per child-project as
                           n/min/p50/p90/max. Read-only. --json is optional here (default
                           output is two short tables, not a document dump).
+  run [--max-tickets N] [--budget USD] [--timeout DURATION] [--take-over]
+                          Work through the unattended tickets in agent sessions, up to a
+                          clean review. Pushes only the base branch's bookkeeping and its
+                          own lock; reviewed branches stay on this machine. Needs an
+                          [unattended] section with a sandbox in pickle.toml and the
+                          in-tree layout. --budget and --timeout (default 2h) are per
+                          session; --take-over replaces the lock of a loop that died.
   run --dry-run           Show the next unattended action and why the other unattended
-                          tickets wait. Read-only; starts no session. Needs an
-                          [unattended] section in pickle.toml and the in-tree layout.
+                          tickets wait. Read-only; starts no session.
   changelog check [--since <ref>] [--until <ref>] [--changelog <path>] [--section <name>] [--show-excluded]
                           Report tickets that shipped in <since>..<until> (defaults: the
                           last git tag before <until>, and HEAD) but aren't named

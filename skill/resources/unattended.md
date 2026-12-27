@@ -25,8 +25,15 @@ ticket's `process:` field. The one exception: after "make it a ticket, unattende
 - **Do one phase and stop.** Do not continue into review or rework.
 - **Never push, open a merge request or merge.**
 - **Commit both, locally:** code on the ticket's branch, bookkeeping on the base branch.
+- **Cut the ticket's branch from `origin/<base>`,** and rebase or merge from there too, never from
+  the local base branch: that one holds this session's bookkeeping commits, which do not belong on
+  the ticket's branch. Without a remote, cut it from the commit the local base was at when the
+  session started.
 - **Never clear a hold and never change a ticket's process.** A held ticket is not yours to work on:
   report its question and stop.
+- **Never write, change or remove a History line that starts with `run:` or `hold answered:`.** The
+  first belongs to `pickle run`, the second to `pickle ticket answer`. `pickle run` discards the work
+  of a session that touches one.
 
 ## 3. The replacements
 
