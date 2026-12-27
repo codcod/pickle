@@ -794,3 +794,4 @@ its permit file since 3c4093d, so the real `claude` has not run through the pres
 - 2026-12-27 — REWORK → IN REVIEW: findings fixed
 - 2026-12-27 — IN REVIEW → REWORK: review 8: 1 blocking finding (Y1)
 - 2026-12-27 — REWORK → IN REVIEW: findings fixed
+- 2026-12-27 — IN REVIEW → DONE: review 9 clean: Y1 closed, 1 fixed inline (Z2), 1 noted (Z1); not published yet

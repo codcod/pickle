@@ -20,11 +20,10 @@ Last updated: 2026-12-27
 
 ## IN REVIEW
 
-### pickle (1/1)
+### pickle (0/1)
 
 | id | title | depends-on |
 |---|---|---|
-| T-157 | pickle run: work through unattended tickets in sandboxed sessions up to a clean local review | [T-155] |
 
 ## REWORK
 
@@ -180,6 +179,7 @@ Last updated: 2026-12-27
 | T-153 | choose regular or unattended brine per project and per ticket, with holds and an unattended mode in the skill | yes — merged to main (0674cbb, https://github.com/codcod/pickle/commit/0674cbb) |
 | T-154 | replay the certifying review against past reviews before a loop relies on it | yes — merged to main (commits `7c0a0bf`, `a38c58c`, `61e7219`): no feature branch, because Task 6 did not run; the repo… |
 | T-155 | pickle run --dry-run: show the next unattended action and why the other tickets wait | yes — merged to main (9784f5f, https://github.com/codcod/pickle/commit/9784f5f) |
+| T-157 | pickle run: work through unattended tickets in sandboxed sessions up to a clean local review | no — publish-gated |
 
 ## DROPPED
 
