@@ -728,3 +728,4 @@ as it was, no container and no lock, and never two containers at once. The live 
 - 2026-12-26 — IN REVIEW → REWORK: review 6: 1 blocking finding (W1), 1 fixed inline
 - 2026-12-26 — REWORK → IN REVIEW: findings fixed
 - 2026-12-26 — IN REVIEW → REWORK: review 7: 1 blocking finding (X1), 1 noted; second round of this rework, stopped at the cap
+- 2026-12-27 — REWORK → IN REVIEW: findings fixed

@@ -9,7 +9,7 @@ hand — edit the tickets. Hand-written planning notes live in [`NOTES.md`](NOTE
 **WIP limits (per child-project):**
 - `pickle`: `3-in-development/` ≤ 1 · `4-in-review/` ≤ 1
 
-Last updated: 2026-12-26
+Last updated: 2026-12-27
 
 ## IN DEVELOPMENT
 
@@ -20,10 +20,11 @@ Last updated: 2026-12-26
 
 ## IN REVIEW
 
-### pickle (0/1)
+### pickle (1/1)
 
 | id | title | depends-on |
 |---|---|---|
+| T-157 | pickle run: work through unattended tickets in sandboxed sessions up to a clean local review | [T-155] |
 
 ## REWORK
 
@@ -31,7 +32,6 @@ Last updated: 2026-12-26
 
 | id | title | open findings |
 |---|---|---|
-| T-157 | pickle run: work through unattended tickets in sandboxed sessions up to a clean local review | review 7: 1 blocking finding (X1), 1 noted; second round of this rework, stopped at the cap |
 
 ## READY (impact order, per child)
 
