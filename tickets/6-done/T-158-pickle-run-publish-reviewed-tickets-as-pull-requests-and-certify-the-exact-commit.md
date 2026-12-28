@@ -742,3 +742,4 @@ cost: estimated L, actual XL — five rework rounds, mostly over merges and reve
 - 2026-12-28 — REWORK → IN REVIEW: findings F42–F52 settled, revert detection removed
 - 2026-12-28 — IN REVIEW → DONE: review 6 clean: F42–F52 closed, 2 fixed inline (F53, F54), 1 noted (F55); live check passed; not published yet
 - 2026-12-28 — published with user approval: PR #119, awaiting the human merge; branch tidied into a1cf2a0, f819194, 44e4786 and 6786d21, the commits named in the review are on the local branch backup/T-158-before-tidy
+- 2026-12-28 — merged to main (fbf05aa, https://github.com/codcod/pickle/commit/fbf05aa)

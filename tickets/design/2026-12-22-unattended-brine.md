@@ -1,7 +1,7 @@
 # Unattended brine
 
-Status (2026-12-28): steps 1 and 2 of the build are done (T-153, T-154). Step 3 is built: the preview (T-155) and
-the loop up to a clean local review (T-157) are merged, and pull requests with the certificate (T-158) are done and wait for the merge.
+Status (2026-12-28): steps 1 and 2 of the build are done (T-153, T-154). Step 3 is done as well: the preview
+(T-155), the loop up to a clean local review (T-157), and pull requests with the certificate (T-158).
 
 A ticket goes through one of two processes. **Regular brine** is today's flow, unchanged and the default.
 **Unattended brine** needs no human between filing the ticket and a certified PR, unless the ticket is held.

@@ -179,7 +179,7 @@ Last updated: 2026-12-28
 | T-154 | replay the certifying review against past reviews before a loop relies on it | yes — merged to main (commits `7c0a0bf`, `a38c58c`, `61e7219`): no feature branch, because Task 6 did not run; the repo… |
 | T-155 | pickle run --dry-run: show the next unattended action and why the other tickets wait | yes — merged to main (9784f5f, https://github.com/codcod/pickle/commit/9784f5f) |
 | T-157 | pickle run: work through unattended tickets in sandboxed sessions up to a clean local review | yes — merged to main (2fbbba5, https://github.com/codcod/pickle/commit/2fbbba5) |
-| T-158 | pickle run: publish reviewed tickets as pull requests and certify the exact commit | no — publish-gated |
+| T-158 | pickle run: publish reviewed tickets as pull requests and certify the exact commit | yes — merged to main (fbf05aa, https://github.com/codcod/pickle/commit/fbf05aa) |
 
 ## DROPPED
 
