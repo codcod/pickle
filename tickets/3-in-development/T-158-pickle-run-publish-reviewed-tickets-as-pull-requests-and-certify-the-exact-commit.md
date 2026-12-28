@@ -80,7 +80,7 @@ commits go on `main`, never on this branch.
    pull request, CI. An open pull request with green checks is then ready to merge. The cost: a failure that only CI
    finds repeats the certifying review.
 2. **The loop does not push a branch that changes `.github/`; you do.** Decided by the user on 2026-12-28 over a hold and
-   over pushing it. It pushes only when origin's branch already has the same `.github/` as the commit to push.
+   over pushing it. It pushes when the commit's `.github/` is the same as the base's, or the same as that of the branch on origin.
    Otherwise it lists the ticket under `push:` with the commands. This does not cover a script elsewhere in the tree
    that an existing workflow runs with a secret; the manual says so.
 3. **`pickle run` refuses to start when `gh` cannot open the origin.** Decided by the user on 2026-12-28 over keeping
@@ -150,7 +150,7 @@ Everything is in `internal/run/` unless a path is given. `Next` stays pure. The 
   | `run: merged <sha> as <url>` | `<sha>` is the merged pull request's head |
 
 - `record` replaces `cleanAt` by a stage and its commit, from the last line since the last answered hold: `reviewed` (review
-  clean, or an update of a branch that was at least reviewed), `verified` (certify clean), `certified`. A move to
+  clean, or an update of a branch that was at least reviewed), `verified` (certify clean), `certified`. A `run: certify failed` line leaves the stage as it was. A move to
   `4-in-review/` by hand clears it, as today.
 - `Next` gets one more argument, what the loop found outside the tickets, by ticket id; nil for the preview. For an in-review ticket
   the first match decides, and across tickets this order comes before the board's:
@@ -189,15 +189,17 @@ Everything is in `internal/run/` unless a path is given. `Next` stays pure. The 
   names the files.
 - **Commands.** `freshWork`, check out the commit detached, then run the child's non-empty `build`, `test`, `lint` and `docs`, one
   after the other, as `<sandbox…> pickle supervise <permit> sh -c <command>`, through `finish` and with `--timeout` each. Stop at
-  the first failure and repeat that command in a fresh checkout of the base (decision 4). Remember a commit that passed
+  the first failure and run the commands up to and including that one in a fresh checkout of the base; a failure of any of
+  them there stops the run (decision 4). A later command may need what an earlier one produced. Remember a commit that passed
   in memory, so that a second attempt at the review does not repeat them. The end of a sandbox that did not stop (`errKilled`) stops the run.
 - **Review.** `runPhase` with the new verb `certify`. `ends[Certify]`: `clean` in review, `blocking` in rework. Check 8 of the
-  design: the branch is still at the commit the session started from. Extend the texts in `replySchema` where they name phases.
+  design: the branch is still at the commit the session started from. A failed attempt keeps nothing of the branch either. Extend the texts in `replySchema` where they name phases.
 - **A finding.** `move.Block(root, cfg, id, reason, finding)` in `internal/move/hold.go`: append to `## Review` and move to
   `5-rework/` in one write, like `Hold`. The text is the heading `### pickle run, <date> — commit <sha>`, a table with the
   columns of the review protocol and one blocking row (`L<n>`, class `correctness`, or `other` for a conflict), and a
   fenced block with the end of the output: at most 40 lines and 4000 characters, without control characters or this machine's
-  paths, in a fence longer than any inside it. Escape `|` in the row.
+  paths, in a fence longer than any inside it. Indent every output line by four spaces inside the fence, because the ticket parsers
+  read a line that starts with `## ` as a heading even there. Escape `|` in the row.
 
 #### Task 5 — Publish, CI and finish (`certify.go`)
 
@@ -211,7 +213,8 @@ Everything is in `internal/run/` unless a path is given. `Next` stays pure. The 
 - **Certified.** `prepare` again. If `main` gained code meanwhile, record nothing: the next turn updates the branch.
 - **Finish.** Run the commands on the current base. Passed: in one commit, move the ticket to `6-done/`, add the merge line with
   `changelog.MergeLine`'s wording, and `run: merged …`. Failed: `run: merged …` and a hold, `<command> fails on <base> after PR #<n> was
-  merged: <reason>. …`, then end the run with exit code 1.
+  merged: <reason>. …`, then end the run with exit code 1. Shorten the command and the reason so that the question stays within
+  300 characters.
 
 #### Task 6 — Output (`internal/cli/run.go`)
 
@@ -234,8 +237,11 @@ Everything is in `internal/run/` unless a path is given. `Next` stays pure. The 
   - merged at an older commit, merged with your extra commits, merged after a rewrite, merged while the certifying review runs, and
     merged with a failing `main`; `PR #1` answered while `PR #12` is closed;
   - your commits on the pull request after the certificate; a rebase by rework after a push; a lock lost before the branch push;
-  - a pull request of a fork with the same branch name; the `.github/` rule for a new file, a deleted one and a merge of `main`.
-- `internal/move`: `Block`, on an empty `## Review` too. `internal/cli`: the new lists. Change the tests that expect `publish:`.
+  - a pull request of a fork with the same branch name; the `.github/` rule for a new file, a deleted one and a merge of `main`; a
+    new branch without `.github/` changes, in a project whose base has workflows, is pushed;
+  - a `test` that needs what `build` produced, failing on the branch only.
+- `internal/move`: `Block`, on an empty `## Review` too; output that contains `## History` and a `run:` line adds no History
+  entry and no section. `internal/cli`: the new lists. Change the tests that expect `publish:`.
 
 ### Acceptance test
 
@@ -452,3 +458,5 @@ echo "OK $KIND"
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
 - 2026-12-28 — TO DO → READY: plan complete; three decisions by the user (pull request after the certifying review, the user pushes .github/ changes, gh required)
+- 2026-12-28 — plan amended inline: applicability gate, approved by the user: `.github/` is compared with the base as well (decision 2), command output is indented in `## Review`, a failed command is repeated on the base with those before it, and a failed certify attempt keeps the stage and drops branch changes
+- 2026-12-28 — READY → IN DEVELOPMENT: picked up; applicability gate: 3 blocking findings fixed inline, 4 non-blocking (3 fixed inline, 1 noted)

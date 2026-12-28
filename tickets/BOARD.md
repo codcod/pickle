@@ -13,10 +13,11 @@ Last updated: 2026-12-28
 
 ## IN DEVELOPMENT
 
-### pickle (0/1)
+### pickle (1/1)
 
 | id | title | depends-on |
 |---|---|---|
+| T-158 | pickle run: publish reviewed tickets as pull requests and certify the exact commit | [T-157] |
 
 ## IN REVIEW
 
@@ -38,7 +39,6 @@ Last updated: 2026-12-28
 
 | id | title | impact | complexity | cost | depends-on | family |
 |---|---|---|---|---|---|---|
-| T-158 | pickle run: publish reviewed tickets as pull requests and certify the exact commit | high | high | L | [T-157] |  |
 
 ## TO DO (impact order, per child)
 
