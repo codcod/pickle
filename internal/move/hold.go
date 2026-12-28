@@ -1,7 +1,8 @@
 // Holds (T-153): `pickle ticket hold` records an open question on a ticket and
 // `pickle ticket answer` clears it. They live beside Move because a hold that
 // frees a WIP slot is a move, and both must be one write under the tree lock.
-// Note (T-157) is the same write without a hold: one History line.
+// Note (T-157) is the same write without a hold: one History line. Block (T-158)
+// is a move to REWORK together with the finding that caused it.
 
 package move
 
@@ -56,14 +57,8 @@ func Hold(root string, cfg *config.Config, id, question string) (Result, error) 
 				break
 			}
 		}
-		var blocking []string
-		for _, v := range ticket.GateViolations(def.Requirements(target.Dir), text) {
-			if v.Blocking() {
-				blocking = append(blocking, v.Message())
-			}
-		}
-		if len(blocking) > 0 {
-			return res, fmt.Errorf("cannot hold %s: moving to %s: %s", id, target.Name, strings.Join(blocking, "; "))
+		if err := gate(def, target, text); err != nil {
+			return res, fmt.Errorf("cannot hold %s: %w", id, err)
 		}
 		return apply(root, cfg, def, t, target.Dir, appendHistory(text, st.Name, target.Name, note), res)
 	})
@@ -113,6 +108,47 @@ func Note(root string, cfg *config.Config, id, body string) (Result, error) {
 		}
 		return apply(root, cfg, def, t, t.Dir, appendNote(t.Text, body), Result{From: st.Name, To: st.Name})
 	})
+}
+
+// Block records a blocking finding that no session made: it appends finding, in
+// markdown, to ticket id's ## Review and moves the ticket to REWORK (T-158).
+func Block(root string, cfg *config.Config, id, reason, finding string) (Result, error) {
+	reason = sanitizeReason(reason)
+	if reason == "" || strings.TrimSpace(finding) == "" {
+		return Result{}, fmt.Errorf("a blocking finding needs a reason and a text")
+	}
+	return locked(root, func() (Result, error) {
+		var res Result
+		def := flow.ForName(cfg.FlowName())
+		t, st, err := loadOne(def, root, id)
+		if err != nil {
+			return res, err
+		}
+		target, _ := def.ByToken("rework")
+		res.From, res.To = st.Name, target.Name
+		if _, ok := def.Kind(t.Dir, target.Dir); !ok {
+			return res, fmt.Errorf("illegal transition %s → %s", st.Name, target.Name)
+		}
+		text := appendToSection(t.Text, "## Review", "\n"+finding)
+		if err := gate(def, target, text); err != nil {
+			return res, fmt.Errorf("cannot send %s back: %w", id, err)
+		}
+		return apply(root, cfg, def, t, target.Dir, appendHistory(text, st.Name, target.Name, reason), res)
+	})
+}
+
+// gate returns an error naming what text lacks to be in state target.
+func gate(def *flow.Definition, target flow.State, text string) error {
+	var blocking []string
+	for _, v := range ticket.GateViolations(def.Requirements(target.Dir), text) {
+		if v.Blocking() {
+			blocking = append(blocking, v.Message())
+		}
+	}
+	if len(blocking) > 0 {
+		return fmt.Errorf("moving to %s: %s", target.Name, strings.Join(blocking, "; "))
+	}
+	return nil
 }
 
 // locked runs fn under the tree's exclusive lock, as Move does.
