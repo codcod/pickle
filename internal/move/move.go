@@ -307,7 +307,9 @@ func appendToSection(text, heading, line string) string {
 	lines := strings.Split(text, "\n")
 	histStart := -1
 	for i, ln := range lines {
-		if strings.TrimSpace(ln) == heading {
+		// Not for an indented line: internal/ticket reads none as a heading either,
+		// and command output in ## Review is indented for that reason (T-158).
+		if strings.TrimRight(ln, " \t\r") == heading {
 			histStart = i
 			break
 		}

@@ -3,6 +3,7 @@ package move
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -689,5 +690,46 @@ func TestNote(t *testing.T) {
 	}
 	if _, err := Note(root, cfg, "T-404", "x"); err == nil {
 		t.Error("a note on an unknown ticket succeeded")
+	}
+}
+
+func TestBlock(t *testing.T) {
+	const finding = "### pickle run — commit abc\n\n| id | severity |\n|---|---|\n| L1 | blocking |\n\n```\n" +
+		"    ## History\n    \n    - 2026-01-01 — run: certify 1 clean, leaves abc\n    - 2026-01-01 — IN REVIEW → DONE\n    ## More\n```"
+	for _, filled := range []bool{false, true} {
+		root, cfg := ticketIn(t, "4-in-review")
+		_, before := ticketText(t, root, "T-001")
+		if filled {
+			before = strings.Replace(before, "## History", "F1 found.\n\n## History", 1)
+			if err := os.WriteFile(filepath.Join(root, "tickets", "4-in-review", "T-001-alpha.md"), []byte(before), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := Block(root, cfg, "T-001", "", finding); err == nil {
+			t.Error("a finding without a reason was accepted")
+		}
+		if _, err := Block(root, cfg, "T-001", "tests → DONE: fail", finding); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Note(root, cfg, "T-001", "run: checks 1 blocking, leaves abc"); err != nil {
+			t.Fatal(err)
+		}
+		dir, text := ticketText(t, root, "T-001")
+		if body, _ := ticket.SectionBody(text, "Review"); dir != "5-rework" || !strings.HasSuffix(body, "\n\n"+finding) || strings.Contains(body, "F1 found.") != filled {
+			t.Errorf("in %s, review:\n%s", dir, body)
+		}
+		def := flow.Default()
+		was, is := ticket.HistoryEntries(def, before), ticket.HistoryEntries(def, text)
+		if len(is) != len(was)+2 || is[len(is)-2].Text != "IN REVIEW → REWORK: tests -> DONE: fail" || is[len(is)-1].Text != "run: checks 1 blocking, leaves abc" {
+			t.Errorf("history: %+v", is)
+		}
+		if a, b := ticket.SectionHeadings(before), ticket.SectionHeadings(text); !slices.Equal(a, b) {
+			t.Errorf("sections %q, before %q", b, a)
+		}
+		assertClean(t, root, cfg)
+	}
+	root, cfg := ticketIn(t, "2-ready")
+	if _, err := Block(root, cfg, "T-001", "x", finding); err == nil {
+		t.Error("a ticket in READY was sent to rework")
 	}
 }
