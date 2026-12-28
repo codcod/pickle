@@ -483,6 +483,22 @@ cost: estimated L, actual L
 - [x] Consistency audit and documentation audit: delegated; docs build clean.
 - [ ] Docs-readability pass: skipped until the re-review, because the rework changes the same pages.
 
+### Rework fix record — round 1 (commit 3b5c2a0), F5 still open
+
+Each fix except F6 has a test in `internal/run/certify_test.go` that fails without it. For F6 the stand-in for `gh` refuses a wrong host.
+
+- F1: an open pull request is never settled by an answer; the stand-in for `gh` refuses a second one.
+- F2: a ticket's branches on origin are fetched to a place of their own, `refs/pickle/origin/branch/<id>/`.
+- F3: `finish` fetches the base again when it lacks the merge commit, and holds the ticket when it still does.
+- F4: a branch moved back on origin holds the ticket with a question.
+- F5: open. It changes decision 10, so it waits for the user's answer.
+- F6: `GH_HOST` is set to the host that `gh repo view` reports for the origin.
+- F7: after a failed command, `finish` tries `true` in the sandbox; if that fails too, the run ends and records nothing.
+- F8: the printed commands fetch without a local branch and push with `--force-with-lease`.
+- F9: `action_required` and `cancelled` without a job count as open, every other conclusion that is not a pass as failed.
+- F10: the values of environment variables with names like credentials are replaced in all text the loop commits; the manual says that output is committed.
+- F11, F13: fixed in the same commit. F14: T-156 patched on main.
+
 ## History
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
