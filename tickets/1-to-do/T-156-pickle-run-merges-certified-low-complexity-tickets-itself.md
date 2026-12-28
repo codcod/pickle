@@ -73,3 +73,4 @@ have needed a change. A human still cuts every release.
 - 2026-12-26 — T-155 was split: this ticket now depends on T-158, and the `protected` paths moved here (user decisions)
 - 2026-12-28 — impact sweep (T-158 review, F14): the README line it changes now reads "You want agents to merge on their own"
 - 2026-12-28 — impact sweep (T-158 review 6): § Scope says what a revert needs now that a reverted merge counts as a merge
+- 2026-12-28 — refinement stopped, stays in TO DO: condition 2 is not met, 0 of 10 certified pull requests recorded (T-158, which opens them, merged the same day; no ticket here has a `run:` line and `tickets/retros/` has no trial record)
