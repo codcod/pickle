@@ -99,8 +99,8 @@ commits go on `main`, never on this branch.
    runs are re-run. Any other failed check goes to rework at once.
 9. **A certificate ends when the branch moves or `main` gains code.** New commits that you push to the pull request
    need an ordinary review again. Commits that touch only `tickets/` do not count.
-10. **A merged pull request finishes the ticket only when it contains the last recorded commit.** One that ends at an
-    older commit is ignored, and a new pull request brings the rest. When neither contains the other, the ticket is held.
+10. **A merged pull request finishes the ticket when it contains the last recorded commit, or when the branch adds
+    nothing to the base outside `tickets/`.** Otherwise one that ends at an older commit is ignored, and a new pull request brings the rest. When neither contains the other, the ticket is held.
 11. **A pull request is settled by naming it in the hold's question,** which `hold answered:` repeats, as T-157 does with
     `lastRecorded`. No other record of it is kept.
 12. **`gh` runs only on the host, always with `-R <origin>` or `GH_REPO`.** Without it, `gh` picks the parent repository
@@ -449,6 +449,7 @@ echo "OK $KIND"
 4. Tidy the branch into a few atomic commits, for example `feat(run): certify the exact commit (T-158)` and
    `feat(cli): open pull requests for certified tickets with pickle run (T-158)`. No attribution trailers.
 5. Do not push. Move the ticket to `4-in-review/` from `main`.
+- 2026-12-28 — plan amended inline: decision 10, a merged pull request also finishes the ticket when its branch adds nothing to the base outside `tickets/` (user decision on review finding F5)
 
 ## Review
 
@@ -483,15 +484,15 @@ cost: estimated L, actual L
 - [x] Consistency audit and documentation audit: delegated; docs build clean.
 - [ ] Docs-readability pass: skipped until the re-review, because the rework changes the same pages.
 
-### Rework fix record — round 1 (commit 0f624f5), F5 still open
+### Rework fix record — round 1 (commits e88a1e5..8f28256)
 
 Each fix except F6 has a test in `internal/run/certify_test.go` that fails without it. For F6 the stand-in for `gh` refuses a wrong host.
 
 - F1: an open pull request is never settled by an answer; the stand-in for `gh` refuses a second one.
 - F2: a ticket's branches on origin are fetched to a place of their own, `refs/pickle/origin/branch/<id>/`.
-- F3: `finish` fetches the base again when it lacks the merge commit, and holds the ticket when it still does.
+- F3: `finish` fetches the base again when it lacks the merge commit, and holds the ticket when it still does. The answer to that hold settles the pull request.
 - F4: a branch moved back on origin holds the ticket with a question.
-- F5: open. It changes decision 10, so it waits for the user's answer.
+- F5: decision 10 changed with the user's approval. A merged pull request also finishes the ticket when merging the branch into the base as it is now changes nothing outside `tickets/`.
 - F6: `GH_HOST` is set to the host that `gh repo view` reports for the origin.
 - F7: after a failed command, `finish` tries `true` in the sandbox; if that fails too, the run ends and records nothing.
 - F8: the printed commands fetch without a local branch and push with `--force-with-lease`.
@@ -507,3 +508,4 @@ Each fix except F6 has a test in `internal/run/certify_test.go` that fails witho
 - 2026-12-28 — READY → IN DEVELOPMENT: picked up; applicability gate: 3 blocking findings fixed inline, 4 non-blocking (3 fixed inline, 1 noted)
 - 2026-12-28 — IN DEVELOPMENT → IN REVIEW: acceptance green; build, test, lint and docs-check clean; live check not run yet
 - 2026-12-28 — IN REVIEW → REWORK: 10 blocking findings (F1–F10); F5 needs a decision by the user
+- 2026-12-28 — REWORK → IN REVIEW: findings F1–F14 settled
