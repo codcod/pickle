@@ -11,9 +11,11 @@ yet), run `pickle doctor` and resolve any stale-ticket-branch warning first.
 1. The ticket must be in `5-rework/` on the base branch (per the lookup above) — if not, stop and
    explain.
 2. Read the ticket's `## Review` section: the blocking findings are the entire scope.
-   Implement nothing else — any new work needs a new ticket. The one addition: a `hold
-   answered:` History line newer than the last move into `5-rework/` is in scope too, beside any
-   open findings, because it is the human's decision. A ticket held during review may have no finding
+   Implement nothing else — any new work needs a new ticket. A finding that `pickle run` recorded
+   itself (id `L1`, `L2`, …) is in scope like any other. When such a finding reports a conflict with the
+   base branch, merge the base as it is on the remote (`origin/<base>`) into the ticket's branch and resolve the
+   conflict there. A `hold answered:` History line newer than the last
+   move into `5-rework/` is also in scope, besides any open findings, because it is the human's decision. A ticket held during review may have no finding
    at all. When nothing needs a code change, record `no commits this round — <why>` (step 5) and
    go to step 6.
 3. On the same `feat/T-NNN-<slug>` branch (in the target child's repo), fix only what step 2 put in
