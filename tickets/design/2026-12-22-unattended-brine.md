@@ -83,7 +83,7 @@ tickets and takes the first row that applies:
 
 | # | Board state | Action |
 |---|---|---|
-| 1 | In review, and a merged PR contains the branch tip | Run the commands on `main`, record the merge, move to `6-done/` |
+| 1 | In review, and a merged PR contains the branch tip, or the branch adds nothing more to `main` after a merge | Run the commands on `main`, record the merge, move to `6-done/` |
 | 2 | In review, PR closed without a merge since the last answered hold | Hold |
 | 3 | In review, certified, and the loop may merge it | Merge |
 | 4 | In review, certified, and the merge is yours | Leave it, and look at the next ticket |
@@ -109,9 +109,9 @@ repository's secrets as soon as it is pushed, which neither the sandbox nor the 
 prints the commands and goes on once the commit is on the remote.
 
 **Row 1 comes first** because it also covers a crash between the merge and its record, and a merge you made
-yourself. The loop never merges a PR without reading its state first. Rows 1 and 2 ignore a PR that an answered
-hold has already dealt with: rework adds commits the merged PR does not contain, and row 5 opens a new PR when
-none is open.
+yourself. The loop never merges a PR without reading its state first. An answered
+hold settles a merged PR that lacks the rework's commits, and that one closing of a closed PR. Row 5 then opens a
+new PR when none is open. An open PR is never settled.
 
 **Reviews end.** A review may fix small things inline, which moves the branch tip. The loop records the
 commit the review left behind, so those fixes do not call for another ordinary review: the certifying review

@@ -536,3 +536,4 @@ cost: estimated L, actual L
 - 2026-12-28 — plan amended inline: decision 10, a merged pull request also finishes the ticket when its branch adds nothing to the base outside `tickets/` (user decision on review finding F5)
 - 2026-12-28 — REWORK → IN REVIEW: findings F1–F14 settled
 - 2026-12-28 — IN REVIEW → REWORK: review 2: 5 blocking findings in the fixes (F15–F19)
+- 2026-12-28 — REWORK → IN REVIEW: findings F15–F23 settled
