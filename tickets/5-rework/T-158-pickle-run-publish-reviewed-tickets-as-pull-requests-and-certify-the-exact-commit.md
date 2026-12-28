@@ -499,6 +499,32 @@ Each fix except F6 has a test in `internal/run/certify_test.go` that fails witho
 - F10: the values of environment variables with names like credentials are replaced in all text the loop commits; the manual says that output is committed.
 - F11, F13: fixed in the same commit. F14: T-156 patched on main.
 
+### Review 2 (2026-12-28), scoped to 3a7fe3c..69aad55
+
+Verdict: F1–F14 are closed; the fixes brought new blocking findings, to rework. Acceptance script `ALL OK`; build, test, lint and docs-check clean.
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F15 | blocking | correctness | — | A pull request closed to reject it is ignored once an answered hold named its number: closed, answered, reopened, certified, closed again | Reproduced: no hold, ticket still listed under `merge:` | Settle per event; a later certificate for the pull request ends it |
+| F16 | blocking | correctness | — | After a squash merge, a rework that repairs the base by removing something is thrown away and the same question comes back | Reproduced: hold, repair, same hold, one pull request | Compare what the branch changed since the merged head |
+| F17 | blocking | correctness | — | A branch moved back on origin is pushed again without a question when the loop's copy has an update or a rework on top | Reproduced: the dropped commit is back on origin | Compare origin with what the loop last pushed, in every phase |
+| F18 | blocking | correctness | — | A duplicate workflow run that was cancelled before its first job blocks the certificate although its twin passed | Reproduced: `waiting: … a workflow without a job (cancelled)` | Ignore it when another run of the same workflow exists for the commit |
+| F19 | blocking | correctness | — | The commands under `push:` are refused in the round after a rewritten one, because the user's local branch is old | Reproduced with git: both non-fast-forward | Never use the user's local branch |
+| F20 | non-blocking | correctness | fixed inline | Part of a credential stays when it starts with another one's value; a value of several lines is missed in text put on one line | Reproduced: `***-prod-9f8e7d` | Longest first, and the one-line form too |
+| F21 | non-blocking | docs-gap | fixed inline | The manual says "or similar", but `STRIPE_KEY`, `GH_PAT`, `MYSQL_PWD` and a password in a URL are not replaced | Reproduced by the delegated reviewer | Widen the pattern and print the exact list |
+| F22 | non-blocking | design | fixed inline | Output in the error on the terminal is not masked | Reproduced by the delegated reviewer | Mask where the output is read |
+| F23 | non-blocking | stale-xref | fixed inline | The CLI reference and the design describe the old decision 10 and the old rule for answered pull requests | `cli-reference.adoc`, `finish` condition; design § The loop, row 1 | Correct both |
+
+Disposition summary: 5 blocking; 4 fixed inline, 0 noted, 0 tickets.
+cost: estimated L, actual L
+
+- [x] Reviewer independence: steps 1 to 4a and angle 7 delegated to a fresh sub-agent. No delegated finding discarded.
+- [x] In-tree stale-branch check: branch rebased onto main, no stale-branch warning.
+- [x] Implementation audit: acceptance test re-run by the delegated reviewer, who also removed each fix and saw a test fail.
+- [x] Correctness hunt: host tool (Claude Code's code review, high) over the fix diff, run by the orchestrator, 7 findings, 0 discarded; angle 7 ran separately.
+- [x] Consistency and documentation audit: delegated; docs build clean.
+- [ ] Docs-readability pass: open until the next re-review.
+
 ## History
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
@@ -509,3 +535,4 @@ Each fix except F6 has a test in `internal/run/certify_test.go` that fails witho
 - 2026-12-28 — IN REVIEW → REWORK: 10 blocking findings (F1–F10); F5 needs a decision by the user
 - 2026-12-28 — plan amended inline: decision 10, a merged pull request also finishes the ticket when its branch adds nothing to the base outside `tickets/` (user decision on review finding F5)
 - 2026-12-28 — REWORK → IN REVIEW: findings F1–F14 settled
+- 2026-12-28 — IN REVIEW → REWORK: review 2: 5 blocking findings in the fixes (F15–F19)
