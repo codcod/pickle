@@ -684,8 +684,8 @@ Scope agreed by the user: remove revert detection, F44, F46 to F48. The tests fo
 
 ### Review 6 (2026-12-28), scoped to 870bf97
 
-Verdict: no blocking findings; F42–F52 are closed. The ticket stays in review for the live check of the acceptance test, which the user
-runs now. Acceptance script `ALL OK`; build, test, lint and docs-check clean.
+Verdict: no blocking findings; F42–F52 are closed. Acceptance script `ALL OK`; build, test, lint and docs-check clean. The live check of
+the acceptance test passed (below).
 
 | id | severity | class | disposition | description | evidence | suggestion |
 |---|---|---|---|---|---|---|
@@ -699,10 +699,25 @@ cost: estimated L, actual XL — five rework rounds, mostly over merges and reve
 - [x] Reviewer independence: steps 1 to 4a and angle 7 delegated to a fresh sub-agent. No delegated finding discarded.
 - [x] In-tree stale-branch check: branch rebased onto main, no stale-branch warning.
 - [x] Implementation audit: acceptance test re-run by the delegated reviewer, who also undid fixes to see tests fail.
-- [ ] Live check: not run yet.
+- [x] Live check: run by the user on 2026-12-28 at 2629b62, with a real token, Docker and the private repository `codcod/pickle-live-check`.
 - [x] Correctness hunt: host tool (Claude Code's code review, high) over the fix diff, run by the orchestrator, 1 finding (F53), 0 discarded; angle 7 ran separately.
 - [x] Consistency and documentation audit: delegated; docs build clean.
 - [x] Docs-readability pass: run by a sub-agent, 5 suggestions, 0 fabricated, 0 outside the diff; all applied, the first one merged with F53.
+- [x] Findings recorded with severity, class and disposition.
+- [x] Moved to `6-done/`.
+- [x] Other references: the design's status line updated; its rows were reconciled in the rework rounds.
+- [x] Impact sweep: T-156 is the only open ticket that depends on this one; it gained a paragraph on reverts.
+- [x] Commit messages and pull request text presented for approval; nothing pushed.
+
+**Live check.** Compared with GitHub after each run:
+
+- Run 1: T-002 there got a merge of `main`, a blocking certifying review, a rework, a clean review and a certificate at 1a769b5, which is
+  the head of its pull request #1. CI was green, and no lock or container was left.
+- The user merged #1 with a merge commit while run 2 was in its first session. The next turn ran the commands on `main` and moved T-002
+  to `6-done/` with a merge line.
+- Run 2 also took T-003 there from READY through a conflict with T-002 to a certificate at d5b65e4, the head of pull request #2, with
+  green CI. No lock or container was left.
+- Not covered: a squash merge, required checks, GitHub Enterprise.
 
 ## History
 
@@ -725,3 +740,4 @@ cost: estimated L, actual XL — five rework rounds, mostly over merges and reve
 - 2026-12-28 — IN REVIEW → REWORK: review 5: 5 blocking findings (F42–F45, F51), four about reverted merges; two rework rounds used, needs a decision on them
 - 2026-12-28 — plan amended inline: decision 10, a merged pull request counts as merged even when it was reverted (decided by the user, review findings F42, F43, F45 and F51)
 - 2026-12-28 — REWORK → IN REVIEW: findings F42–F52 settled, revert detection removed
+- 2026-12-28 — IN REVIEW → DONE: review 6 clean: F42–F52 closed, 2 fixed inline (F53, F54), 1 noted (F55); live check passed; not published yet
