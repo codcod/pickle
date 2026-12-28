@@ -449,7 +449,6 @@ echo "OK $KIND"
 4. Tidy the branch into a few atomic commits, for example `feat(run): certify the exact commit (T-158)` and
    `feat(cli): open pull requests for certified tickets with pickle run (T-158)`. No attribution trailers.
 5. Do not push. Move the ticket to `4-in-review/` from `main`.
-- 2026-12-28 — plan amended inline: decision 10, a merged pull request also finishes the ticket when its branch adds nothing to the base outside `tickets/` (user decision on review finding F5)
 
 ## Review
 
@@ -508,4 +507,5 @@ Each fix except F6 has a test in `internal/run/certify_test.go` that fails witho
 - 2026-12-28 — READY → IN DEVELOPMENT: picked up; applicability gate: 3 blocking findings fixed inline, 4 non-blocking (3 fixed inline, 1 noted)
 - 2026-12-28 — IN DEVELOPMENT → IN REVIEW: acceptance green; build, test, lint and docs-check clean; live check not run yet
 - 2026-12-28 — IN REVIEW → REWORK: 10 blocking findings (F1–F10); F5 needs a decision by the user
+- 2026-12-28 — plan amended inline: decision 10, a merged pull request also finishes the ticket when its branch adds nothing to the base outside `tickets/` (user decision on review finding F5)
 - 2026-12-28 — REWORK → IN REVIEW: findings F1–F14 settled
