@@ -633,6 +633,42 @@ without the fix; F38, F34 and F37 were reproduced on the code before it.
 - F37: a reply is parsed first, then its text is masked.
 - Readability pass: all 9 suggestions applied, two of them reworded for the new rule.
 
+### Review 5 (2026-12-28), scoped to 5c6f621
+
+Verdict: F32–F41 are closed as reported; new blocking findings, four of the five about reverted merges. Second rework round
+of this session, so it stops here. Acceptance script `ALL OK`; build, test, lint and docs-check clean.
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F42 | blocking | correctness | — | After the answer that reverted changes should come back, a rework that only merges the base ends in `6-done/` without them and without a review; an earlier answer that names the merge counts too | Reproduced, also by the delegated reviewer: `run: rework 1 done`, then DONE, `code` not on main | See the proposal below |
+| F43 | blocking | correctness | — | A ticket is held although the reverted changes are back on main, by a revert that went through merged pull requests or by a cherry-pick | Reproduced: cherry-pick; the other by the delegated reviewer | See the proposal below |
+| F44 | blocking | correctness | — | The loop still holds a ticket for a push that it asked for, when main gains code before the next run | Reproduced: `moved back from bdfe8af to 027c0d3` after an update | Record origin's commit as taken when it is the loop's own copy |
+| F45 | blocking | correctness | — | A revert is missed when its message says `Reverts owner/repo#N`, which a squash merge can leave, or has a short sha from `git revert --reference` | Reproduced: in `6-done/`, `code` not on main | See the proposal below |
+| F51 | blocking | correctness | — | When an older merged pull request is reverted while a newer one stands, the next update takes its code off the branch without a question | Reproduced: branch without `code` | See the proposal below |
+| F46 | non-blocking | correctness | noted | With `log.showSignature` in the user's git config, words of the signature text are read as commits | Reproduced by the delegated reviewer; `git log` prints more than the id | `git rev-list`; look at `pullTitle` too |
+| F47 | non-blocking | correctness | noted | A URL password with `/` is committed when the user name contains `@` | Reproduced: `postgres://***@corp.com:pa/ss@db/x`; older than this round | Allow `@` in the user name |
+| F48 | non-blocking | test-gap | noted | No test fails when `session()` masks raw JSON again, or when `undoes` forgets that the branch has the revert | Delegated reviewer, by mutation | One test each, where the code stays |
+| F49 | non-blocking | stale-xref | noted | The design says that a reverted merge does not finish the ticket; since F35 it can | Design § The loop | Correct with the decision below |
+| F50 | non-blocking | spec-unclear | noted | The question and the manual do not say what happens when the answer is no and the rework removes the changes | Question in `branch.go`; `lifecycle.adoc` | As F49 |
+| F52 | non-blocking | correctness | noted | After a revert, a revert of that and another revert, the question names the first one | Reproduced; the ticket is held as it should be | As F49 |
+
+Disposition summary: 5 blocking; 0 fixed inline, 6 noted, 0 tickets.
+cost: estimated L, actual XL
+
+**Proposal, not yet agreed.** Rounds 3 and 4 recognised a revert by content and by message, and both were wrong in several
+cases. Remove it: the loop then treats a merged pull request as merged, whatever happens to it on the base later. That closes
+F42, F43, F45, F51, F49, F50 and F52. The manual says what follows: after a revert, the ticket still goes to `6-done/`,
+and a branch that goes on loses the changes at its next update, as git does; to bring them back, revert the
+revert or file a new ticket. What stays is F44, F46 in `pullTitle`, F47 and the first half of F48. The record of squash merges had no finding
+in reviews 4 and 5 and stays.
+
+- [x] Reviewer independence: steps 1 to 4a and angle 7 delegated to a fresh sub-agent. No delegated finding discarded.
+- [x] In-tree stale-branch check: branch rebased onto main, no stale-branch warning.
+- [x] Implementation audit: acceptance test re-run by the delegated reviewer, who also undid fixes to see tests fail.
+- [x] Correctness hunt: host tool (Claude Code's code review, high) over the fix diff, run by the orchestrator, 7 findings, 0 discarded; all reproduced but the outcome of F52, which is milder than reported; angle 7 ran separately.
+- [x] Consistency and documentation audit: delegated; docs build clean.
+- [ ] Docs-readability pass: open until the next re-review, because the round will change the same passages.
+
 ## History
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
@@ -651,3 +687,4 @@ without the fix; F38, F34 and F37 were reproduced on the code before it.
 - 2026-12-28 — IN REVIEW → REWORK: review 4: 7 blocking findings (F32–F38), five about how a revert is recognised
 - 2026-12-28 — plan amended inline: decision 10, a revert is recognised by git's line in the commit message, not by content (review findings F32, F36 and F38)
 - 2026-12-28 — REWORK → IN REVIEW: findings F32–F41 settled
+- 2026-12-28 — IN REVIEW → REWORK: review 5: 5 blocking findings (F42–F45, F51), four about reverted merges; two rework rounds used, needs a decision on them
