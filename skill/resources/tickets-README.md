@@ -199,7 +199,11 @@ A hold and its answer are History lines too. `pickle ticket hold` writes `held: 
 the reason of the transition line when the hold moves the ticket, and `pickle ticket answer` writes
 `hold answered: "<question>" — <text>`. `pickle run` records what each of its sessions came to in a
 line that starts with `run:`, for example `run: review 2 clean, leaves <sha>`, and counts its limits
-from these lines, starting after the last answered hold. Only those commands write such lines.
+from these lines, starting after the last answered hold. It writes the same kind of line for its own
+steps: a merge of the base into the branch (`update`), a failed project command or CI check (`checks`),
+a certificate (`certified`) and a merged pull request (`merged`). Only those commands write such lines.
+When one of its own steps fails, `pickle run` also records a blocking finding in
+`## Review`, with an id that starts with `L`.
 
 ## 2. Statuses
 
