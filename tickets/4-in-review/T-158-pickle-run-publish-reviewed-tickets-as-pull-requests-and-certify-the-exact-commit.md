@@ -102,8 +102,8 @@ commits go on `main`, never on this branch.
 10. **A merged pull request finishes the ticket when it contains the last recorded commit, or when the branch adds
     nothing to the base outside `tickets/`.** Otherwise one that ends at an older commit is ignored, and a new pull request brings the rest. When neither contains the other, the ticket is held.
     After a squash or a rebase merge, `certify` first records the merge in the branch with a merge commit, so that git
-    compares the two correctly from then on. When the base has lost the changes of the merged pull request, for example
-    by a revert, the ticket is held with a question instead of finished.
+    compares the two correctly from then on. When the newest merged pull request was reverted on the base, which the
+    line `This reverts commit <sha>` in a later message shows, the ticket is held with a question instead of finished.
 11. **A pull request is settled by the question of an answered hold that is about it,** which `hold answered:` repeats, as T-157 does with
     `lastRecorded`. No other record of it is kept.
 12. **`gh` runs only on the host, always with `-R <origin>` or `GH_REPO`.** Without it, `gh` picks the parent repository
@@ -617,6 +617,22 @@ cost: estimated L, actual XL
 - [x] Consistency and documentation audit: delegated; docs build clean.
 - [x] Docs-readability pass: run by a sub-agent, 9 suggestions, 0 fabricated, 0 outside the diff. Applied in the next round.
 
+### Rework fix record — round 4 (commit a0d383a)
+
+F32, F33, F35, F36 and F38 have tests in `internal/run/certify_test.go`. Those for F32, F33, F35 and F36 were seen to fail
+without the fix; F38, F34 and F37 were reproduced on the code before it.
+
+- F32, F36, F38, F39: `reverted`, which judged by content, is replaced by `revertOf`: a later commit on the base that says
+  `This reverts commit <merge>` and was not reverted itself. Only the newest merged pull request is asked about, and an older
+  one never finishes a ticket whose newest was reverted. The question names the commit that was reverted. A revert whose
+  message lacks that line is not seen; the manual says so.
+- F33: no question only when origin is at the loop's own copy.
+- F34: in a URL, everything from the login to the last `@` before a space is masked, even where it may be a port or a path.
+- F35: the question names dropping the ticket as the way out. After the answer, a branch that has the revert and still adds
+  nothing finishes the ticket.
+- F37: a reply is parsed first, then its text is masked.
+- Readability pass: all 9 suggestions applied, two of them reworded for the new rule.
+
 ## History
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
@@ -633,3 +649,5 @@ cost: estimated L, actual XL
 - 2026-12-28 — plan amended inline: decisions 10 and 11, a squash merge is recorded in the branch, and a merge that the base has lost holds the ticket (approved by the user, review findings F24 to F26)
 - 2026-12-28 — REWORK → IN REVIEW: findings F24–F31 settled
 - 2026-12-28 — IN REVIEW → REWORK: review 4: 7 blocking findings (F32–F38), five about how a revert is recognised
+- 2026-12-28 — plan amended inline: decision 10, a revert is recognised by git's line in the commit message, not by content (review findings F32, F36 and F38)
+- 2026-12-28 — REWORK → IN REVIEW: findings F32–F41 settled
