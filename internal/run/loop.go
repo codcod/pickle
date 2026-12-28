@@ -8,6 +8,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -24,17 +26,17 @@ type Options struct {
 	Version    string // what this binary's `pickle version` prints after "pickle "
 	MaxTickets int
 	Budget     float64       // USD per session
-	Timeout    time.Duration // per session
+	Timeout    time.Duration // per session, project command and wait for CI
 	TakeOver   bool
 	Out, Err   io.Writer
 }
 
-// Report is how a run ended: what is left on the board, and how to get the
-// branches of the reviewed tickets.
+// Report is how a run ended: what is left on the board, and how to push the
+// branches that wait for the user's push.
 type Report struct {
-	Cfg   *config.Config
-	Plan  Plan
-	Fetch map[string]string // ticket id → git command
+	Cfg  *config.Config
+	Plan Plan
+	Push map[string][]string // ticket id → git commands
 }
 
 // publishTries is how often one result is put on top of a base that moved.
@@ -50,6 +52,9 @@ var errDropped = errors.New("the board changed meanwhile")
 func Run(ctx context.Context, o Options) (*Report, error) {
 	l, err := open(o)
 	if err != nil {
+		return nil, err
+	}
+	if err := l.checkGitHub(); err != nil {
 		return nil, err
 	}
 	release, err := l.lockLocal()
@@ -87,20 +92,35 @@ func Run(ctx context.Context, o Options) (*Report, error) {
 		if err := l.prepare(); err != nil {
 			return nil, err
 		}
-		plan, err := Select(l.trusted, l.cfg)
+		found, err := l.look()
+		if err != nil {
+			return nil, err
+		}
+		plan, err := selectNext(l.trusted, l.cfg, found)
 		if err != nil {
 			return nil, err
 		}
 		t := plan.Ticket
-		starts := t != nil && plan.Action != Hold && plan.Action != Return
+		starts := verbs[plan.Action] != "" // a session
 		if t == nil || starts && l.MaxTickets > 0 && !worked[t.ID] && len(worked) >= l.MaxTickets {
-			return l.report(plan)
+			return l.report(plan, found)
 		}
 		if starts {
 			worked[t.ID] = true
+		}
+		switch plan.Action {
+		case Certify:
+			err = l.certify(ctx, t, found[t.ID])
+		case Publish:
+			err = l.publishPull(ctx, t, found[t.ID])
+		case Finish:
+			err = l.finishTicket(ctx, t, found[t.ID].merged)
+		case Hold:
+			err = l.hold(t, plan.Question)
+		case Return:
+			err = l.giveBack(t)
+		default:
 			err = l.runPhase(ctx, plan.Action, t)
-		} else {
-			err = l.settle(plan)
 		}
 		if err != nil && !errors.Is(err, errDropped) {
 			return nil, err
@@ -108,10 +128,19 @@ func Run(ctx context.Context, o Options) (*Report, error) {
 	}
 }
 
-func (l *loop) report(plan Plan) (*Report, error) {
-	r := &Report{Cfg: l.cfg, Plan: plan, Fetch: map[string]string{}}
-	for _, v := range plan.Reviewed {
-		r.Fetch[v.Ticket.ID] = l.fetchCommand(v.Ticket, v.SHA)
+func (l *loop) report(plan Plan, found map[string]*outside) (*Report, error) {
+	r := &Report{Cfg: l.cfg, Plan: plan, Push: map[string][]string{}}
+	for _, t := range plan.Unpushed {
+		names, err := l.branches(t)
+		if err != nil {
+			return nil, err
+		}
+		r.Push[t.ID] = []string{l.fetchCommand(t), "git push origin " + shellQuote(names[0])}
+		// Later, the user's own copy may be old, and the branch on origin rewritten.
+		if o := found[t.ID]; o.pushed != "" {
+			r.Push[t.ID] = []string{"git fetch " + shellQuote(l.trusted) + " " + shellQuote(names[0]),
+				"git push " + shellQuote("--force-with-lease="+names[0]+":"+o.pushed) + " origin " + shellQuote("FETCH_HEAD:refs/heads/"+names[0])}
+		}
 	}
 	return r, nil
 }
@@ -120,12 +149,7 @@ func (l *loop) say(t *ticket.Ticket, action, format string, a ...any) {
 	fmt.Fprintf(l.Out, "%s %s: %s\n", action, t.ID, OneLine(fmt.Sprintf(format, a...)))
 }
 
-// settle performs the actions that need no session.
-func (l *loop) settle(plan Plan) error {
-	t := plan.Ticket
-	if plan.Action == Hold {
-		return l.hold(t, plan.Question)
-	}
+func (l *loop) giveBack(t *ticket.Ticket) error {
 	l.say(t, Return, "back to READY, no session is working on it")
 	return l.publish(t, Return, func() error {
 		_, err := move.Move(l.trusted, l.cfg, t.ID, "ready", "left in development with no session working on it")
@@ -141,10 +165,49 @@ func (l *loop) hold(t *ticket.Ticket, question string) error {
 	})
 }
 
+// secretRE matches the names of environment variables that hold credentials, and
+// urlLoginRE the user name and password in a URL; it rather matches too much. The
+// manual lists both.
+var (
+	secretRE   = regexp.MustCompile(`(?i)(TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|CREDENTIAL|API_?KEY|ACCESS_KEY|PRIVATE_KEY|(_KEY|_PAT|_PWD)$)`)
+	urlLoginRE = regexp.MustCompile(`://(?:[^/\s:]*:\S*|[^/\s]+)@`)
+)
+
+// fitToCommit replaces what must not be committed in a session's or a command's
+// text: the values of credentials in the environment, which the sandbox may pass
+// on, and this machine's paths.
+func (l *loop) fitToCommit(s string) string {
+	s = plain(s) // a colour inside a value would hide it
+	var secrets, pairs []string
+	for _, kv := range os.Environ() {
+		// A short value is no credential, and would match ordinary text.
+		if name, value, _ := strings.Cut(kv, "="); len(value) >= 8 && secretRE.MatchString(name) {
+			for _, form := range []string{value, plain(value), OneLine(value)} { // some text was put on one line already
+				if form != "" {
+					secrets = append(secrets, form)
+				}
+			}
+		}
+	}
+	// The longest first, since one may begin with another.
+	slices.SortFunc(secrets, func(a, b string) int { return len(b) - len(a) })
+	for _, value := range secrets {
+		pairs = append(pairs, value, "***")
+	}
+	pairs = append(pairs, l.work, "{work}", l.trusted, "{trusted}")
+	if home, err := os.UserHomeDir(); err == nil && len(home) > 1 {
+		pairs = append(pairs, home, "~")
+	}
+	return urlLoginRE.ReplaceAllString(strings.NewReplacer(pairs...).Replace(s), "://***@")
+}
+
 // runPhase runs one session on t, judges its result and publishes it.
 func (l *loop) runPhase(ctx context.Context, action string, t *ticket.Ticket) (err error) {
 	rec, ph := readRecord(l.def, t.Text), phase(action)
-	if action != Refine {
+	if action != Refine && action != Certify { // which is about the commit whose commands passed
+		if err := l.fetchBranches(t); err != nil {
+			return err
+		}
 		if question, err := l.syncBranch(t, action, rec); err != nil {
 			return err
 		} else if question != "" {
@@ -189,8 +252,11 @@ func (l *loop) runPhase(ctx context.Context, action string, t *ticket.Ticket) (e
 			r.failed = "its commits could not be fetched: " + err.Error()
 		}
 	} else if r.failed != "" {
-		// The attempt broke off, but what it committed is worth continuing from.
-		b, _ = l.checkBranch(t)
+		// The attempt broke off, but what it committed is worth continuing from,
+		// unless it had to leave the branch alone.
+		if action != Certify {
+			b, _ = l.checkBranch(t)
+		}
 	} else if b, filed, err = l.check(t, action, r.outcome); err != nil {
 		if ctx.Err() != nil {
 			return errInterrupted
@@ -229,8 +295,7 @@ func (l *loop) runPhase(ctx context.Context, action string, t *ticket.Ticket) (e
 		return err
 	}
 	if r.failed != "" {
-		// The reason is committed, so it must not name this machine's paths.
-		r.failed = strings.NewReplacer(l.work, "{work}", l.trusted, "{trusted}").Replace(r.failed)
+		r.failed = l.fitToCommit(r.failed)
 		l.say(t, action, "failed, attempt %d — %s", rec.failed[ph]+1, r.failed)
 		change = func() error {
 			_, err := move.Note(l.trusted, l.cfg, t.ID, rec.failure(ph, r.failed))
@@ -338,7 +403,7 @@ func (l *loop) publish(t *ticket.Ticket, what string, change func() error) error
 			return err
 		}
 		onto = l.head
-		if pushErr = l.push(commit); pushErr == nil {
+		if pushErr = l.push(commit + ":refs/heads/" + l.base); pushErr == nil {
 			return nil
 		}
 	}
@@ -359,8 +424,9 @@ func (l *loop) commit(message string) (string, error) {
 	return git(l.trusted, "rev-parse", "HEAD")
 }
 
-// push adds commit to the base and renews the lock, both or neither.
-func (l *loop) push(commit string) error {
+// push pushes refspec and renews the lock, both or neither. leases are further
+// --force-with-lease options.
+func (l *loop) push(refspec string, leases ...string) error {
 	id, err := l.ownLock()
 	if err != nil {
 		return err
@@ -369,8 +435,8 @@ func (l *loop) push(commit string) error {
 	if err != nil {
 		return err
 	}
-	_, err = git(l.trusted, "push", "--quiet", "--atomic", "--no-follow-tags", "--force-with-lease="+lockRef+":"+id,
-		"origin", commit+":refs/heads/"+l.base, next+":"+lockRef)
+	args := append([]string{"push", "--quiet", "--atomic", "--no-follow-tags", "--force-with-lease=" + lockRef + ":" + id}, leases...)
+	_, err = git(l.trusted, append(args, "origin", refspec, next+":"+lockRef)...)
 	return err
 }
 
@@ -378,7 +444,7 @@ func (l *loop) push(commit string) error {
 // stays, so that who took the ticket over can continue from it.
 func (l *loop) drop(t *ticket.Ticket, why error) error {
 	l.say(t, "dropped", "%v, so nothing was recorded", why)
-	if cmd := l.fetchCommand(t, ""); cmd != "" {
+	if cmd := l.fetchCommand(t); cmd != "" {
 		fmt.Fprintf(l.Out, "  its branch: %s\n", cmd)
 	}
 	return why

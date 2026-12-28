@@ -27,6 +27,10 @@ func TestMain(m *testing.M) {
 		_ = os.Unsetenv("SUPERVISE")
 		os.Exit(Supervise(os.Args[2], os.Args[3:]))
 	}
+	if os.Getenv("FAKE_GH") != "" {
+		os.Exit(fakeGitHub(os.Args[1:]))
+	}
+	ciInterval, noChecksAfter = 20*time.Millisecond, 200*time.Millisecond
 	os.Exit(m.Run())
 }
 
@@ -161,10 +165,10 @@ func (p *project) wantIn(what, text string, wants ...string) {
 	}
 }
 
-// unlocked checks that the run left neither its lock nor a branch on the origin.
+// unlocked checks that the run left nothing of its own on the origin.
 func (p *project) unlocked() {
 	p.t.Helper()
-	if refs := p.git("for-each-ref", "--format=%(refname)"); refs != "refs/heads/main" {
+	if refs := p.git("for-each-ref", "--format=%(refname)", "refs/pickle"); refs != "" {
 		p.t.Errorf("refs on the origin: %s", refs)
 	}
 }
@@ -189,7 +193,7 @@ func isolate(t *testing.T) string {
 		t.Fatal(err)
 	}
 	write(t, filepath.Join(bin, "pickle"), "#!/bin/sh\n[ \"$1\" = supervise ] || { echo pickle test; exit; }\nSUPERVISE=1 exec '"+self+"' \"$@\"\n")
-	write(t, filepath.Join(bin, "gh"), "#!/bin/sh\nexit 1\n") // never the real one
+	write(t, filepath.Join(bin, "gh"), "#!/bin/sh\nFAKE_GH=1 exec '"+self+"' \"$@\"\n") // never the real one
 	write(t, filepath.Join(home, ".gitconfig"), "[user]\nname = t\nemail = t@localhost\n[init]\ndefaultBranch = main\n")
 	t.Setenv("HOME", home)
 	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(home, ".gitconfig"))
@@ -227,13 +231,14 @@ to() { f=$(ls tickets/*/T-001-*.md); mkdir -p "tickets/$1"; mv "$f" "tickets/$1/
 
 const cleanRun = `case $verb in implement) implement; save; end done ;; *) end clean ;; esac`
 
-// reviewed is a project whose T-001 was implemented and reviewed, and the
-// reviewed commit.
-func reviewed(t *testing.T) (p *project, sha string) {
-	p = newProject(t, cleanRun, readyTicket())
-	if _, err := p.run(nil); err != nil {
-		t.Fatal(err)
+// reviewedOnce is a project whose T-001 was implemented and reviewed but not yet
+// certified, and the reviewed commit.
+func reviewedOnce(t *testing.T) (p *project, sha string) {
+	p = newProject(t, `case $verb in implement) implement; save; end done ;; validate) end clean ;; esac`, readyTicket())
+	if _, err := p.run(nil); err == nil { // the certifying review prints no JSON
+		t.Fatal("want an error")
 	}
+	write(t, filepath.Join(p.dir, "session.sh"), cleanRun)
 	return p, p.tip()
 }
 
@@ -250,7 +255,7 @@ func (p *project) tip() string {
 func TestRun(t *testing.T) {
 	isolate(t)
 	cases := map[string]func(t *testing.T){
-		"to a clean review": func(t *testing.T) {
+		"to a certified pull request": func(t *testing.T) {
 			p := newProject(t, `case $verb in implement) implement; save; end done ;; *) end clean ;; esac`, readyTicket())
 			report, err := p.run(nil)
 			if err != nil {
@@ -262,10 +267,14 @@ func TestRun(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			p.wantIn("the ticket", tk.Text, "run: implement 1 done, leaves "+sha, "run: review 1 clean, leaves "+sha)
+			p.wantIn("the ticket", tk.Text, "run: implement 1 done, leaves "+sha, "run: review 1 clean, leaves "+sha,
+				"run: certify 1 clean, leaves "+sha, "run: certified "+sha+" as https://github.com/o/demo/pull/1\n")
 			p.wantIn("the directory", tk.Dir, "4-in-review")
-			if want := "git fetch " + trusted + " feat/T-001-x:feat/T-001-x"; report.Fetch["T-001"] != want {
-				t.Errorf("fetch = %q, want %q", report.Fetch["T-001"], want)
+			if c := report.Plan.Certified; len(c) != 1 || c[0].SHA != sha || c[0].URL != p.pull(1).URL || c[0].NoChecks {
+				t.Errorf("certified: %+v", c)
+			}
+			if pr := p.pull(1); pr.Head != sha || pr.Title != "feat: x (T-001)" || pr.Body != "x\n\nTicket: `tickets/4-in-review/T-001-x.md`\n" {
+				t.Errorf("pull request: %+v", pr)
 			}
 			p.wantIn("stderr", p.err.String(), "lets a session push to", "lets a session write to the loop's trusted clone")
 			p.unlocked()
@@ -446,7 +455,7 @@ implement) if git rev-parse -q --verify refs/heads/feat/T-001-x >/dev/null; then
 			p.wantIn("the hold", p.tickets()["T-001"].Hold(), "has a branch feat/T-001-* to rework")
 		},
 		"a branch changed by hand is reviewed as pushed": func(t *testing.T) {
-			p, old := reviewed(t)
+			p, old := reviewedOnce(t)
 			trusted, _ := p.clones()
 			fixed := p.byHand(`git fetch -q "` + trusted + `" feat/T-001-x:feat/T-001-x; git switch -q feat/T-001-x
 echo fixed >> code; git commit -qam fix; git push -q origin feat/T-001-x; git rev-parse HEAD; git switch -q main
@@ -473,7 +482,7 @@ to 5-rework REWORK; to 4-in-review "IN REVIEW"`)
 			p.wantIn("the hold", p.tickets()["T-001"].Hold(), "by hand, but origin has no new commits on feat/T-001-*")
 		},
 		"handed back without a push after publishing": func(t *testing.T) {
-			p, _ := reviewed(t)
+			p, _ := reviewedOnce(t)
 			trusted, _ := p.clones()
 			p.byHand(`git fetch -q "` + trusted + `" feat/T-001-x:feat/T-001-x; git push -q origin feat/T-001-x
 to 5-rework REWORK; to 4-in-review "IN REVIEW"`)
@@ -483,7 +492,7 @@ to 5-rework REWORK; to 4-in-review "IN REVIEW"`)
 			p.wantIn("the hold", p.tickets()["T-001"].Hold(), "by hand, but origin has no new commits on feat/T-001-*")
 		},
 		"another machine did the last rework": func(t *testing.T) {
-			p, published := reviewed(t)
+			p, published := reviewedOnce(t)
 			trusted, _ := p.clones()
 			p.byHand(`git fetch -q "` + trusted + `" feat/T-001-x:feat/T-001-x; git push -q origin feat/T-001-x; to 5-rework REWORK`)
 			const rework = `git switch -q feat/T-001-x; echo y >> code; git commit -qam y; git switch -q main; to 4-in-review "IN REVIEW"; save; end done`
@@ -514,7 +523,7 @@ to 5-rework REWORK; to 4-in-review "IN REVIEW"`)
 			}
 		},
 		"the last commit is lost and no branch is left": func(t *testing.T) {
-			p, _ := reviewed(t)
+			p, _ := reviewedOnce(t)
 			trusted, _ := p.clones()
 			if err := os.RemoveAll(filepath.Dir(trusted)); err != nil {
 				t.Fatal(err)
@@ -556,7 +565,7 @@ f=$(ls tickets/*/T-001-*.md); sed -i.bak /^hold:/d "$f"; rm "$f.bak"; echo '- 20
 			p.wantIn("the ticket", p.tickets()["T-001"].Text, "clean, leaves "+p.tip())
 		},
 		"a dropped result does not make pushed commits old": func(t *testing.T) {
-			p, _ := reviewed(t)
+			p, _ := reviewedOnce(t)
 			trusted, _ := p.clones()
 			fixed := p.byHand(`git fetch -q "` + trusted + `" feat/T-001-x:feat/T-001-x; git switch -q feat/T-001-x
 echo fixed >> code; git commit -qam fix; git push -q origin feat/T-001-x; git rev-parse HEAD; git switch -q main
@@ -570,7 +579,7 @@ to 5-rework REWORK; to 4-in-review "IN REVIEW"`)
 			p.wantIn("the ticket", p.tickets()["T-001"].Text, "clean, leaves "+fixed)
 		},
 		"a refinement marks no commit as known": func(t *testing.T) {
-			p := newProject(t, `case $verb in refine) to 2-ready READY; save; end done ;; validate) end clean ;; *) exit 1 ;; esac`, map[string]string{
+			p := newProject(t, `case $verb in refine) to 2-ready READY; save; end done ;; validate|certify) end clean ;; *) exit 1 ;; esac`, map[string]string{
 				"4-in-review/T-001-x.md": ticketText("T-001", "IN REVIEW", unattended, ""),
 				"1-to-do/T-002-x.md":     ticketText("T-002", "TO DO", unattended, "")})
 			p.byHand(`git switch -qc feat/T-001-x; echo x > code; git add code; git commit -qm x; git push -q origin feat/T-001-x; git switch -q main; echo > note`)
@@ -588,7 +597,7 @@ to 5-rework REWORK; to 4-in-review "IN REVIEW"`)
 			}
 		},
 		"both sides changed the branch": func(t *testing.T) {
-			p, _ := reviewed(t)
+			p, _ := reviewedOnce(t)
 			p.byHand(`git switch -qc feat/T-001-x; echo other > code; git add code; git commit -qm other; git push -q origin feat/T-001-x; git switch -q main
 to 5-rework REWORK; to 4-in-review "IN REVIEW"`)
 			if _, err := p.run(nil); err != nil {
@@ -597,7 +606,7 @@ to 5-rework REWORK; to 4-in-review "IN REVIEW"`)
 			p.wantIn("the hold", p.tickets()["T-001"].Hold(), "both have commits that the other lacks")
 		},
 		"another machine has the last commit": func(t *testing.T) {
-			p, old := reviewed(t)
+			p, _ := reviewedOnce(t)
 			trusted, _ := p.clones()
 			// This machine is left with some other commit, as after a cut-off session.
 			partial, err := git(trusted, "commit-tree", "-m", "partial", "-p", "main", "main^{tree}")
@@ -607,13 +616,12 @@ to 5-rework REWORK; to 4-in-review "IN REVIEW"`)
 			if _, err := git(trusted, "update-ref", "refs/heads/feat/T-001-x", partial); err != nil {
 				t.Fatal(err)
 			}
-			report, err := p.run(nil)
-			if err != nil {
-				t.Fatal(err)
+			// The review of the last commit says nothing about this one.
+			write(t, filepath.Join(p.dir, "session.sh"), `exit 1`)
+			if _, err := p.run(nil); err == nil {
+				t.Fatal("want an error")
 			}
-			if len(report.Plan.Reviewed) != 1 || report.Plan.Reviewed[0].SHA != old || report.Fetch["T-001"] != "" {
-				t.Errorf("reviewed %v, fetch %q", report.Plan.Reviewed, report.Fetch)
-			}
+			p.wantIn("stdout", p.out.String(), "certify T-001: session started\nvalidate T-001: session started")
 
 			gone := strings.Repeat("a", 40)
 			p.byHand(`echo "- 2026-01-01 — run: review 2 blocking, leaves ` + gone + `" >> tickets/4-in-review/T-001-x.md; to 5-rework REWORK`)
@@ -926,13 +934,16 @@ func TestTimeoutIsRecordedWhateverIsLeft(t *testing.T) {
 		"a process without our output": {`sh -c 'trap "" TERM QUIT; ` + loop + `> /dev/null 2>&1 & sleep 60`, true},
 		"a process with our output":    {`sh -c 'trap "" TERM QUIT; ` + loop + `& sleep 60`, true},
 	} {
-		p := newProject(t, c.session, readyTicket())
-		_, err := p.run(func(o *Options) { o.Timeout, o.MaxTickets = time.Second, 1 })
-		if errors.Is(err, errKilled) != c.stuck || !c.stuck && err != nil {
-			t.Errorf("%s: err = %v", name, err)
-		}
-		p.wantIn(name, p.tickets()["T-001"].Text, "run: implement failed, attempt 1: timed out after 1s")
-		p.unlocked()
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p := newProject(t, c.session, readyTicket())
+			_, err := p.run(func(o *Options) { o.Timeout, o.MaxTickets = time.Second, 1 })
+			if errors.Is(err, errKilled) != c.stuck || !c.stuck && err != nil {
+				t.Errorf("err = %v", err)
+			}
+			p.wantIn("the ticket", p.tickets()["T-001"].Text, "run: implement failed, attempt 1: timed out after 1s")
+			p.unlocked()
+		})
 	}
 }
 
@@ -1008,29 +1019,32 @@ func TestSessionCannotRedirectTheLoop(t *testing.T) {
 		"symlink": `ln -s '` + victim + `' `,
 		"fifo":    `mkfifo `,
 	} {
-		p := newProject(t, `for f in stop running; do rm -f .git/pickle-$f; `+plant+`.git/pickle-$f; done
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p := newProject(t, `for f in stop running; do rm -f .git/pickle-$f; `+plant+`.git/pickle-$f; done
 [ $verb = validate ] && end clean || { implement; end done; }`, readyTicket())
-		ended := make(chan error, 1)
-		go func() {
-			_, err := p.run(nil)
-			ended <- err
-		}()
-		select {
-		case err := <-ended:
-			if err != nil {
-				t.Errorf("%s: %v", name, err)
+			ended := make(chan error, 1)
+			go func() {
+				_, err := p.run(nil)
+				ended <- err
+			}()
+			select {
+			case err := <-ended:
+				if err != nil {
+					t.Errorf("%s: %v", name, err)
+				}
+			case <-time.After(time.Minute):
+				t.Fatalf("%s: the loop hangs", name)
 			}
-		case <-time.After(time.Minute):
-			t.Fatalf("%s: the loop hangs", name)
-		}
-		if got, err := os.ReadFile(victim); err != nil || string(got) != "keep me" {
-			t.Errorf("%s: a file outside the clones now holds %q, %v", name, got, err)
-		}
-		trusted, _ := p.clones()
-		if left, _ := filepath.Glob(filepath.Join(trusted, ".git", "pickle-session-*")); len(left) > 0 {
-			t.Errorf("%s: left behind: %q", name, left)
-		}
-		p.unlocked()
+			if got, err := os.ReadFile(victim); err != nil || string(got) != "keep me" {
+				t.Errorf("%s: a file outside the clones now holds %q, %v", name, got, err)
+			}
+			trusted, _ := p.clones()
+			if left, _ := filepath.Glob(filepath.Join(trusted, ".git", "pickle-session-*")); len(left) > 0 {
+				t.Errorf("%s: left behind: %q", name, left)
+			}
+			p.unlocked()
+		})
 	}
 }
 
@@ -1167,7 +1181,7 @@ func TestReadReply(t *testing.T) {
 		{"no outcome", `{"subtype":"success"}`, "", "reported no outcome", ""},
 		{"stopped", `{"subtype":"success","structured_output":{"outcome":"stopped","summary":"why"}}`, "", "stopped: why", ""},
 	} {
-		r, err := readReply([]byte(c.stdout), "on stderr", errors.New("boom"))
+		r, err := readReply([]byte(c.stdout), "on stderr", errors.New("boom"), strings.TrimSpace)
 		if (err == nil) != (c.err == "") || err != nil && !strings.Contains(err.Error(), c.err) {
 			t.Errorf("%s: err = %v, want %q", c.name, err, c.err)
 		}

@@ -6,6 +6,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/codcod/pickle/internal/config"
+	"github.com/codcod/pickle/internal/run"
+	"github.com/codcod/pickle/internal/ticket"
 )
 
 const runFixturePlan = "## Implementation Plan\n\n### Feature branch\n\nx\n\n### Prerequisite gate\n\nx\n\n" +
@@ -148,7 +152,8 @@ func TestRunDryRunOnlyReads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, append(b, "- 2026-12-26 — run: review 1 clean, leaves 1a2b3c4d5e6f\n"...), 0o644); err != nil {
+	if err := os.WriteFile(path, append(b, "- 2026-12-26 — run: review 1 clean, leaves 1a2b3c4d5e6f\n"+
+		"- 2026-12-26 — run: certify 1 clean, leaves 1a2b3c4d5e6f\n- 2026-12-26 — run: certified 1a2b3c4d5e6f as https://x/pull/\x1b1, no checks\n"...), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	captureStdout(t, func() { Run(nil, "test", []string{"board", "sync"}) })
@@ -159,8 +164,8 @@ func TestRunDryRunOnlyReads(t *testing.T) {
 	before := treeState(t, root)
 	var code int
 	out := captureStdout(t, func() { code = Run(nil, "test", []string{"run", "--dry-run"}) })
-	want := `publish:
-  T-001 (IN REVIEW): review clean at 1a2b3c4
+	want := `merge:
+  T-001 (IN REVIEW): certified at 1a2b3c4 — https://x/pull/1 (no checks)
 next: nothing to do
 held:
   T-002 (TO DO): Keep[31m it?
@@ -191,4 +196,22 @@ func treeState(t *testing.T, root string) string {
 		t.Fatal(err)
 	}
 	return b.String()
+}
+
+// What a run prints beyond the preview: the commands for the user's own push.
+func TestPrintPlanUnpushed(t *testing.T) {
+	cfg := &config.Config{}
+	tk := &ticket.Ticket{ID: "T-001", Dir: "4-in-review"}
+	out := captureStdout(t, func() {
+		printPlan(cfg, run.Plan{Unpushed: []*ticket.Ticket{tk}}, map[string][]string{"T-001": {"git fetch x", "git push origin b"}})
+	})
+	want := `push:
+  T-001 (IN REVIEW): changes .github/, so read that change and push it yourself, then run this again
+    git fetch x
+    git push origin b
+next: nothing to do
+`
+	if out != want {
+		t.Errorf("output:\n%s\nwant:\n%s", out, want)
+	}
 }

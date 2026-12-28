@@ -2,7 +2,9 @@ package run
 
 import (
 	"fmt"
+	"path"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -26,8 +28,25 @@ const (
 )
 
 var (
-	resultRE = regexp.MustCompile(`^run: (\S+) \d+ (done|sent back|clean|blocking|held)(?:, leaves (\S+))?$`)
-	failedRE = regexp.MustCompile(`^run: (\S+) failed, attempt \d+: (.*)$`)
+	resultRE    = regexp.MustCompile(`^run: (\S+) \d+ (done|sent back|clean|blocking|held)(?:, leaves (\S+))?$`)
+	failedRE    = regexp.MustCompile(`^run: (\S+) failed, attempt \d+: (.*)$`)
+	certifiedRE = regexp.MustCompile(`^run: certified (\S+) as (\S+?)(, no checks)?$`)
+)
+
+// What the loop does itself is counted in run: lines too, beside the sessions.
+const (
+	phaseUpdate = "update" // merging the base into the branch
+	phaseChecks = "checks" // the project's commands and CI
+)
+
+// stage is how far a ticket's commit has come.
+type stage int
+
+const (
+	unreviewed stage = iota
+	reviewed         // the last review was clean
+	verified         // the commands passed and the certifying review was clean
+	certified        // CI passed too
 )
 
 // phase is the name an action has in run: lines and commit messages.
@@ -44,11 +63,15 @@ type record struct {
 	failed     map[string]int    // failed attempts per phase
 	lastFailed map[string]string // the last failure's reason per phase
 	sentBack   int
-	cleanAt    string // the reviewed commit, when the last line is a clean review
-	byHand     bool   // somebody moved it to IN REVIEW after the last line
-	leaves     string // the last recorded commit, whether or not a hold was answered since
-	givenUp    bool   // the answer to a hold was to continue without that commit
-	lastReason string // the last transition's reason
+	stage      stage // of the commit at
+	at         string
+	url        string   // the pull request of the last certificate, whether or not a hold was answered since
+	noChecks   bool     // that certificate had no CI to wait for
+	byHand     bool     // somebody moved it to IN REVIEW after the last line
+	leaves     string   // the last recorded commit, whether or not a hold was answered since
+	givenUp    bool     // the answer to a hold was to continue without that commit
+	lastReason string   // the last transition's reason
+	answered   []string // the questions of all answered holds
 }
 
 func readRecord(def *flow.Definition, text string) record {
@@ -57,12 +80,27 @@ func readRecord(def *flow.Definition, text string) record {
 	for _, e := range entries {
 		if m := resultRE.FindStringSubmatch(e.Text); m != nil && m[3] != "" {
 			r.leaves = m[3]
+		} else if m := certifiedRE.FindStringSubmatch(e.Text); m != nil {
+			r.url, r.noChecks = m[2], m[3] != ""
 		}
 	}
 	for _, e := range entries {
-		if strings.HasPrefix(e.Text, answeredPrefix) && r.leaves != "" && strings.Contains(e.Text, lastRecorded(r.leaves)) {
+		if m := certifiedRE.FindStringSubmatch(e.Text); m != nil {
+			// Closing it or moving the branch back once more is a new event.
+			closed, back := closedPull(path.Base(m[2]), ""), movedBack(m[1])
+			r.answered = slices.DeleteFunc(r.answered, func(q string) bool { return strings.Contains(q, closed) || strings.Contains(q, back) })
+		}
+		if !strings.HasPrefix(e.Text, answeredPrefix) {
+			continue
+		}
+		if r.leaves != "" && strings.Contains(e.Text, lastRecorded(r.leaves)) {
 			r.givenUp = true
 		}
+		question := e.Text // and not the answer, which may name a pull request for any reason
+		if i := strings.LastIndex(question, `" — `); i >= 0 {
+			question = question[:i]
+		}
+		r.answered = append(r.answered, question)
 	}
 	review, _ := def.ByToken("in-review")
 	for i := len(entries) - 1; i >= 0; i-- {
@@ -76,21 +114,32 @@ func readRecord(def *flow.Definition, text string) record {
 			// A session's own moves come before its run: line, so this one was made
 			// by hand, and an earlier clean review does not cover what led to it.
 			if e.Target == review.Name {
-				r.cleanAt, r.byHand = "", true
+				r.stage, r.byHand = unreviewed, true
 			}
 			continue
 		}
-		r.cleanAt, r.byHand = "", false
+		r.byHand = false
 		if m := failedRE.FindStringSubmatch(e.Text); m != nil {
 			r.failed[m[1]]++
 			r.lastFailed[m[1]] = m[2]
+			if m[1] != Certify { // which left the reviewed commit as it was
+				r.stage = unreviewed
+			}
+			continue
+		}
+		was := r.stage
+		r.stage = unreviewed
+		if m := certifiedRE.FindStringSubmatch(e.Text); m != nil {
+			r.stage, r.at = certified, m[1]
 		} else if m := resultRE.FindStringSubmatch(e.Text); m != nil {
 			r.results[m[1]]++
-			switch m[2] {
-			case "sent back":
+			switch {
+			case m[2] == "sent back":
 				r.sentBack++
-			case "clean":
-				r.cleanAt = m[3]
+			case m[1] == phase(Validate) && m[2] == outcomeClean, m[1] == phaseUpdate && m[2] == outcomeDone && was != unreviewed:
+				r.stage, r.at = reviewed, m[3]
+			case m[1] == Certify && m[2] == outcomeClean:
+				r.stage, r.at = verified, m[3]
 			}
 		}
 	}
@@ -101,6 +150,19 @@ func readRecord(def *flow.Definition, text string) record {
 // lastRecorded begins the question about a missing commit. The answer repeats
 // it, which is how readRecord knows that sha was given up.
 func lastRecorded(sha string) string { return fmt.Sprintf("The last recorded commit, %.7s,", sha) }
+
+// closedPull begins the question about a pull request that was closed at sha.
+func closedPull(number, sha string) string {
+	return fmt.Sprintf("PR #%s was closed without a merge, at %.7s", number, sha)
+}
+
+// mergedPull is in every question about a pull request that was merged.
+func mergedPull(number int) string { return fmt.Sprintf("PR #%d was merged", number) }
+
+// hasAnswer reports whether a hold whose question begins with q was answered.
+func (r record) hasAnswer(q string) bool {
+	return slices.ContainsFunc(r.answered, func(a string) bool { return strings.Contains(a, q) })
+}
 
 // limit returns the question to hold the ticket on when action would exceed a
 // limit, or "".
@@ -115,11 +177,14 @@ func (r record) limit(action string) string {
 		return fmt.Sprintf("The plan was sent back at pickup %d times, the last time: %s. Refine it again?", r.sentBack, shorten(r.lastReason, 180))
 	case action == Rework && r.results[p] >= maxRework:
 		return fmt.Sprintf("%d rework rounds did not end in a clean review, the last reason: %s. Continue?", r.results[p], shorten(r.lastReason, 180))
-	case action == Validate && r.results[p] >= maxReview:
-		return fmt.Sprintf("%d reviews did not end the work on this ticket, the last reason: %s. Continue?", r.results[p], shorten(r.lastReason, 180))
+	case (action == Validate || action == Certify) && r.reviews() >= maxReview:
+		return fmt.Sprintf("%d reviews did not end the work on this ticket, the last reason: %s. Continue?", r.reviews(), shorten(r.lastReason, 180))
 	}
 	return ""
 }
+
+// reviews counts the ordinary and the certifying reviews.
+func (r record) reviews() int { return r.results[phase(Validate)] + r.results[Certify] }
 
 // result is the line for the next accepted result of phase. sha is the commit
 // the branch was left at, or "".

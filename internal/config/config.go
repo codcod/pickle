@@ -165,7 +165,8 @@ const MergeHuman = "human"
 // `pickle run` (T-155).
 type Unattended struct {
 	Merge string `toml:"merge"`
-	// Sandbox is the command prefix every agent session runs behind (T-157).
+	// Sandbox is the command prefix every agent session and every project
+	// command of `pickle run` runs behind (T-157, T-158).
 	// Empty loads, but `pickle run` refuses it.
 	Sandbox []string `toml:"sandbox"`
 }
