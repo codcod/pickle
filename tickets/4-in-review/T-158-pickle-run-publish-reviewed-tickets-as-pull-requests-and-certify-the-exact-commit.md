@@ -460,3 +460,4 @@ echo "OK $KIND"
 - 2026-12-28 — TO DO → READY: plan complete; three decisions by the user (pull request after the certifying review, the user pushes .github/ changes, gh required)
 - 2026-12-28 — plan amended inline: applicability gate, approved by the user: `.github/` is compared with the base as well (decision 2), command output is indented in `## Review`, a failed command is repeated on the base with those before it, and a failed certify attempt keeps the stage and drops branch changes
 - 2026-12-28 — READY → IN DEVELOPMENT: picked up; applicability gate: 3 blocking findings fixed inline, 4 non-blocking (3 fixed inline, 1 noted)
+- 2026-12-28 — IN DEVELOPMENT → IN REVIEW: acceptance green; build, test, lint and docs-check clean; live check not run yet
