@@ -36,7 +36,8 @@ stored as markdown in your repository.
 - You want the backlog, history and design decisions in git, next to the code, readable
   without any service.
 - A human keeps the last word: agents commit locally, but pushing, opening a merge request
-  and merging wait for you.
+  and merging wait for you. If you opt in to unattended tickets, `pickle run` pushes their
+  branches and opens their pull requests by itself; only merging waits for you.
 
 **It doesn't fit when:**
 
@@ -46,7 +47,7 @@ stored as markdown in your repository.
 - Your team already plans in an external tracker (Jira, Linear, GitHub Issues) and wants
   to keep it. Brine doesn't sync with one, and running two boards means two sources of
   truth.
-- You want agents to push and merge on their own. Brine is built around human gates.
+- You want agents to merge on their own. Brine is built around human gates.
 
 **What it costs day to day.** One ticket per feature, each with a dated History. A WIP
 limit: one ticket in development and one in review per project, by default. Bookkeeping

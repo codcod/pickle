@@ -60,13 +60,16 @@ Hand-edits are always preserved on load.
 * `[commit]` table — `overarching_auto`, `child_publish_gated`. Both default
   to *`true`* when the key or the whole table is absent. This is the cautious
   reading, and what `install` writes: a child is not pushed without your
+  approval. The exception is `pickle run`, which pushes the branches of unattended tickets and
+  opens pull requests whatever `child_publish_gated` says: the `[unattended]` table is that
   approval. Set either to `false` explicitly to opt out. The wording rendered
   into `AGENTS.md` follows whichever way they are set (see <<cmd-upgrade>>).
 * `[unattended]` table (optional) — allows `pickle run` (<<cmd-run>>) in this project.
 ** `merge`: who merges the pull requests of unattended tickets. `"human"` is the default
-   and the only accepted value; `"auto"` is not available yet.
+   and the only accepted value: `pickle run` opens and certifies them, and you merge. `"auto"` is
+   not available yet.
 ** `sandbox`: the command, as a list of arguments, that `pickle run` puts in front of
-   every agent session, for example a `docker run` line. The default is an empty list,
+   every agent session and every one of the child's commands, for example a `docker run` line. The default is an empty list,
    and `pickle run` refuses to start with it, because sessions run without permission
    prompts. `sandbox = ["env"]` runs them without isolation. The command gets no terminal, so
    it cannot ask for a password. It must pass SIGTERM and SIGQUIT on to what it runs, as
@@ -74,8 +77,9 @@ Hand-edits are always preserved on load.
    runs, which a script that pipes `docker run` through `tee` does only with `pipefail`. It must run the
    session in `{work}`, where the session can write, and be able to read `{trusted}`. `{work}` and `{trusted}`
    inside an argument become the absolute paths of the loop's two clones; mount both at
-   the same path inside. The sandbox must contain `claude`, `git` and the same version of
-   `pickle` as outside, which starts `claude` there and stops it. <<running-the-loop>> has a complete example.
+   the same path inside. The sandbox must contain `claude`, `git`, `sh`, the tools that the
+   child's commands need, and the same version of `pickle` as outside. The `pickle` in the
+   sandbox starts and stops `claude` and the commands. <<running-the-loop>> has a complete example.
 +
 `pickle run` reads this table from the base branch on the remote, not from your checkout.
 

@@ -242,14 +242,21 @@ it to `regular`.
 [#running-the-loop]
 === Running the loop
 
-`pickle run` (<<cmd-run>>) runs the phases for you, up to a clean review. It works in clones
+`pickle run` (<<cmd-run>>) runs the phases for you, up to an open pull request that is ready to
+merge. It works in clones
 of its own below `~/.pickle/run/`, so your checkout stays as it is. It sees only what is
 pushed: push `pickle.toml` and your tickets before you start it. You must be allowed to push
 to the base branch, because the loop pushes its bookkeeping there.
 
+The loop opens pull requests with GitHub's CLI. Install `gh` on your machine and sign in with
+`gh auth login`, as an account that can write to the repository. Do not put `gh` or its sign-in into the
+sandbox. The `[unattended]` section is your approval for the loop to push ticket branches and
+open pull requests, even when `child_publish_gated` is `true`. Agent sessions still never push.
+
 Sessions run without permission prompts, so give them a sandbox. This example uses
 Docker. Create a `Dockerfile` next to a Linux build of the `pickle` version you run yourself
-(from the project's release page), and add the tools your build and tests need:
+(from the project's release page), and add the tools your build and tests need. The loop runs the
+`build`, `test`, `lint` and `docs` commands from `pickle.toml` in this sandbox too, with `sh`:
 
 ----
 FROM node:22-bookworm-slim
@@ -289,21 +296,50 @@ export CLAUDE_CODE_OAUTH_TOKEN=<token>
 pickle run --max-tickets 1
 ----
 
-A session can read this token. It cannot read your GitHub sign-in, unless you put that into
-the sandbox as well. At startup the loop tries to push to the remote, to use `gh` and to write
+Sessions and your project's commands can read this token. They cannot read your GitHub sign-in,
+unless you put that into the sandbox as well. At startup the loop tries to push to the remote, to use `gh` and to write
 to the trusted clone from inside the sandbox, and prints a warning for each that works.
+
+When a command or CI fails, the loop commits the last 40 lines of its output to the ticket. Before
+that, it replaces two kinds of secret in those lines: user names and passwords in URLs, and the values of
+credentials in the environment of `pickle run`. A credential here is a value of eight or more characters
+in a variable whose name contains `TOKEN`, `SECRET`, `PASSWORD`, `PASSWD`, `PASSPHRASE`,
+`CREDENTIAL`, `API_KEY`, `APIKEY`, `ACCESS_KEY` or `PRIVATE_KEY`, or ends in `_KEY`, `_PAT` or `_PWD`.
+Any other secret is committed as printed, so do not let your commands print one.
+
 Your own `~/.claude` settings and instructions do not apply in the sandbox unless the
 image contains them.
 
-The loop leaves a reviewed ticket in `4-in-review/`, where it fills the review slot. To
-publish it:
+A finished ticket stays in `4-in-review/`, where it fills the review slot, until its pull request
+is merged. When a run ends, do what its output lists:
 
-. Run the `git fetch` command that the loop printed under `publish:`. It creates the
-  branch in your checkout.
-. Push the branch, open a pull request and merge it.
-. Pull the base branch, run `pickle ticket move T-12 done --reason "merged"`, add the
-  merge line to `## History`, run `pickle board sync`, then commit and push.
-. Start `pickle run` again.
+* `merge:` Read the pull request and merge it on GitHub.
+* `push:` This branch changes `.github/`. Read that change, then run the two commands shown, which
+  fetch the branch and push it.
+* `held:` Answer the question (see below).
+
+Then start `pickle run` again. It checks the base branch after a merge, records the merge and moves the
+ticket to `6-done/`, so you do not move it yourself. After your push, it opens the pull request.
+
+You push changes to `.github/` because a changed workflow can run with the repository's secrets
+as soon as its branch is on GitHub, before anybody has merged it. The loop does push two other
+kinds of change that can reach secrets: a script elsewhere in the repository that an existing workflow
+runs with a secret, and the configuration of another CI system, such as `.circleci/`. If your CI has secrets, do not
+give them to runs for branches or pull requests.
+
+To reject a pull request, close it without merging. The loop then holds the ticket and asks what
+should change. After your answer and a rework, it opens a new pull request.
+
+The loop does not notice when you revert a merge on the base branch. A ticket whose pull request was merged
+still goes to `6-done/`, and the loop then starts tickets that depend on it. Hold those first
+(<<cmd-ticket-hold>>). If the loop still works on the ticket's branch, for example because a command failed
+on the base branch after the merge, the next merge of the base branch can remove the reverted changes from
+the ticket's branch too. To bring the changes back, revert the revert, or file a new ticket.
+
+A certificate is valid for one commit. It ends when the base branch gains code, that is, a commit that
+changes more than `tickets/`. The loop then merges the base in and certifies the result again, in
+the same pull request. It also ends when you push commits to the pull request.
+Those commits get an ordinary review before the loop certifies again.
 
 If you change a ticket's branch yourself and want the loop to go on with it, push the branch
 to the remote before you push the ticket's move. The loop takes your commits from there. It cannot
