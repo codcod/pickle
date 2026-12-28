@@ -1,7 +1,7 @@
 # Unattended brine
 
-Status (2026-12-26): steps 1 and 2 of the build are done (T-153, T-154), and the preview of
-step 3 (T-155). The loop up to a clean local review (T-157) is built on its branch and not merged yet.
+Status (2026-12-28): steps 1 and 2 of the build are done (T-153, T-154). Of step 3, the preview (T-155) and the
+loop up to a clean local review (T-157) are done, and pull requests with the certificate (T-158) are refined.
 
 A ticket goes through one of two processes. **Regular brine** is today's flow, unchanged and the default.
 **Unattended brine** needs no human between filing the ticket and a certified PR, unless the ticket is held.
@@ -87,7 +87,7 @@ tickets and takes the first row that applies:
 | 2 | In review, PR closed without a merge since the last answered hold | Hold |
 | 3 | In review, certified, and the loop may merge it | Merge |
 | 4 | In review, certified, and the merge is yours | Leave it, and look at the next ticket |
-| 5 | In review, last review clean, branch tip is the commit that review left | Merge `main` in if it gained code. Push, open the PR, wait for CI, start the certifying review |
+| 5 | In review, last review clean, branch tip is the commit that review left | Merge `main` in if it gained code, run the commands, start the certifying review. Then push, open the PR and wait for CI |
 | 6 | In review, anything else | "validate ticket" |
 | 7 | In rework, fewer than three rounds, review slot free | "rework ticket" |
 | 8 | In development (somebody started it by hand) | Move back to `2-ready/` and keep the branch. The loop's own sessions never leave a ticket here, so nothing is counted |
@@ -100,6 +100,13 @@ open PRs. If the ticket moved to `6-done/` with its PR open, the loop would buil
 `main` without it, and nothing would bring the waiting PR up to date. That matters here: for 76 pairs of
 consecutive merged PRs, the later one was replayed without the earlier one, and 35 conflicted outside
 `tickets/`, 22 of them in more than `CHANGELOG.md`.
+
+**The PR opens after the certifying review**, decided on 2026-12-28 over opening it first: an open PR with green
+checks is then ready to merge. The cost is a repeated certifying review when only CI finds a failure.
+
+**You push a branch that changes `.github/`**, also decided on 2026-12-28. A changed workflow can run with the
+repository's secrets as soon as it is pushed, which neither the sandbox nor the `protected` paths prevent. The loop
+prints the commands and goes on once the commit is on the remote.
 
 **Row 1 comes first** because it also covers a crash between the merge and its record, and a merge you made
 yourself. The loop never merges a PR without reading its state first. Rows 1 and 2 ignore a PR that an answered
@@ -397,7 +404,7 @@ README line "You want agents to push and merge on their own" wrong, so it change
 
 ## Open checks
 
-- The ruleset sets `require_extra_approval_for_unattributed_changes`. Its effect on merges by the loop's
-  identity is unknown; step 3 must test it.
+- Closed on 2026-12-28: the ruleset's `require_extra_approval_for_unattributed_changes` concerns PRs that Copilot opens
+  without a person, and has no effect when no approval is required, as here (GitHub's documentation, not tried).
 - Claude Code's sign-in inside a container: the token variable is read there (tried on 2026-12-26 with a made-up
   token). A run with a real one is part of T-157's acceptance test.

@@ -1,0 +1,454 @@
+---
+id: T-158
+title: pickle run: publish reviewed tickets as pull requests and certify the exact commit
+project: pickle
+depends-on: [T-157]
+spawned-by: [T-155]
+impact: high
+complexity: high
+cost: L
+---
+
+# T-158 — pickle run: publish reviewed tickets as pull requests and certify the exact commit
+
+## Outcome
+
+After this ships, `pickle run` leaves each finished unattended ticket as an open pull request whose exact commit
+passed the project's commands, a second review and CI. You merge the pull requests, push the branches that change
+`.github/`, and answer the held tickets.
+
+## Description
+
+Last of three parts of build step 3 of unattended brine. `tickets/design/2026-12-22-unattended-brine.md` owns the
+design; this ticket covers rows 1, 2, 4 and 5 of *The loop* and the section *The certificate*, with
+`merge = "human"` as the only accepted value. Row 3, merging, is T-156.
+
+### Scope
+
+- **The certificate**, for one commit that contains everything on `main`: the child's commands in a fresh checkout and
+  sandbox, a clean certifying review, and every CI check, with one re-run of a failed one.
+- **Pull requests.** The loop pushes the branch from the trusted clone and opens the pull request through `gh`, after
+  the certifying review.
+- **`main` gaining code** is merged into the branch by the loop. A conflict sends the ticket to `5-rework/`.
+- **After you merge**, the loop runs the commands on `main`, records the merge and moves the ticket to `6-done/`. A
+  failure holds the ticket and stops the run.
+- **A pull request closed without a merge** holds the ticket.
+- **T-156's trial** counts pull requests merged at the certified commit, so the `run:` lines carry that commit.
+
+Today the loop stops at a clean review and prints a `git fetch` command (T-157). That ending is replaced.
+
+### Found at refinement (2026-12-28)
+
+- **The ruleset's `require_extra_approval_for_unattributed_changes` has no effect here.** GitHub documents it for pull
+  requests that Copilot opens without a person, and only when at least one approval is required
+  ([rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)).
+  This repository requires none, and the loop acts as you. That it ignores your own pushes is inferred from that text.
+- **`gh -R` accepts the origin URL** in its `https`, `git@` and `ssh://` forms, also outside a checkout, and `GH_REPO`
+  fills `{owner}/{repo}` in `gh api`. A local path is refused.
+- **Required checks have two sources.** `rules/branches/main` lists this repository's three. `branches/main` reports
+  classic branch protection, which is off here. On a private repository of a free plan the first answers 403.
+- **Check suites of apps that never report stay `queued`** with `latest_check_runs_count: 0`; this repository has two.
+- **`git merge-tree --write-tree` merges without a checkout** and exits with 1 on a conflict, with the file names.
+  A branch merged that way has no `tickets/` change of its own.
+- **A changed workflow can run with the repository's secrets as soon as its branch is pushed.** The sandbox does not
+  cover that, and the `protected` paths of T-156 guard only the merge.
+
+## Implementation Plan
+
+### Feature branch (mandatory)
+
+```
+cd /Users/nka/Projects/codcod/pickle
+git checkout main
+git checkout -b feat/T-158-run-pull-requests
+```
+
+Commit locally as you go. Do not push or open a pull request without the user's approval. Ticket and board
+commits go on `main`, never on this branch.
+
+### Prerequisite gate (hard)
+
+- T-157 is in `6-done/` with a merge line, and `git status --short` prints nothing. True on 2026-12-28.
+- For the live check only: Docker runs, `gh auth status` succeeds on the host, `CLAUDE_CODE_OAUTH_TOKEN` is exported in
+  the user's own shell (never ask for it in the chat), and the user agrees to pull requests and a workflow file in the
+  private repository `codcod/pickle-live-check`.
+
+### Confirmed design decisions (do not deviate without asking)
+
+1. **The pull request is opened after the certifying review.** Decided by the user on 2026-12-28 over the design's
+   order (pull request, CI, review) and over a draft. The order is: merge `main` in, commands, certifying review, push,
+   pull request, CI. An open pull request with green checks is then ready to merge. The cost: a failure that only CI
+   finds repeats the certifying review.
+2. **The loop does not push a branch that changes `.github/`; you do.** Decided by the user on 2026-12-28 over a hold and
+   over pushing it. It pushes only when origin's branch already has the same `.github/` as the commit to push.
+   Otherwise it lists the ticket under `push:` with the commands. This does not cover a script elsewhere in the tree
+   that an existing workflow runs with a secret; the manual says so.
+3. **`pickle run` refuses to start when `gh` cannot open the origin.** Decided by the user on 2026-12-28 over keeping
+   T-157's ending as a second mode. `--dry-run` does not ask GitHub.
+4. **A failing command counts against the ticket only when it passes on `main`.** If it fails there too, in the same
+   sandbox, the run stops and records nothing. Otherwise a missing tool or a broken `main` would send every ticket
+   to rework.
+5. **CI is judged by commit, not by pull request,** so a later push cannot pass for this one. The loop looks every 30
+   seconds, first after 30 seconds. CI is finished when every required check is present, every check has completed, and no suite is
+   open. Suites of other apps than `github-actions` count only when they have check runs.
+6. **A project without any check is certified without CI.** This applies when nothing is required and nothing has appeared after two minutes. The `run:` line and
+   the output say `no checks`. The design demands a required check only for `merge = "auto"`.
+7. **Unfinished CI is neither a failure nor a hold.** After `--timeout` the ticket is listed under `waiting:` and
+   the next run looks again. A hold would cost a rework and two reviews.
+8. **The one re-run is counted by GitHub's `run_attempt`,** so a restarted loop does not re-run twice. Only GitHub Actions
+   runs are re-run. Any other failed check goes to rework at once.
+9. **A certificate ends when the branch moves or `main` gains code.** New commits that you push to the pull request
+   need an ordinary review again. Commits that touch only `tickets/` do not count.
+10. **A merged pull request finishes the ticket only when it contains the last recorded commit.** One that ends at an
+    older commit is ignored, and a new pull request brings the rest. When neither contains the other, the ticket is held.
+11. **A pull request is settled by naming it in the hold's question,** which `hold answered:` repeats, as T-157 does with
+    `lastRecorded`. No other record of it is kept.
+12. **`gh` runs only on the host, always with `-R <origin>` or `GH_REPO`.** Without it, `gh` picks the parent repository
+    when origin is a fork. Pull requests from forks are ignored.
+13. **The certifying review counts towards the ten reviews** (design, *Reviews end*). The loop's own findings count as nothing:
+    the rework they cause does.
+14. **`child_publish_gated` does not stop the loop.** The `[unattended]` section is the approval. Sessions still never push.
+
+### Tasks
+
+Everything is in `internal/run/` unless a path is given. `Next` stays pure. The package comment has to change with it.
+
+#### Task 1 — `gh` (`github.go`)
+
+- A runner like `gitIn`: `gitTimeout`, `WaitDelay`, stdin, the environment scrub, plus `GH_PROMPT_DISABLED=1`,
+  `GH_NO_UPDATE_NOTIFIER=1`, `NO_COLOR=1` and `GH_REPO=<origin>`. An error carries the end of stderr through `OneLine` and ends the
+  run, except while waiting for CI: there only the third failure in a row does.
+- The calls. The acceptance script's stand-in knows these and no others:
+
+  | Need | Call |
+  |---|---|
+  | start | `gh repo view <origin> --json nameWithOwner,viewerPermission`; below `WRITE` is a refusal |
+  | pull requests | `gh pr list -R <origin> --head <branch> --base <base> --state all --limit 100 --json number,state,headRefOid,mergeCommit,isCrossRepository,url` |
+  | the same without a branch | `gh pr view <url> --json …`, with the URL of the last `run: certified` line |
+  | open one | `gh pr create -R <origin> --base <base> --head <branch> --title <title> --body-file -` |
+  | checks | `gh api --paginate` on `repos/{owner}/{repo}/commits/<sha>/check-runs`, `…/check-suites` and `…/status`, 100 per page |
+  | required | `gh api` on `repos/{owner}/{repo}/rules/branches/<base>` and `repos/{owner}/{repo}/branches/<base>`, base path-escaped |
+  | an Actions run | `gh api repos/{owner}/{repo}/actions/runs/<id>`, id from the check's `details_url` |
+  | re-run, log | `gh run rerun <id> -R <origin>`, `gh run view <id> -R <origin> --log-failed` |
+
+- `--paginate` prints one JSON document after another; read them with one `json.Decoder`. For the two `required` calls a 404,
+  or a 403 that does not mention a rate limit, means that nothing is required.
+- `success`, `neutral` and `skipped` pass; every other conclusion fails. A failed Actions check: run not `completed` →
+  still open; `run_attempt` 1 → re-run it once and go on waiting, also while GitHub still reports attempt 1; otherwise failed.
+
+#### Task 2 — `run:` lines and selection (`record.go`, `run.go`)
+
+- New lines; `<url>` is the pull request's, `<sha>` the full one:
+
+  | Body | When |
+  |---|---|
+  | `run: update <n> done, leaves <sha>` | the loop merged `main` in |
+  | `run: update <n> blocking, leaves <sha>` | that conflicted; `<sha>` is the unchanged tip |
+  | `run: checks <n> blocking, leaves <sha>` | a command or CI failed |
+  | `run: certify <n> clean, leaves <sha>` | or `blocking`; the certifying review |
+  | `run: certified <sha> as <url>` | CI passed too; `, no checks` at the end when there were none |
+  | `run: merged <sha> as <url>` | `<sha>` is the merged pull request's head |
+
+- `record` replaces `cleanAt` by a stage and its commit, from the last line since the last answered hold: `reviewed` (review
+  clean, or an update of a branch that was at least reviewed), `verified` (certify clean), `certified`. A move to
+  `4-in-review/` by hand clears it, as today.
+- `Next` gets one more argument, what the loop found outside the tickets, by ticket id; nil for the preview. For an in-review ticket
+  the first match decides, and across tickets this order comes before the board's:
+
+  | Found | Result |
+  |---|---|
+  | merged pull request that finishes it (decision 10) | action `finish` |
+  | a question: closed pull request, unclear merge, or from `syncBranch` | action `hold` |
+  | certified, tip unchanged, `main` without new code | list `Certified` |
+  | verified, the same, `.github/` needs your push | list `Unpushed` |
+  | verified, the same, CI unfinished in this run | `Waiting`, naming the checks |
+  | verified, the same | action `publish` |
+  | reviewed, verified or certified, tip unchanged | action `certify` |
+  | anything else | `validate` |
+
+- `limit`: `certify` has its own two failed attempts, and `maxReview` counts `review` and `certify` together. `finish` and
+  `publish` have no limit, start no session and do not count for `--max-tickets`.
+
+#### Task 3 — What happened outside (`branch.go`, `loop.go`)
+
+- Before `Next`, for every in-review, unattended, unheld ticket with a recorded commit, in this order:
+  1. List its pull requests. The branch name is the trusted clone's or, without one, origin's. Drop those of forks and
+     those named as `PR #<n>` (whole number) in a `hold answered:` line, but keep a merged one that contains the last recorded commit.
+  2. A merged one: fetch `refs/pull/<n>/head` and apply decision 10 to `leaves`.
+  3. None open and the newest closed: the question is `PR #<n> was closed without a merge. What should change before the loop
+     opens a new one?`
+  4. `syncBranch`, which may return a question or take your commits; then compare the tip with the stage's commit.
+  5. New code: `git rev-list --count <tip>..<base> -- . ':(exclude)tickets'` is not 0.
+- `syncBranch` was written for a loop that never pushes a branch. After a push, set `takenRef` to the pushed commit, so that a
+  later rebase by a rework session is not mistaken for your commits. Correct its comment.
+
+#### Task 4 — Certify (`certify.go`)
+
+- **Update.** With new code, merge with `git merge-tree --write-tree` and `commit-tree` (parents: tip, base; subject
+  `Merge branch '<base>' into <branch>`), move the branch in `trusted`, publish the line, and end the turn. A conflict is a finding that
+  names the files.
+- **Commands.** `freshWork`, check out the commit detached, then run the child's non-empty `build`, `test`, `lint` and `docs`, one
+  after the other, as `<sandbox…> pickle supervise <permit> sh -c <command>`, through `finish` and with `--timeout` each. Stop at
+  the first failure and repeat that command in a fresh checkout of the base (decision 4). Remember a commit that passed
+  in memory, so that a second attempt at the review does not repeat them. The end of a sandbox that did not stop (`errKilled`) stops the run.
+- **Review.** `runPhase` with the new verb `certify`. `ends[Certify]`: `clean` in review, `blocking` in rework. Check 8 of the
+  design: the branch is still at the commit the session started from. Extend the texts in `replySchema` where they name phases.
+- **A finding.** `move.Block(root, cfg, id, reason, finding)` in `internal/move/hold.go`: append to `## Review` and move to
+  `5-rework/` in one write, like `Hold`. The text is the heading `### pickle run, <date> — commit <sha>`, a table with the
+  columns of the review protocol and one blocking row (`L<n>`, class `correctness`, or `other` for a conflict), and a
+  fenced block with the end of the output: at most 40 lines and 4000 characters, without control characters or this machine's
+  paths, in a fence longer than any inside it. Escape `|` in the row.
+
+#### Task 5 — Publish, CI and finish (`certify.go`)
+
+- **Push** the branch and the renewed lock with `--atomic`, the branch with `--force-with-lease` on the commit that
+  `syncBranch` saw there, or empty. Generalise `push`; do not write a second one. Decision 2 comes first.
+- **Pull request.** Use the open one, else create it. Title: the subject of the oldest commit of the branch that ends with `(<ID>)`,
+  else `<ticket title> (<ID>)`; one line, at most 256 characters. Body: the ticket's `## Outcome` without HTML comments, the path of
+  the ticket, and the commands that passed. No attribution to a tool or model.
+- **CI** as in decisions 5 to 8. The wait ends at once on Ctrl-C. A failed check is a finding with its name, its link and the end
+  of the failed log.
+- **Certified.** `prepare` again. If `main` gained code meanwhile, record nothing: the next turn updates the branch.
+- **Finish.** Run the commands on the current base. Passed: in one commit, move the ticket to `6-done/`, add the merge line with
+  `changelog.MergeLine`'s wording, and `run: merged …`. Failed: `run: merged …` and a hold, `<command> fails on <base> after PR #<n> was
+  merged: <reason>. …`, then end the run with exit code 1.
+
+#### Task 6 — Output (`internal/cli/run.go`)
+
+- `publish:` is replaced by `merge:` (`T-012 (IN REVIEW): certified at 1a2b3c4 — <url>`, plus `(no checks)`) and `push:` (the
+  `git fetch` command and `git push origin <branch>`, on two lines). The preview knows the stage from the lines only, and
+  shows `next: certify …` or `next: publish …`.
+- Update `usage` (`internal/cli/cli.go`). There are no new flags.
+
+#### Task 7 — Tests
+
+- Make the CI interval and the two minutes variables, so that tests shrink them. Let independent tests run in parallel where they do
+  not use `t.Setenv`; put scenarios that need it in cases with a project each, as `TestRun` does.
+- `run_test.go`, `record_test.go`: every row of the selection table, each new line read back, the shared review limit at 9 and 10,
+  and a stage cleared by an answered hold and by hand.
+- `loop_test.go`, with a stand-in for `gh` like the acceptance script's: the paths of that script, plus
+  - a command that fails on `main` too; a conflict; `certify` moving the branch; `certify` blocking;
+  - a required check that never appears; a check still running at the timeout; a check that fails twice; no checks at all; a queued
+    suite of another app; two pages of checks; a failed status that is not from Actions;
+  - two `gh` failures and a third while waiting; a 403 with and without a rate limit;
+  - merged at an older commit, merged with your extra commits, merged after a rewrite, merged while the certifying review runs, and
+    merged with a failing `main`; `PR #1` answered while `PR #12` is closed;
+  - your commits on the pull request after the certificate; a rebase by rework after a push; a lock lost before the branch push;
+  - a pull request of a fork with the same branch name; the `.github/` rule for a new file, a deleted one and a merge of `main`.
+- `internal/move`: `Block`, on an empty `## Review` too. `internal/cli`: the new lists. Change the tests that expect `publish:`.
+
+### Acceptance test
+
+Build first, then run the other three commands at the same time; all must be clean:
+
+```bash
+just build
+just test & just lint & just docs-check & wait   # read each result
+```
+
+Then save this as a file and run it with `bash` from the repository root. It must end with `ALL OK`. It takes about a minute, because the three
+scenarios run side by side and each waits for CI once or twice. On 2026-12-28, with that day's binary, every scenario
+got through its setup and failed at its first check of new behaviour; the stand-ins for `gh` and `claude` were tried apart from
+that, except the `certify` phase.
+
+```bash
+# Three scenarios, each in a project of its own, side by side.
+if [ $# = 0 ]; then
+  P=$(mktemp -d); for k in plain broken workflow; do bash "$0" $k > "$P/$k" 2>&1 & done; wait
+  tail -n 3 "$P"/*; if [ "$(cat "$P"/* | grep -c '^OK ')" = 3 ]; then echo "ALL OK"; exit 0; fi; exit 1
+fi
+set -eu
+export KIND=$1; D=$(mktemp -d); mkdir "$D/bin" "$D/gh"; cp pickle "$D/bin/pickle-test"; ln -s pickle-test "$D/bin/pickle"
+export HOME="$D/home" XDG_CONFIG_HOME="$D/home/.config" GIT_CONFIG_GLOBAL="$D/home/.gitconfig" GIT_CONFIG_NOSYSTEM=1
+export PATH="$D/bin:$PATH" CALLS="$D/calls" GHD="$D/gh" REMOTE="$D/remote.git"; mkdir "$HOME"; : > "$CALLS"
+git config --global user.name t; git config --global user.email t@localhost
+git config --global init.defaultBranch main
+cat > "$D/bin/gh" <<'SH'
+#!/bin/sh
+exec python3 -I "$GHD/gh.py" "$@"
+SH
+cat > "$GHD/gh.py" <<'PY'
+# Stands in for gh: pull requests in prs.json, CI from the file "ci" (success, failure or once).
+import json, os, subprocess, sys
+D, R, a = os.environ["GHD"], os.environ["REMOTE"], sys.argv[1:]
+def git(*c): return subprocess.run(["git", "-C", R, *c], capture_output=True, text=True).stdout.strip()
+def load(n, d): return json.load(open(f"{D}/{n}")) if os.path.exists(f"{D}/{n}") else d
+def dump(n, v): json.dump(v, open(f"{D}/{n}", "w"))
+def opt(*n): return next((a[i + 1] for i, x in enumerate(a) if x in n), "")
+prs = load("prs.json", [])
+for p in prs:
+    if p["state"] == "OPEN":
+        p["headRefOid"] = git("rev-parse", "refs/heads/" + p["headRefName"])
+        git("update-ref", f"refs/pull/{p['number']}/head", p["headRefOid"])
+dump("prs.json", prs)
+if a[:2] == ["repo", "view"]: print(json.dumps({"nameWithOwner": "o/demo", "viewerPermission": "ADMIN"}))
+elif a[:2] == ["pr", "list"]: print(json.dumps([p for p in prs[::-1] if p["headRefName"] == opt("--head", "-H")]))
+elif a[:2] == ["pr", "view"]: print(json.dumps(next(p for p in prs if p["url"] == a[2])))
+elif a[:2] == ["pr", "create"]:
+    n = len(prs) + 1; head = opt("--head", "-H"); url = f"https://github.com/o/demo/pull/{n}"
+    sha = git("rev-parse", "refs/heads/" + head); git("update-ref", f"refs/pull/{n}/head", sha)
+    prs.append({"number": n, "state": "OPEN", "headRefName": head, "headRefOid": sha, "baseRefName": "main",
+                "isCrossRepository": False, "mergeCommit": None, "url": url, "title": opt("--title", "-t"), "body": sys.stdin.read()})
+    dump("prs.json", prs); print(url)
+elif a[:2] == ["run", "rerun"]: dump("attempt.json", 2); open(f"{D}/reruns", "a").write(a[2] + "\n")
+elif a[:2] == ["run", "view"]: print("ci\tstep\tboom in CI")
+elif a[0] == "api":
+    path = next(x for x in a[1:] if x.startswith("repos/")).split("?")[0]
+    ci, attempt = open(f"{D}/ci").read().strip(), load("attempt.json", 1)
+    ok = "success" if ci == "success" or ci == "once" and attempt > 1 else "failure"
+    run = {"id": 7, "name": "ci", "status": "completed", "conclusion": ok, "details_url": "https://github.com/o/demo/actions/runs/5/job/7",
+           "app": {"id": 15368, "slug": "github-actions"}}
+    if path.endswith("/check-runs"): print(json.dumps({"total_count": 1, "check_runs": [run]}))
+    elif path.endswith("/check-suites"): print(json.dumps({"total_count": 1, "check_suites": [
+        {"status": "completed", "conclusion": ok, "latest_check_runs_count": 1, "app": run["app"]}]}))
+    elif path.endswith("/status"): print(json.dumps({"state": "pending", "total_count": 0, "statuses": []}))
+    elif "/rules/branches/" in path: print(json.dumps([{"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": "ci"}]}}]))
+    elif "/actions/runs/" in path: print(json.dumps({"id": 5, "run_attempt": attempt, "status": "completed", "conclusion": ok}))
+    elif "/branches/" in path: print(json.dumps({"protected": True, "protection": {"required_status_checks": {"contexts": []}}}))
+    else: sys.exit("fake gh: " + path)
+else: sys.exit("fake gh: not signed in or unknown: " + " ".join(a))
+PY
+cat > "$D/bin/claude" <<'SH'
+#!/bin/sh
+# Stands in for Claude Code: plays one phase by the skill's rules.
+set -eu
+[ "$1" = --version ] && { echo "0 (fake)"; exit 0; }
+echo "$2" >> "$CALLS"
+set -- $2; verb=$1; id=${3%,}
+save() { git add tickets; git commit -qm "board: $id $1"; }
+case $verb in
+refine)
+  python3 -I - "$id" <<'PY'
+import glob, sys
+f = glob.glob(f"tickets/*/{sys.argv[1]}-*.md")[0]
+s = open(f).read()
+heads = ["Feature branch", "Prerequisite gate", "Confirmed design decisions", "Tasks",
+         "Acceptance test", "Docs update", "Finish"]
+mark = "<!-- empty until refined; must meet the READY gate before moving to 2-ready/ -->"
+assert mark in s
+s = s.replace(mark, "\n\n".join("#" * 3 + f" {h}\n\nx" for h in heads))
+open(f, "w").write(s.replace("<!-- empty until IN REVIEW -->", "Reviewed."))
+PY
+  pickle ticket move "$id" ready >/dev/null; save "refine"; out=done ;;
+implement)
+  pickle ticket move "$id" in-development >/dev/null; save "pick up"
+  git switch -qc "feat/$id-x" origin/main; echo "$id" > "code-$id"
+  case $KIND in broken) touch broken ;; workflow) mkdir -p .github/workflows; echo "on: push" > .github/workflows/x.yml ;; esac
+  git add .; git commit -qm "feat: x ($id)"
+  git switch -q main; pickle ticket move "$id" in-review >/dev/null; save "implement"; out=done ;;
+rework)
+  git switch -q "feat/$id-x"; git rm -q broken; git commit -qm "fix: x ($id)"
+  git switch -q main; pickle ticket move "$id" in-review --reason "findings fixed" >/dev/null; save "rework"; out=done ;;
+validate|certify) out=clean ;;
+esac
+echo "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"structured_output\":{\"outcome\":\"$out\",\"summary\":\"$verb\"}}"
+SH
+chmod +x "$D/bin/claude" "$D/bin/gh"
+git init -q --bare "$REMOTE"; git clone -q "$REMOTE" "$D/demo" 2>/dev/null; cd "$D/demo"
+git switch -qc main 2>/dev/null || true
+p() { pickle-test "$@"; }
+no() { if "$@" >/dev/null 2>&1; then echo "should have been refused: $*"; exit 1; fi; }
+has() { grep -qF -- "$1" "$2" || { echo "missing in $2: $1"; cat "$2"; exit 1; }; }
+save() { git add -A; git commit -qm "$1"; git push -q origin main; }
+file() { git pull -q; ls tickets/*/"$1"-*.md; }
+calls() { cut -d' ' -f1 "$CALLS" | tr '\n' ' '; : > "$CALLS"; }
+pr() { python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))[int(sys.argv[2])-1][sys.argv[3]])' "$GHD/prs.json" "$@"; }
+# end <number> MERGED|CLOSED: what you do on GitHub
+end() {
+  gh pr list --head none >/dev/null # brings the head of open pull requests up to date
+  if [ "$2" = MERGED ]; then git pull -q; git fetch -q origin "$(pr "$1" headRefName)"; git merge -q --no-ff -m "Merge pull request #$1" FETCH_HEAD; git push -q origin main; fi
+  python3 -I - "$GHD/prs.json" "$1" "$2" "$(git rev-parse HEAD)" <<'PY'
+import json, sys
+f, n, state, sha = sys.argv[1:]; prs = json.load(open(f)); prs[int(n) - 1]["state"] = state
+if state == "MERGED": prs[int(n) - 1]["mergeCommit"] = {"oid": sha}
+json.dump(prs, open(f, "w"))
+PY
+}
+p install --in-tree --project demo >/dev/null
+printf 'build = "true"\ntest = "test ! -e broken"\nlint = "true"\n\n[unattended]\nsandbox = ["env"]\n' >> pickle.toml
+new() { p ticket new "$1" --project demo >/dev/null; p ticket set "$2" --process unattended >/dev/null; save "$1"; }
+new one T-001; url=https://github.com/o/demo/pull/1
+case $KIND in
+plain)
+  # without a sign-in the run does not start
+  mv "$GHD/gh.py" "$GHD/off"; no p run; mv "$GHD/off" "$GHD/gh.py"; test ! -s "$CALLS"
+  # from TO DO to a certified pull request; CI fails once and is re-run once
+  echo once > "$GHD/ci"; p run > "$D/out"; f=$(file T-001)
+  test "$(calls)" = "refine implement validate certify "; test "$(wc -l < "$GHD/reruns" | tr -d ' ')" = 1
+  sha=$(pr 1 headRefOid); test "$(pr 1 title)" = "feat: x (T-001)"
+  has "run: certify 1 clean, leaves $sha" "$f"; has "run: certified $sha as $url" "$f"
+  has 'merge:' "$D/out"; has "$url" "$D/out"; test -z "$(git ls-remote origin 'refs/pickle/*')"
+  # a second run starts nothing; after your merge the ticket is done
+  p run > "$D/out"; test -z "$(calls)"; test "$(git ls-remote origin refs/heads/feat/T-001-x | cut -f1)" = "$sha"
+  end 1 MERGED; p run >/dev/null; f=$(file T-001); test "$(dirname "$f")" = tickets/6-done; test -z "$(calls)"
+  has "run: merged $sha as $url" "$f"; has '— merged to main (PR #1, ' "$f" ;;
+broken)
+  # a failing command sends the ticket to rework before anything is pushed
+  echo success > "$GHD/ci"; p run > "$D/out"; f=$(file T-001)
+  test "$(calls)" = "refine implement validate rework validate certify "; test "$(pr 1 state)" = OPEN
+  has 'run: checks 1 blocking, leaves ' "$f"; has 'test ! -e broken' "$f"; has 'run: certified ' "$f"
+  # main gains code: the certificate no longer holds, and the same pull request gets the merge
+  old=$(pr 1 headRefOid); echo y > other; save "feat: other"; p run >/dev/null; f=$(file T-001)
+  test "$(calls)" = "certify "; has 'run: update 1 done, leaves ' "$f"; gh pr list --head none >/dev/null
+  sha=$(pr 1 headRefOid); test "$sha" != "$old"; git fetch -q origin feat/T-001-x; git merge-base --is-ancestor "$old" FETCH_HEAD
+  has "run: certified $sha as $url" "$f" ;;
+workflow)
+  # a branch that changes .github/ waits for your push
+  echo success > "$GHD/ci"; p run > "$D/out"; test "$(calls)" = "refine implement validate certify "
+  has 'push:' "$D/out"; test -z "$(git ls-remote origin 'refs/heads/feat/*')"
+  eval "$(grep -o 'git fetch .*' "$D/out")"; git push -q origin feat/T-001-x
+  p run > "$D/out"; test -z "$(calls)"; has "$url" "$D/out"
+  # closing the pull request holds the ticket
+  end 1 CLOSED; p run > "$D/out"; f=$(file T-001); test -z "$(calls)"
+  has 'hold: ' "$f"; has 'PR #1 was closed without a merge' "$f"; test "$(dirname "$f")" = tickets/5-rework ;;
+esac
+p board audit >/dev/null
+echo "OK $KIND"
+```
+
+**Live check**, once, run by the user after the first clean review. It costs about six sessions.
+
+1. In `codcod/pickle-live-check`, add a small workflow on `pull_request` that runs `test.sh`, and push it to `main`. Rebuild the
+   sandbox image with this branch's `pickle`.
+2. File one small unattended ticket and run `pickle-test run --max-tickets 1 --budget 10`. Expect a pull request, a green check, a
+   `run: certified` line with the pull request's head, and no lock left on GitHub.
+3. Merge it on GitHub and run again. Expect the ticket in `6-done/` with a merge line.
+4. Not covered there: required checks, because rulesets need a public repository or a paid plan. Read-only on this repository,
+   `rules/branches/main` listed the three on 2026-12-28.
+
+### Docs update
+
+- `docs/user-manual/cli-reference.adoc`, `pickle run`: the introduction, the table of actions (`certify`, `publish`, `finish`), the limits, what it
+  writes (feature branches and pull requests; the sentence that it never pushes one goes), exit codes, and the preview's example and lists.
+- `docs/user-manual/concepts/lifecycle.adoc`, *Running the loop* and *Running one phase*:
+  - `gh` on your machine, signed in with write access; never in the sandbox;
+  - the sandbox needs `sh` and the tools of the project's commands;
+  - replace the four publishing steps: merge the pull request, or push the branch under `push:`, then run again;
+  - why `.github/` waits for you, and what that does not cover (decision 2); what closing a pull request does;
+  - what ends a certificate, and that `[unattended]` lets the loop push although `child_publish_gated` is true.
+- `docs/user-manual/configuration.adoc`: `merge`, `sandbox` (project commands run behind it as well) and `child_publish_gated`.
+- `README.md`, *Is brine right for you?*: unattended tickets are pushed and get a pull request without you; merging still waits for you.
+- `skill/resources/tickets-README.md` § 1: `pickle run` also records updates, checks, certificates and merges, and writes findings of its own
+  into `## Review`. `skill/resources/procedure-rework.md` step 2: such a finding is in scope like any other, and a conflict is
+  resolved by merging the remote base. Apply the foreign-workspace test from `CLAUDE.md`.
+- `CHANGELOG.md`, `[Unreleased]`: an entry for pull requests and the certificate, and correct T-157's entries, which say
+  that reviewed branches stay on your machine.
+- On `main`: the design's status line. Its order of steps and the open check were corrected at refinement.
+
+### Finish (mandatory)
+
+1. Acceptance test green, and build, test, lint and docs checks clean.
+2. Docs updated and `graphify update .` run.
+3. Write a summary: files touched, decisions made, anything deferred, and the state of the live check.
+4. Tidy the branch into a few atomic commits, for example `feat(run): certify the exact commit (T-158)` and
+   `feat(cli): open pull requests for certified tickets with pickle run (T-158)`. No attribution trailers.
+5. Do not push. Move the ticket to `4-in-review/` from `main`.
+
+## Review
+
+<!-- empty until IN REVIEW -->
+
+## History
+
+- 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
+- 2026-12-28 — TO DO → READY: plan complete; three decisions by the user (pull request after the certifying review, the user pushes .github/ changes, gh required)

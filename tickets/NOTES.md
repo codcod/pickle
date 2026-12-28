@@ -1481,3 +1481,13 @@ Also set aside without challenge, as they contradict locked choices: tickets wit
 glossary/ADR flows (§ *ADR exploration (2026-08-15)*). Filed as a note rather than as tickets
 dropped on arrival: none was filed in earnest, and `7-dropped/` is for work someone meant to
 build.
+
+## GitHub dependency accepted for `pickle run` (2026-12-28)
+
+T-158 overrides the entry in § *Field-finding triage (2026-09-20) — messgr dogfooding session review* that
+rejected pickle's first external-service dependency. There, `gh` would have made the WIP counter aware of merges, on the
+evidence of one incident. Here the feature is the dependency: a loop that opens pull requests, reads CI and notices your
+merge cannot work without GitHub. The override is limited to `pickle run`, which refuses to start when `gh` cannot open the
+origin. No other command calls `gh`, and the WIP counter still counts directories only, so the older rejection
+stands for it. An unattended ticket stays in `4-in-review/` until its pull request is merged, which closes the same gap there
+without touching the counter.
