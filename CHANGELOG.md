@@ -23,15 +23,20 @@ may change in any release.
 - The brine skill runs one phase without asking questions when a trigger ends in
   `, unattended`, and adds "certify ticket T-NNN" (T-153).
 - `pickle run` works through the unattended tickets by itself: it refines, implements, reviews and
-  reworks them, one agent session per phase, until each is reviewed clean, held or waiting. It pushes
-  its bookkeeping to the base branch and a lock ref, `refs/pickle/loop`, and nothing else: reviewed
-  branches stay on your machine for you to publish. `--max-tickets`, `--budget` and `--timeout` limit
-  it, and `--take-over` replaces the lock of a run that died (T-157).
+  reworks them, one agent session per phase, until each one has a certified pull
+  request, is held, or is waiting. It pushes three things: its bookkeeping, to the base branch; a
+  lock ref, `refs/pickle/loop`; and the branches of finished tickets. `--max-tickets`, `--budget` and
+  `--timeout` limit it, and `--take-over` replaces the lock of a run that died (T-157, T-158).
+- `pickle run` opens a GitHub pull request for each finished ticket and certifies its exact commit.
+  A certified commit contains the current base branch, and has passed the project's commands in a
+  fresh checkout, a second full review and every CI check. You merge the pull
+  request; the next run checks the base branch and moves the ticket to `6-done/`. Branches that change
+  `.github/` wait for you to push them. This needs `gh`, signed in with write access (T-158).
 - The new `[unattended]` section in `pickle.toml`, which `pickle run` requires. `sandbox` is the
   command prefix that isolates its sessions, and `pickle run` refuses to start without one (T-157).
   `merge` accepts only `"human"` so far (T-155).
-- `pickle run --dry-run` shows the next unattended action, which reviewed tickets wait to be
-  published, and why the others wait (T-155, T-157).
+- `pickle run --dry-run` shows the next unattended action, which pull requests wait for your
+  merge, and why the other tickets wait (T-155, T-157, T-158).
 - The README has an "Is brine right for you?" section: when brine fits and when it does not,
   what it costs day to day, what `pickle install` adds, and how to leave.
 
