@@ -54,12 +54,12 @@ const replySchema = `{"type":"object","additionalProperties":false,"required":["
 	`"outcome":{"type":"string","enum":["done","sent-back","clean","blocking","held","stopped"],"description":` +
 	`"How this phase ended. done: refine, implement or rework is complete and the ticket was moved on. ` +
 	`sent-back: at pickup the applicability gate returned the ticket to 1-to-do. ` +
-	`clean: the review has no blocking finding. blocking: the review has one and the ticket is in 5-rework. ` +
+	`clean: the review, ordinary or certifying, has no blocking finding. blocking: it has one and the ticket is in 5-rework. ` +
 	`held: you held the ticket with pickle ticket hold. stopped: anything else, the phase is not complete."},` +
 	`"summary":{"type":"string","description":"One sentence on what was done, or why the phase did not complete."}}}`
 
 // verbs are the skill's triggers.
-var verbs = map[string]string{Refine: "refine", Implement: "implement", Validate: "validate", Rework: "rework"}
+var verbs = map[string]string{Refine: "refine", Implement: "implement", Validate: "validate", Rework: "rework", Certify: "certify"}
 
 // reply is what a session came to. With failed set, the attempt failed for that
 // reason and there is no outcome. stuck is set when the session may still run:
@@ -235,7 +235,7 @@ func (l *loop) ask(ctx context.Context, limit time.Duration, args ...string) (st
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := finish(ctx, cmd, "")
 	if err != nil {
-		err = fmt.Errorf("%w: %s", err, tail(stderr.String()))
+		err = fmt.Errorf("%w: %s", err, tail(l.fitToCommit(stderr.String())))
 	}
 	return strings.TrimSpace(stdout.String()), err
 }
@@ -308,12 +308,13 @@ func (l *loop) session(ctx context.Context, action, id string) (reply, error) {
 		}
 		return r, nil
 	}
-	return readReply(stdout.Bytes(), stderr.String(), runErr)
+	return readReply(stdout.Bytes(), stderr.String(), runErr, l.fitToCommit)
 }
 
 // readReply reads what `claude --output-format json` printed. The exit code
-// does not tell a used-up budget from a failed sign-in; only the JSON does.
-func readReply(stdout []byte, stderr string, runErr error) (reply, error) {
+// does not tell a used-up budget from a failed sign-in; only the JSON does. mask
+// takes secrets out of its text, which would break the JSON itself.
+func readReply(stdout []byte, stderr string, runErr error, mask func(string) string) (reply, error) {
 	var out struct {
 		Subtype    string `json:"subtype"`
 		IsError    bool   `json:"is_error"`
@@ -332,21 +333,21 @@ func readReply(stdout []byte, stderr string, runErr error) (reply, error) {
 		if stderr == "" {
 			stderr = string(stdout)
 		}
-		return reply{}, fmt.Errorf("the session gave no result, %s: %s", why, tail(stderr))
+		return reply{}, fmt.Errorf("the session gave no result, %s: %s", why, tail(mask(stderr)))
 	}
 	switch {
 	case out.Subtype == "error_max_budget_usd":
 		return reply{failed: "used up its budget"}, nil
 	case out.IsError && out.Reason == "api_error":
-		return reply{}, fmt.Errorf("claude reported an API error: %s", OneLine(out.Result))
+		return reply{}, fmt.Errorf("claude reported an API error: %s", OneLine(mask(out.Result)))
 	case out.IsError:
-		return reply{failed: "ended with an error: " + OneLine(out.Subtype+" "+out.Result)}, nil
+		return reply{failed: "ended with an error: " + OneLine(mask(out.Subtype+" "+out.Result))}, nil
 	case out.Structured == nil:
 		return reply{failed: "reported no outcome"}, nil
 	case out.Structured.Outcome == outcomeStopped:
-		return reply{failed: "stopped: " + OneLine(out.Structured.Summary)}, nil
+		return reply{failed: "stopped: " + OneLine(mask(out.Structured.Summary))}, nil
 	}
-	return reply{outcome: out.Structured.Outcome, summary: OneLine(out.Structured.Summary)}, nil
+	return reply{outcome: out.Structured.Outcome, summary: OneLine(mask(out.Structured.Summary))}, nil
 }
 
 // tail is the end of a command's error output, safe to print.
@@ -360,4 +361,4 @@ func tail(s string) string {
 
 var errKilled = errors.New("the sandbox did not stop when asked and was killed; if it is a container, check with `docker ps` that it is gone before you run this again")
 
-var errInterrupted = errors.New("interrupted; the running session's work was discarded")
+var errInterrupted = errors.New("interrupted; what was running is discarded, and the next run continues from the last recorded step")

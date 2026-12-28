@@ -1,6 +1,7 @@
 package run
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -40,7 +41,14 @@ func TestNext(t *testing.T) {
 		reviewFull        = `WIP: child "demo" already at its IN REVIEW limit (1)`
 		devFull           = `WIP: child "demo" already at its IN DEVELOPMENT limit (1)`
 		regular, heldOnIt = "process=regular", "hold=Keep it?"
+		inReview          = "IN REVIEW 1: T-001"
+		clean             = "run: review 1 clean, leaves abc"
+		sure              = "run: certify 1 clean, leaves abc"
+		cert              = "run: certified abc as https://x/pull/1"
 	)
+	lines := func(l ...string) string { return "text=" + history(l...) }
+	tip := branch{"feat/T-001-x", "abc"}
+	at := func(o outside) map[string]*outside { return map[string]*outside{"T-001": &o} }
 	type ts = []*ticket.Ticket
 	for _, c := range []struct {
 		name    string
@@ -53,7 +61,8 @@ func TestNext(t *testing.T) {
 		waiting string
 		slots   string
 
-		question, reviewed string
+		question, certified, unpushed string
+		found                         map[string]*outside
 	}{
 		{name: "empty board"},
 		{name: "review", tickets: ts{tk(1, review)}, next: "validate T-001", slots: "IN REVIEW 1: T-001"},
@@ -87,8 +96,38 @@ func TestNext(t *testing.T) {
 
 		{name: "regular ticket fills the review slot", tickets: ts{tk(1, ready), tk(2, review, regular), tk(3, rework), tk(4, todo)},
 			waiting: "T-003: " + reviewFull + "; T-001: " + reviewFull + "; T-004: " + reviewFull, slots: "IN REVIEW 1: T-002"},
-		{name: "clean review", tickets: ts{tk(1, review, "text="+history("run: review 1 clean, leaves abc")), tk(2, ready)}, wip: 2,
-			next: "implement T-002", reviewed: "T-001 abc"},
+		{name: "clean review", tickets: ts{tk(1, review, lines(clean)), tk(2, ready)}, wip: 2, next: "certify T-001"},
+		{name: "clean certifying review", tickets: ts{tk(1, review, lines(clean, sure))}, next: "publish T-001", slots: inReview},
+		{name: "certificate", tickets: ts{tk(1, review, lines(clean, sure, cert)), tk(2, ready)}, wip: 2,
+			next: "implement T-002", certified: "T-001 abc https://x/pull/1 false"},
+		{name: "certificate without checks", tickets: ts{tk(1, review, lines(clean, sure, cert+", no checks"))},
+			certified: "T-001 abc https://x/pull/1 true", slots: inReview},
+		{name: "the base was merged in", tickets: ts{tk(1, review, lines(clean, sure, cert, "run: update 1 done, leaves abc"))}, next: "certify T-001", slots: inReview},
+
+		{name: "outside: merged beats a question", tickets: ts{tk(1, review, lines(clean, sure, cert))}, next: "finish T-001", slots: inReview,
+			found: at(outside{merged: &pull{}, question: "Why?"})},
+		{name: "outside: question beats a certificate", tickets: ts{tk(1, review, lines(clean, sure, cert))}, next: "hold T-001", question: "Why?", slots: inReview,
+			found: at(outside{question: "Why?", branch: tip})},
+		{name: "outside: certified", tickets: ts{tk(1, review, lines(clean, sure, cert))}, certified: "T-001 abc https://x/pull/1 false", slots: inReview,
+			found: at(outside{branch: tip, yours: true, ci: "slow"})},
+		{name: "outside: yours to push", tickets: ts{tk(1, review, lines(clean, sure))}, unpushed: "T-001", slots: inReview,
+			found: at(outside{branch: tip, yours: true, ci: "slow"})},
+		{name: "outside: CI unfinished", tickets: ts{tk(1, review, lines(clean, sure))}, waiting: "T-001: slow", slots: inReview,
+			found: at(outside{branch: tip, ci: "slow"})},
+		{name: "outside: verified", tickets: ts{tk(1, review, lines(clean, sure))}, next: "publish T-001", slots: inReview, found: at(outside{branch: tip})},
+		{name: "outside: reviewed, yours", tickets: ts{tk(1, review, lines(clean))}, next: "certify T-001", slots: inReview, found: at(outside{branch: tip, yours: true})},
+		{name: "outside: verified, base moved", tickets: ts{tk(1, review, lines(clean, sure))}, next: "certify T-001", slots: inReview,
+			found: at(outside{branch: tip, behind: true, yours: true})},
+		{name: "outside: certified, base moved", tickets: ts{tk(1, review, lines(clean, sure, cert))}, next: "certify T-001", slots: inReview,
+			found: at(outside{branch: tip, behind: true})},
+		{name: "outside: branch moved", tickets: ts{tk(1, review, lines(clean, sure, cert))}, next: "validate T-001", slots: inReview,
+			found: at(outside{branch: branch{"b", "def"}, behind: true})},
+		{name: "outside: no branch", tickets: ts{tk(1, review, lines(clean))}, next: "validate T-001", slots: inReview, found: at(outside{})},
+		{name: "outside: the order beats the board's", tickets: ts{tk(1, review, "impact=high"), tk(2, review, lines(clean)), tk(3, review, lines(clean, sure)), tk(4, review, lines(clean))}, wip: 5,
+			next: "finish T-004", found: map[string]*outside{"T-002": {branch: tip}, "T-003": {branch: tip}, "T-004": {merged: &pull{}}}},
+		{name: "publish beats certify beats validate", tickets: ts{tk(1, review, "impact=high"), tk(2, review, lines(clean), "impact=medium"), tk(3, review, lines(clean, sure), "impact=low")}, wip: 5,
+			next: "publish T-003"},
+		{name: "certify beats validate", tickets: ts{tk(1, review, "impact=high"), tk(2, review, lines(clean))}, wip: 5, next: "certify T-002"},
 		{name: "review after rework", tickets: ts{tk(1, review, "text="+history("run: review 1 clean, leaves abc", "run: rework 1 done, leaves def"))},
 			next: "validate T-001", slots: "IN REVIEW 1: T-001"},
 		{name: "clean review before an answered hold", tickets: ts{tk(1, review, "text="+history("run: review 1 clean, leaves abc", `hold answered: "q" — redo`))},
@@ -105,15 +144,15 @@ func TestNext(t *testing.T) {
 			cfg := &config.Config{Process: c.dflt, Projects: []config.Project{
 				{Name: "demo", Path: ".", WIPInDevelopment: wip, WIPInReview: wip, Rick: c.rick},
 			}}
-			p := Next(flow.Default(), cfg, c.tickets)
+			p := Next(flow.Default(), cfg, c.tickets, c.found)
 
 			next := ""
 			if p.Ticket != nil {
 				next = p.Action + " " + p.Ticket.ID
 			}
-			var waiting, slots, reviewed []string
-			for _, v := range p.Reviewed {
-				reviewed = append(reviewed, v.Ticket.ID+" "+v.SHA)
+			var waiting, slots, certified []string
+			for _, v := range p.Certified {
+				certified = append(certified, fmt.Sprint(v.Ticket.ID, " ", v.SHA, " ", v.URL, " ", v.NoChecks))
 			}
 			for _, w := range p.Waiting {
 				waiting = append(waiting, w.Ticket.ID+": "+w.Reason)
@@ -124,7 +163,8 @@ func TestNext(t *testing.T) {
 			for _, g := range []struct{ what, got, want string }{
 				{"next", next, c.next},
 				{"question", p.Question, c.question},
-				{"reviewed", strings.Join(reviewed, "; "), c.reviewed},
+				{"certified", strings.Join(certified, "; "), c.certified},
+				{"unpushed", ids(p.Unpushed), c.unpushed},
 				{"held", ids(p.Held), c.held},
 				{"waiting", strings.Join(waiting, "; "), c.waiting},
 				{"slots", strings.Join(slots, "; "), c.slots},

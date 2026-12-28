@@ -1,6 +1,7 @@
 package run
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -30,6 +31,7 @@ var ends = map[string]map[string]string{
 	Implement: {outcomeDone: "in-review", outcomeSentBack: "to-do"},
 	Rework:    {outcomeDone: "in-review"},
 	Validate:  {outcomeClean: "in-review", outcomeBlocking: "rework"},
+	Certify:   {outcomeClean: "in-review", outcomeBlocking: "rework"},
 }
 
 // branch is a ticket's feature branch as a session left it.
@@ -104,6 +106,16 @@ func (l *loop) check(t *ticket.Ticket, action, outcome string) (b *branch, filed
 	}
 	if b == nil && action != Refine && slices.Contains([]string{outcomeDone, outcomeClean, outcomeBlocking}, outcome) {
 		return nil, nil, fmt.Errorf("left no branch %s*", l.branchPrefix(t))
+	}
+	if action == Certify && b != nil {
+		// for-each-ref, because a branch under a new name is no git error.
+		tip, err := git(l.trusted, "for-each-ref", "--format=%(objectname)", "refs/heads/"+b.name)
+		if err != nil {
+			return nil, nil, err
+		}
+		if tip != b.sha {
+			return nil, nil, errors.New("moved the branch, which a certifying review must leave as it is")
+		}
 	}
 
 	before, _ := ticket.LoadAll(l.def, l.trusted)

@@ -174,12 +174,14 @@ Flow commands:
                           n/min/p50/p90/max. Read-only. --json is optional here (default
                           output is two short tables, not a document dump).
   run [--max-tickets N] [--budget USD] [--timeout DURATION] [--take-over]
-                          Work through the unattended tickets in agent sessions, up to a
-                          clean review. Pushes only the base branch's bookkeeping and its
-                          own lock; reviewed branches stay on this machine. Needs an
-                          [unattended] section with a sandbox in pickle.toml and the
-                          in-tree layout. --budget and --timeout (default 2h) are per
-                          session; --take-over replaces the lock of a loop that died.
+                          Work through the unattended tickets in agent sessions, up to an
+                          open pull request whose commit passed the project's commands, a
+                          second review and CI. Merging is yours, and so is pushing a
+                          branch that changes .github/. Needs gh, signed in with write
+                          access, an [unattended] section with a sandbox in pickle.toml
+                          and the in-tree layout. --budget is per session; --timeout
+                          (default 2h) also limits each command and the wait for CI;
+                          --take-over replaces the lock of a loop that died.
   run --dry-run           Show the next unattended action and why the other unattended
                           tickets wait. Read-only; starts no session.
   changelog check [--since <ref>] [--until <ref>] [--changelog <path>] [--section <name>] [--show-excluded]

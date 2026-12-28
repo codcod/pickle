@@ -28,7 +28,7 @@ func runRun(args []string) int {
 	dryRun := fs.Bool("dry-run", false, "show the next unattended action and why the other tickets wait")
 	maxTickets := fs.Int("max-tickets", 0, "stop after working on `N` tickets (0: no limit)")
 	budget := fs.Float64("budget", 0, "stop a session once it has cost this many `USD` (0: no limit)")
-	timeout := fs.Duration("timeout", defaultRunTimeout, "stop a session after this `DURATION` (0: no limit)")
+	timeout := fs.Duration("timeout", defaultRunTimeout, "stop a session, a project command or the wait for CI after this `DURATION` (0: no limit)")
 	takeOver := fs.Bool("take-over", false, "take the lock over from a loop that is not running any more")
 	if err := fs.Parse(args); err != nil {
 		return exitUsage
@@ -78,27 +78,35 @@ func runRun(args []string) int {
 	if err != nil {
 		return errf("run: %v", err)
 	}
-	printPlan(report.Cfg, report.Plan, report.Fetch)
+	printPlan(report.Cfg, report.Plan, report.Push)
 	return exitOK
 }
 
-// printPlan prints p. fetch holds, per reviewed ticket, the command that brings
-// its branch here; it is nil for the preview, which knows no clones.
-func printPlan(cfg *config.Config, p run.Plan, fetch map[string]string) {
+// printPlan prints p. push holds, per ticket whose push is the user's, the
+// commands for it; it is nil for the preview, which looks at the tickets only.
+func printPlan(cfg *config.Config, p run.Plan, push map[string][]string) {
 	def := flow.ForName(cfg.FlowName())
 	label := func(t *ticket.Ticket) string {
 		st, _ := def.ByDir(t.Dir)
 		return fmt.Sprintf("%s (%s)", t.ID, st.Name)
 	}
 
-	if len(p.Reviewed) > 0 {
-		fmt.Println("publish:")
-		for _, v := range p.Reviewed {
-			fmt.Printf("  %s: review clean at %.7s\n", label(v.Ticket), run.OneLine(v.SHA))
-			if cmd := fetch[v.Ticket.ID]; cmd != "" {
+	if len(p.Certified) > 0 {
+		fmt.Println("merge:")
+		for _, c := range p.Certified {
+			none := ""
+			if c.NoChecks {
+				none = " (no checks)"
+			}
+			fmt.Printf("  %s: certified at %.7s — %s%s\n", label(c.Ticket), run.OneLine(c.SHA), run.OneLine(c.URL), none)
+		}
+	}
+	if len(p.Unpushed) > 0 {
+		fmt.Println("push:")
+		for _, t := range p.Unpushed {
+			fmt.Printf("  %s: changes .github/, so read that change and push it yourself, then run this again\n", label(t))
+			for _, cmd := range push[t.ID] {
 				fmt.Printf("    %s\n", cmd)
-			} else if fetch != nil {
-				fmt.Println("    the reviewed commit is not on this machine; the machine that ran the loop before has it")
 			}
 		}
 	}

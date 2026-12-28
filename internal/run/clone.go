@@ -25,7 +25,7 @@ import (
 	"github.com/codcod/pickle/internal/vcs"
 )
 
-// gitTimeout bounds one git command. vcs.Output's few seconds suit local
+// gitTimeout bounds one command of git or gh. vcs.Output's few seconds suit local
 // probes; these commands also talk to the remote. A var, so that a test can
 // shrink it.
 var gitTimeout = 5 * time.Minute
@@ -43,11 +43,23 @@ var errLockLost = errors.New("the lock on the remote is no longer ours (another 
 
 // gitIn runs git in dir with stdin and returns its raw stdout. No hook runs:
 // the loop's clones only ever hold copies of what others already committed.
+// The output comes with an error too, for commands that use the exit code to
+// answer.
 func gitIn(dir string, stdin []byte, args ...string) ([]byte, error) {
+	out, err := hostCommand([]string{"GIT_TERMINAL_PROMPT=0"}, stdin, "git", append([]string{"-C", dir, "-c", "core.hooksPath=" + os.DevNull, "-c", "log.showSignature=false"}, args...)...)
+	if err != nil {
+		err = gitError{fmt.Errorf("git %s: %w", args[0], err)}
+	}
+	return out, err
+}
+
+// hostCommand runs a tool outside the sandbox, with env added to a scrubbed
+// environment, and returns its raw stdout. An error ends with what it said.
+func hostCommand(env []string, stdin []byte, name string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "core.hooksPath=" + os.DevNull}, args...)...)
-	cmd.Env = append(vcs.WithoutRepoEnv(os.Environ()), "GIT_TERMINAL_PROMPT=0")
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Env = append(vcs.WithoutRepoEnv(os.Environ()), env...)
 	cmd.Stdin = bytes.NewReader(stdin)
 	// The ssh that git started outlives it and holds stderr open.
 	cmd.WaitDelay = gitTimeout / 60
@@ -55,15 +67,15 @@ func gitIn(dir string, stdin []byte, args ...string) ([]byte, error) {
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if errors.Is(err, exec.ErrWaitDelay) {
-		err = nil // git itself succeeded
+		err = nil // the command itself succeeded
 	}
 	if ctx.Err() != nil {
 		err = fmt.Errorf("timed out after %s", gitTimeout)
 	}
-	if err != nil {
-		return nil, gitError{fmt.Errorf("git %s: %w: %s", args[0], err, OneLine(stderr.String()))}
+	if said := tail(stderr.String()); err != nil && said != "" {
+		err = fmt.Errorf("%w: %s", err, said)
 	}
-	return out, nil
+	return out, err
 }
 
 // git is gitIn without stdin and with trimmed output.
@@ -79,7 +91,11 @@ type loop struct {
 	trusted, work string
 	origin        string // URL
 	base          string // branch name, e.g. "main"
+	ghHost        string // of the origin, as GitHub names it
 	locked        bool   // the lock on the remote was taken
+
+	passed  map[string]bool    // commits on which the project's commands passed in this run
+	waiting map[string]pending // tickets whose CI did not finish in this run, by id
 
 	// Set by prepare, from the base as it is on the remote.
 	head string // its commit
@@ -118,7 +134,8 @@ func open(o Options) (*loop, error) {
 	sum := sha256.Sum256([]byte(origin))
 	name := ticket.Slugify(path.Base(strings.TrimSuffix(filepath.ToSlash(origin), ".git")))
 	dir := filepath.Join(home, ".pickle", "run", name+"-"+hex.EncodeToString(sum[:6]))
-	l := &loop{Options: o, origin: origin, base: base, trusted: filepath.Join(dir, "trusted"), work: filepath.Join(dir, "work")}
+	l := &loop{Options: o, origin: origin, base: base, trusted: filepath.Join(dir, "trusted"), work: filepath.Join(dir, "work"),
+		passed: map[string]bool{}, waiting: map[string]pending{}}
 
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
@@ -324,13 +341,10 @@ func (l *loop) branches(t *ticket.Ticket) ([]string, error) {
 }
 
 // fetchCommand is what brings t's branch from the trusted clone to the user's
-// checkout, or "" when there is none. With sha set, the branch must be there.
-func (l *loop) fetchCommand(t *ticket.Ticket, sha string) string {
+// checkout, or "" when there is none.
+func (l *loop) fetchCommand(t *ticket.Ticket) string {
 	names, err := l.branches(t)
 	if err != nil || len(names) == 0 {
-		return ""
-	}
-	if tip, err := git(l.trusted, "rev-parse", "refs/heads/"+names[0]); sha != "" && (err != nil || tip != sha) {
 		return ""
 	}
 	return "git fetch " + shellQuote(l.trusted) + " " + shellQuote(names[0]+":"+names[0])
