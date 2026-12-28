@@ -589,6 +589,34 @@ cases in `TestFitToCommit`.
 - Wording: 19 of the 21 suggestions applied, one of them (8) with "must have reported"; 18 is outside the diff, and the
   second half of 21 had no proposal.
 
+### Review 4 (2026-12-28), scoped to a08cddc
+
+Verdict: F24–F31 are closed as reported; new blocking findings, five of the ten in how `reverted` judges a revert by
+content. To rework. Acceptance script `ALL OK`; build, test, lint and docs-check clean.
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F32 | blocking | correctness | — | A ticket goes to `6-done/` although its latest pull request was reverted, when an earlier one was merged too | Reproduced: PR #2 merged and reverted, ticket in `6-done/` through PR #1 | An older pull request never finishes a ticket whose newer one was reverted |
+| F33 | blocking | correctness | — | Commits that you removed from the branch on origin are pushed again without a question, when only a failed review saw them | Reproduced twice, also by the delegated reviewer: no hold, origin has the removed commit | No question only when origin is at the loop's copy |
+| F34 | blocking | correctness | — | A URL password with `<`, `>` or `"` is committed, which the old pattern masked; one that starts with digits and a slash still is | Reproduced with `fitToCommit` | Mask when in doubt |
+| F35 | blocking | correctness | — | After the answer that reverted changes should stay out, the ticket cannot end: the loop opens an empty pull request, which GitHub refuses, in every run | Reproduced: pull request 2 with 0 commits | Name the way out in the question; finish a branch that has the revert and adds nothing |
+| F36 | blocking | correctness | — | A pull request whose changes a later one of the ticket replaced is taken for a reverted one | Reproduced: hold for PR #1 | Recognise a revert by git's own line in the message |
+| F37 | blocking | correctness | — | Masking a session's raw JSON can make it unreadable, which discards the session and ends the run | Reproduced: a numeric credential in a cost field | Mask after parsing |
+| F38 | blocking | correctness | — | A full revert is missed when a later commit changed the same place, and the ticket goes to `6-done/` | Reproduced with a shared file | As F36 |
+| F39 | non-blocking | correctness | fixed inline | After a fast-forward merge, a revert of the last commit counts as a revert of the pull request | Reproduced; the question then names a revert that covers only a part | As F36; the question is still asked, and says what was reverted |
+| F40 | non-blocking | design | noted | After a partial revert on the base, the next update takes that part off the branch too | By reading. A merge commit always behaved so, and the base has the last word on what it contains | — |
+| F41 | non-blocking | stale-xref | fixed inline | The design does not describe the recorded merge and the questions about a revert and a branch moved back | Design § The loop | Correct on main |
+
+Disposition summary: 7 blocking; 2 fixed inline, 1 noted, 0 tickets.
+cost: estimated L, actual XL
+
+- [x] Reviewer independence: steps 1 to 4a and angle 7 delegated to a fresh sub-agent. No delegated finding discarded.
+- [x] In-tree stale-branch check: branch rebased onto main, no stale-branch warning.
+- [x] Implementation audit: acceptance test re-run by the delegated reviewer, who disabled each fix but F30 and saw a test fail.
+- [x] Correctness hunt: host tool (Claude Code's code review, high) over the fix diff, run by the orchestrator, 10 findings, 0 discarded, 9 reproduced, F40 by reading; angle 7 ran separately.
+- [x] Consistency and documentation audit: delegated; docs build clean.
+- [x] Docs-readability pass: run by a sub-agent, 9 suggestions, 0 fabricated, 0 outside the diff. Applied in the next round.
+
 ## History
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
@@ -604,3 +632,4 @@ cases in `TestFitToCommit`.
 - 2026-12-28 — IN REVIEW → REWORK: review 3: 6 blocking findings (F24–F29); two rework rounds used, needs a decision on squash merges
 - 2026-12-28 — plan amended inline: decisions 10 and 11, a squash merge is recorded in the branch, and a merge that the base has lost holds the ticket (approved by the user, review findings F24 to F26)
 - 2026-12-28 — REWORK → IN REVIEW: findings F24–F31 settled
+- 2026-12-28 — IN REVIEW → REWORK: review 4: 7 blocking findings (F32–F38), five about how a revert is recognised

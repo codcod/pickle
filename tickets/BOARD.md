@@ -20,11 +20,10 @@ Last updated: 2026-12-28
 
 ## IN REVIEW
 
-### pickle (1/1)
+### pickle (0/1)
 
 | id | title | depends-on |
 |---|---|---|
-| T-158 | pickle run: publish reviewed tickets as pull requests and certify the exact commit | [T-157] |
 
 ## REWORK
 
@@ -32,6 +31,7 @@ Last updated: 2026-12-28
 
 | id | title | open findings |
 |---|---|---|
+| T-158 | pickle run: publish reviewed tickets as pull requests and certify the exact commit | review 4: 7 blocking findings (F32–F38), five about how a revert is recognised |
 
 ## READY (impact order, per child)
 
