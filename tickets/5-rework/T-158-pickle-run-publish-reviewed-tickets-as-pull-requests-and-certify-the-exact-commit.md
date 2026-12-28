@@ -452,7 +452,36 @@ echo "OK $KIND"
 
 ## Review
 
-<!-- empty until IN REVIEW -->
+### Review 1 (2026-12-28) — commit 5ed0bf9
+
+Verdict: blocking findings, to rework. Acceptance script `ALL OK`; build, test, lint and docs-check clean.
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F1 | blocking | correctness | — | An open pull request whose number appears in any `hold answered:` line is ignored, and the loop tries to open a second one, which GitHub refuses; every later run ends there | Reproduced: close PR #1, get held, reopen it, answer. Two pull requests in the stand-in, which accepts duplicates | Settle closed and merged pull requests only; the stand-in refuses duplicates |
+| F2 | blocking | correctness | — | With two tickets in review, a certified ticket's `taken` ref is set to the other ticket's commit; after a rebase the ticket is then held for no reason | `unreproduced: needs two tickets and a rebase`: `runPhase` skips the fetch for certify but calls `markTaken`, which reads the shared `refs/pickle/origin/branch/` | Keep the fetched branches per ticket |
+| F3 | blocking | correctness | — | `finish` runs the commands on a base that lacks the merge when you merge between the fetch and `gh pr list`; contradicts Task 5 | Reproduced: main broken by the merge, err nil, ticket in `6-done/` | Check that the base contains the merge commit |
+| F4 | blocking | correctness | — | A ticket stays listed as certified after its branch on origin was forced back to an older commit; merging then brings the dropped commit back | Reproduced: listed at 35fc8c1, pull request head 213a3e4 | Hold and ask |
+| F5 | blocking | correctness | — | A second, empty pull request follows when you merge while the loop has just merged the base into its branch. Mandated by T-158 decision 10, so the fix needs the user's sign-off | Reproduced: 2 pull requests, empty diff to main | Finish the ticket when its branch adds nothing to the base |
+| F6 | blocking | correctness | — | With a GitHub Enterprise origin, `gh api` asks github.com | `GH_REPO=https://ghe.example.com/o/r GH_DEBUG=api gh api …` requests api.github.com | Set `GH_HOST` |
+| F7 | blocking | correctness | — | A sandbox that stops working during `finish` is recorded as a broken base, and the merged ticket goes to rework | Reproduced: exit status 125 from the wrapper, ticket in `5-rework/` | Try the sandbox before recording a failure |
+| F8 | blocking | correctness | — | The commands under `push:` are refused when a rework rewrote a branch that was pushed before | `unreproduced: git's documented rule`: `report` prints a plain fetch and push, both not fast-forward | Print commands that replace the old branch |
+| F9 | blocking | correctness | — | A workflow that ended without a job as `action_required`, `cancelled` or `timed_out` counts as no check, and the commit is certified | Reproduced: `certified …, no checks` | Count every conclusion that is not a pass |
+| F10 | blocking | correctness | — | Output of a failing command is committed and pushed with secrets in it, for example `CLAUDE_CODE_OAUTH_TOKEN`, which the manual passes into the sandbox | Reproduced by the delegated reviewer: the token in `git show main:tickets/5-rework/…` | Replace the values of credential variables; say in the manual that output is committed |
+| F11 | non-blocking | docs-gap | fixed inline | The manual does not say that the `.github/` rule leaves out other CI systems, such as `.circleci/` | `lifecycle.adoc`, *Running the loop* | One clause |
+| F12 | non-blocking | design | noted | Command output is buffered without a bound | `runCommand` in `certify.go`; sessions have the same pattern | — |
+| F13 | non-blocking | stale-xref | fixed inline | A comment says that only sessions run behind `Sandbox` | `internal/config/config.go` | One clause |
+| F14 | non-blocking | stale-xref | fixed inline | T-156 quotes the README line that this branch changed | T-156 § Scope | Patch T-156 |
+
+Disposition summary: 10 blocking; 3 fixed inline, 1 noted, 0 tickets.
+cost: estimated L, actual L
+
+- [x] Reviewer independence: the orchestrator wrote the branch; steps 1 to 4a and angle 7 delegated to a fresh sub-agent. No delegated finding discarded.
+- [x] In-tree stale-branch check: branch rebased onto main, `pickle doctor` without a stale-branch warning.
+- [x] Implementation audit: acceptance test re-run by the delegated reviewer; Task 5 partially met (F3), the rest met.
+- [x] Correctness hunt: host tool (Claude Code's code review, high) run by the orchestrator, 9 findings, 0 discarded; angle 7 ran separately.
+- [x] Consistency audit and documentation audit: delegated; docs build clean.
+- [ ] Docs-readability pass: skipped until the re-review, because the rework changes the same pages.
 
 ## History
 
@@ -461,3 +490,4 @@ echo "OK $KIND"
 - 2026-12-28 — plan amended inline: applicability gate, approved by the user: `.github/` is compared with the base as well (decision 2), command output is indented in `## Review`, a failed command is repeated on the base with those before it, and a failed certify attempt keeps the stage and drops branch changes
 - 2026-12-28 — READY → IN DEVELOPMENT: picked up; applicability gate: 3 blocking findings fixed inline, 4 non-blocking (3 fixed inline, 1 noted)
 - 2026-12-28 — IN DEVELOPMENT → IN REVIEW: acceptance green; build, test, lint and docs-check clean; live check not run yet
+- 2026-12-28 — IN REVIEW → REWORK: 10 blocking findings (F1–F10); F5 needs a decision by the user

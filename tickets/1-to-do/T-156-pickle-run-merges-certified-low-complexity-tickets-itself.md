@@ -46,8 +46,8 @@ If either fails, this ticket stays in `1-to-do/`.
   repository must also name `skill/` and `justfile`.
 - **Revert.** When the commands fail on `main` after the loop's own merge, it opens a revert pull request and
   merges it once the commands pass on it. The ticket goes to `5-rework/` with a hold, and the run stops.
-- **README.** § *Is brine right for you?* says brine does not fit if "You want agents to push and merge on
-  their own". That line becomes wrong and changes here.
+- **README.** § *Is brine right for you?* says brine does not fit if "You want agents to merge on their
+  own". That line becomes wrong and changes here.
 
 ### Expected use in this repository
 
@@ -68,3 +68,4 @@ have needed a change. A human still cuts every release.
 - 2026-12-22 — created (TO DO). source: chat: build step 4 of `tickets/design/2026-12-22-unattended-brine.md`, filed at the user's request with the other three steps
 - 2026-12-26 — impact sweep (T-154 review): condition 1 is met, by a tie that the user accepted; condition 2 is still open
 - 2026-12-26 — T-155 was split: this ticket now depends on T-158, and the `protected` paths moved here (user decisions)
+- 2026-12-28 — impact sweep (T-158 review, F14): the README line it changes now reads "You want agents to merge on their own"
