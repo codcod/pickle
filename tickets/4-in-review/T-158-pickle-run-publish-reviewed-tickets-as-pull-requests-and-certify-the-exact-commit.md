@@ -101,7 +101,10 @@ commits go on `main`, never on this branch.
    need an ordinary review again. Commits that touch only `tickets/` do not count.
 10. **A merged pull request finishes the ticket when it contains the last recorded commit, or when the branch adds
     nothing to the base outside `tickets/`.** Otherwise one that ends at an older commit is ignored, and a new pull request brings the rest. When neither contains the other, the ticket is held.
-11. **A pull request is settled by naming it in the hold's question,** which `hold answered:` repeats, as T-157 does with
+    After a squash or a rebase merge, `certify` first records the merge in the branch with a merge commit, so that git
+    compares the two correctly from then on. When the base has lost the changes of the merged pull request, for example
+    by a revert, the ticket is held with a question instead of finished.
+11. **A pull request is settled by the question of an answered hold that is about it,** which `hold answered:` repeats, as T-157 does with
     `lastRecorded`. No other record of it is kept.
 12. **`gh` runs only on the host, always with `-R <origin>` or `GH_REPO`.** Without it, `gh` picks the parent repository
     when origin is a fork. Pull requests from forks are ignored.
@@ -483,7 +486,7 @@ cost: estimated L, actual L
 - [x] Consistency audit and documentation audit: delegated; docs build clean.
 - [ ] Docs-readability pass: skipped until the re-review, because the rework changes the same pages.
 
-### Rework fix record — round 1 (commits 5b2a445..1cd01a2)
+### Rework fix record — round 1 (commits d6b7348..e316751)
 
 Each fix except F6 has a test in `internal/run/certify_test.go` that fails without it. For F6 the stand-in for `gh` refuses a wrong host.
 
@@ -499,7 +502,7 @@ Each fix except F6 has a test in `internal/run/certify_test.go` that fails witho
 - F10: the values of environment variables with names like credentials are replaced in all text the loop commits; the manual says that output is committed.
 - F11, F13: fixed in the same commit. F14: T-156 patched on main.
 
-### Review 2 (2026-12-28), scoped to 5b2a445..1cd01a2
+### Review 2 (2026-12-28), scoped to d6b7348..e316751
 
 Verdict: F1–F14 are closed; the fixes brought new blocking findings, to rework. Acceptance script `ALL OK`; build, test, lint and docs-check clean.
 
@@ -525,7 +528,7 @@ cost: estimated L, actual L
 - [x] Consistency and documentation audit: delegated; docs build clean.
 - [ ] Docs-readability pass: open until the next re-review.
 
-### Rework fix record — round 2 (commit f16e90a)
+### Rework fix record — round 2 (commit bb86ec4)
 
 Every fix has a test in `internal/run/certify_test.go`; those for F15 to F20 were seen to fail without it.
 
@@ -537,7 +540,7 @@ Every fix has a test in `internal/run/certify_test.go`; those for F15 to F20 wer
 - F20, F21, F22: longest value first, also on one line; more names, and passwords in URLs; masked where the output is read. The manual lists the names.
 - F23: CLI reference corrected here, the design on main. The manual now asks for Git 2.40, which `git merge-tree --merge-base` needs.
 
-### Review 3 (2026-12-28), scoped to f16e90a
+### Review 3 (2026-12-28), scoped to bb86ec4
 
 Verdict: F15–F23 are closed as reported; their fixes brought new blocking findings, to rework. Second rework round of this session, so it stops here. Acceptance script `ALL OK`; build, test, lint and docs-check clean.
 
@@ -555,7 +558,7 @@ Verdict: F15–F23 are closed as reported; their fixes brought new blocking find
 Disposition summary: 6 blocking; 0 fixed inline, 2 noted, 0 tickets. F30 and F31 touch the lines that the next round changes or sit beside them; the user may put them in its scope.
 cost: estimated L, actual XL — three reviews, mostly over squash merges
 
-**Proposal for F24 to F26**, not yet agreed: drop the rules that choose a merge base (`squashed`, `hasAll` with `from`). When a pull request was merged and the base does not contain its head, record the merge in the ticket's branch once, as a merge commit of the branch and the pull request's merge commit, compared with the merge of the pull request's head and the last base commit that the branch has. From then on plain git gives the right answers. A merge that was reverted on the base holds the ticket with a question.
+**Proposal for F24 to F26**, agreed by the user on 2026-12-28 and done in round 3: drop the rules that choose a merge base (`squashed`, `hasAll` with `from`). When a pull request was merged and the base does not contain its head, record the merge in the ticket's branch once, as a merge commit of the branch and the pull request's merge commit, compared with the merge of the pull request's head and the last base commit that the branch has. From then on plain git gives the right answers. A merge that was reverted on the base holds the ticket with a question.
 
 - [x] Reviewer independence: steps 1 to 4a and angle 7 delegated to a fresh sub-agent. No delegated finding discarded.
 - [x] In-tree stale-branch check: branch rebased onto main, no stale-branch warning.
@@ -563,6 +566,28 @@ cost: estimated L, actual XL — three reviews, mostly over squash merges
 - [x] Correctness hunt: host tool (Claude Code's code review, high) over the fix diff, run by the orchestrator, 9 findings, 0 discarded, all reproduced; angle 7 ran separately.
 - [x] Consistency and documentation audit: delegated; docs build clean.
 - [x] Docs-readability pass: run by a sub-agent, 21 suggestions, 0 fabricated in the 20 passages checked, 1 outside the diff. Not applied yet; run it again after the next round, which changes the same pages.
+
+### Rework fix record — round 3 (commit 8abfc97)
+
+Scope agreed by the user: F24 to F29 with the proposal above, F30 and F31, and the wording from the readability pass.
+F24 to F29 and F31 each have a test in `internal/run/certify_test.go` that was seen to fail without the fix; F30 has new
+cases in `TestFitToCommit`.
+
+- F24, F25: the rules that chose a merge base are gone. After a squash or rebase merge, `joined` merges the pull request's
+  merge commit into the branch once, compared with the merge of its head and the last base commit that the branch has.
+  Whether the branch adds something is judged on that result with a plain merge.
+- F26: `reverted` recognises a merge of which the base has nothing left, because taking the changes out again would
+  change nothing. The ticket is then held with a question, whether or not the branch has that base. After the answer,
+  an update that would take the changes off the branch becomes a finding.
+- F27: for a certified ticket, origin is compared with the certified commit; a new certificate for a commit ends the
+  answer about it.
+- F28: no question when the branch on origin contains the last recorded commit.
+- F29: a skipped run is no twin.
+- F30: control characters are removed before masking; in a URL, the user name is masked with the password, which may contain
+  `@` and `/`.
+- F31: a session's output is masked where it is read.
+- Wording: 19 of the 21 suggestions applied, one of them (8) with "must have reported"; 18 is outside the diff, and the
+  second half of 21 had no proposal.
 
 ## History
 
@@ -577,3 +602,5 @@ cost: estimated L, actual XL — three reviews, mostly over squash merges
 - 2026-12-28 — IN REVIEW → REWORK: review 2: 5 blocking findings in the fixes (F15–F19)
 - 2026-12-28 — REWORK → IN REVIEW: findings F15–F23 settled
 - 2026-12-28 — IN REVIEW → REWORK: review 3: 6 blocking findings (F24–F29); two rework rounds used, needs a decision on squash merges
+- 2026-12-28 — plan amended inline: decisions 10 and 11, a squash merge is recorded in the branch, and a merge that the base has lost holds the ticket (approved by the user, review findings F24 to F26)
+- 2026-12-28 — REWORK → IN REVIEW: findings F24–F31 settled
