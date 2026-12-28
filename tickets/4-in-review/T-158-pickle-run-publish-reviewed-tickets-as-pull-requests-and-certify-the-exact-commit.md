@@ -483,7 +483,7 @@ cost: estimated L, actual L
 - [x] Consistency audit and documentation audit: delegated; docs build clean.
 - [ ] Docs-readability pass: skipped until the re-review, because the rework changes the same pages.
 
-### Rework fix record — round 1 (commits 3a7fe3c..69aad55)
+### Rework fix record — round 1 (commits 5b2a445..1cd01a2)
 
 Each fix except F6 has a test in `internal/run/certify_test.go` that fails without it. For F6 the stand-in for `gh` refuses a wrong host.
 
@@ -499,7 +499,7 @@ Each fix except F6 has a test in `internal/run/certify_test.go` that fails witho
 - F10: the values of environment variables with names like credentials are replaced in all text the loop commits; the manual says that output is committed.
 - F11, F13: fixed in the same commit. F14: T-156 patched on main.
 
-### Review 2 (2026-12-28), scoped to 3a7fe3c..69aad55
+### Review 2 (2026-12-28), scoped to 5b2a445..1cd01a2
 
 Verdict: F1–F14 are closed; the fixes brought new blocking findings, to rework. Acceptance script `ALL OK`; build, test, lint and docs-check clean.
 
@@ -524,6 +524,18 @@ cost: estimated L, actual L
 - [x] Correctness hunt: host tool (Claude Code's code review, high) over the fix diff, run by the orchestrator, 7 findings, 0 discarded; angle 7 ran separately.
 - [x] Consistency and documentation audit: delegated; docs build clean.
 - [ ] Docs-readability pass: open until the next re-review.
+
+### Rework fix record — round 2 (commit f16e90a)
+
+Every fix has a test in `internal/run/certify_test.go`; those for F15 to F20 were seen to fail without it.
+
+- F15: a closed pull request is settled by its number and commit, and a later certificate for it ends that. Only the question of an answered hold counts, not the answer.
+- F16: whether the branch adds something is judged by its changes since the merged head. The update after a squash merge also compares with that head, because git would bring the removed code back; not when the base lost the squashed content again, for example by a revert.
+- F17: origin is compared with what the loop last pushed, before every session on the branch and before publishing.
+- F18: a cancelled workflow without a job is ignored when the same workflow has another run for the commit.
+- F19: from the second push on, the printed commands never use the user's local branch. The first ones are unchanged, as the acceptance test uses them.
+- F20, F21, F22: longest value first, also on one line; more names, and passwords in URLs; masked where the output is read. The manual lists the names.
+- F23: CLI reference corrected here, the design on main. The manual now asks for Git 2.40, which `git merge-tree --merge-base` needs.
 
 ## History
 
