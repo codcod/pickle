@@ -682,6 +682,28 @@ Scope agreed by the user: remove revert detection, F44, F46 to F48. The tests fo
 - F48: a session whose reply has a credential's digits in a number; the second half went away with `undoes`.
 - F49: the design corrected on main.
 
+### Review 6 (2026-12-28), scoped to 870bf97
+
+Verdict: no blocking findings; F42–F52 are closed. The ticket stays in review for the live check of the acceptance test, which the user
+runs now. Acceptance script `ALL OK`; build, test, lint and docs-check clean.
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F53 | non-blocking | docs-gap | fixed inline | The manual does not say that the loop starts dependent tickets after a merge that was reverted | By reading: `move.UnmetDependency` asks for a merge line only | One sentence, with the hold that prevents it |
+| F54 | non-blocking | stale-xref | fixed inline | A comment says "taken back", which now reads like a revert | `lookAtPulls` in `internal/run/branch.go` | Name the forced push |
+| F55 | non-blocking | test-gap | noted | No test covers `log.showSignature=false` | Checked by hand with a signed commit, twice | — |
+
+Disposition summary: 0 blocking; 2 fixed inline, 1 noted, 0 tickets.
+cost: estimated L, actual XL — five rework rounds, mostly over merges and reverts on the base
+
+- [x] Reviewer independence: steps 1 to 4a and angle 7 delegated to a fresh sub-agent. No delegated finding discarded.
+- [x] In-tree stale-branch check: branch rebased onto main, no stale-branch warning.
+- [x] Implementation audit: acceptance test re-run by the delegated reviewer, who also undid fixes to see tests fail.
+- [ ] Live check: not run yet.
+- [x] Correctness hunt: host tool (Claude Code's code review, high) over the fix diff, run by the orchestrator, 1 finding (F53), 0 discarded; angle 7 ran separately.
+- [x] Consistency and documentation audit: delegated; docs build clean.
+- [x] Docs-readability pass: run by a sub-agent, 5 suggestions, 0 fabricated, 0 outside the diff; all applied, the first one merged with F53.
+
 ## History
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
