@@ -84,7 +84,7 @@ tickets and takes the first row that applies:
 | # | Board state | Action |
 |---|---|---|
 | 1 | In review, and a merged PR contains the branch tip, or the branch adds nothing more to `main` after a merge | Run the commands on `main`, record the merge, move to `6-done/` |
-| 2 | In review, and since the last answered hold a PR was closed without a merge, a merge was reverted on `main`, or the branch on the remote was moved back | Hold |
+| 2 | In review, and since the last answered hold a PR was closed without a merge, or the branch on the remote was moved back | Hold |
 | 3 | In review, certified, and the loop may merge it | Merge |
 | 4 | In review, certified, and the merge is yours | Leave it, and look at the next ticket |
 | 5 | In review, last review clean, branch tip is the commit that review left | Merge `main` in if it gained code, run the commands, start the certifying review. Then push, open the PR and wait for CI |
@@ -111,8 +111,8 @@ prints the commands and goes on once the commit is on the remote.
 **Row 1 comes first** because it also covers a crash between the merge and its record, and a merge you made
 yourself. The loop never merges a PR without reading its state first. An answered
 hold settles a merged PR that lacks the rework's commits, and that one closing of a closed PR. Row 5 then opens a
-new PR when none is open. An open PR is never settled. A merge that was reverted on `main` does not finish the ticket:
-the loop asks whether the changes should come back.
+new PR when none is open. An open PR is never settled. A merge that was reverted on `main`
+still counts as a merge, decided on 2026-12-28: neither content nor commit messages tell a revert reliably.
 
 **A squash merge is recorded in the branch.** Git cannot tell that `main` has the changes of a squashed or rebased PR.
 If the branch goes on after it, the loop first merges the PR's merge commit into the branch, compared with what both

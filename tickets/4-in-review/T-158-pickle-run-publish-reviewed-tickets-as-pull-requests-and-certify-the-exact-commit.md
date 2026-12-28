@@ -102,8 +102,8 @@ commits go on `main`, never on this branch.
 10. **A merged pull request finishes the ticket when it contains the last recorded commit, or when the branch adds
     nothing to the base outside `tickets/`.** Otherwise one that ends at an older commit is ignored, and a new pull request brings the rest. When neither contains the other, the ticket is held.
     After a squash or a rebase merge, `certify` first records the merge in the branch with a merge commit, so that git
-    compares the two correctly from then on. When the newest merged pull request was reverted on the base, which the
-    line `This reverts commit <sha>` in a later message shows, the ticket is held with a question instead of finished.
+    compares the two correctly from then on. A pull request that was merged counts as merged even when the base reverted
+    it later; the loop does not look for reverts, and the manual says what follows.
 11. **A pull request is settled by the question of an answered hold that is about it,** which `hold answered:` repeats, as T-157 does with
     `lastRecorded`. No other record of it is kept.
 12. **`gh` runs only on the host, always with `-R <origin>` or `GH_REPO`.** Without it, `gh` picks the parent repository
@@ -655,7 +655,7 @@ of this session, so it stops here. Acceptance script `ALL OK`; build, test, lint
 Disposition summary: 5 blocking; 0 fixed inline, 6 noted, 0 tickets.
 cost: estimated L, actual XL
 
-**Proposal, not yet agreed.** Rounds 3 and 4 recognised a revert by content and by message, and both were wrong in several
+**Proposal, agreed by the user on 2026-12-28 and done in round 5.** Rounds 3 and 4 recognised a revert by content and by message, and both were wrong in several
 cases. Remove it: the loop then treats a merged pull request as merged, whatever happens to it on the base later. That closes
 F42, F43, F45, F51, F49, F50 and F52. The manual says what follows: after a revert, the ticket still goes to `6-done/`,
 and a branch that goes on loses the changes at its next update, as git does; to bring them back, revert the
@@ -668,6 +668,19 @@ in reviews 4 and 5 and stays.
 - [x] Correctness hunt: host tool (Claude Code's code review, high) over the fix diff, run by the orchestrator, 7 findings, 0 discarded; all reproduced but the outcome of F52, which is milder than reported; angle 7 ran separately.
 - [x] Consistency and documentation audit: delegated; docs build clean.
 - [ ] Docs-readability pass: open until the next re-review, because the round will change the same passages.
+
+### Rework fix record — round 5 (commit 934a13a)
+
+Scope agreed by the user: remove revert detection, F44, F46 to F48. The tests for F44 and F48 were seen to fail without the fix.
+
+- F42, F43, F45, F51, F50, F52: `revertOf`, `undoes`, the question and the finding about reverts are gone. A test pins that a
+  reverted merge finishes the ticket. The manual says that the loop does not notice a revert, that a branch which goes on can lose
+  the reverted changes, and how to bring them back. This takes back the fix for F26 on purpose.
+- F44: `update` records origin's commit as taken before it moves the loop's copy.
+- F46: every git command of the loop runs with `log.showSignature=false`; checked by hand with a signed commit, no test.
+- F47: the user name may contain `@`; new case in `TestFitToCommit`.
+- F48: a session whose reply has a credential's digits in a number; the second half went away with `undoes`.
+- F49: the design corrected on main.
 
 ## History
 
@@ -688,3 +701,5 @@ in reviews 4 and 5 and stays.
 - 2026-12-28 — plan amended inline: decision 10, a revert is recognised by git's line in the commit message, not by content (review findings F32, F36 and F38)
 - 2026-12-28 — REWORK → IN REVIEW: findings F32–F41 settled
 - 2026-12-28 — IN REVIEW → REWORK: review 5: 5 blocking findings (F42–F45, F51), four about reverted merges; two rework rounds used, needs a decision on them
+- 2026-12-28 — plan amended inline: decision 10, a merged pull request counts as merged even when it was reverted (decided by the user, review findings F42, F43, F45 and F51)
+- 2026-12-28 — REWORK → IN REVIEW: findings F42–F52 settled, revert detection removed
