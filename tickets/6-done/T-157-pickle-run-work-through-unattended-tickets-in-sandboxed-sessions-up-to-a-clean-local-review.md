@@ -797,3 +797,4 @@ its permit file since 3c4093d, so the real `claude` has not run through the pres
 - 2026-12-27 — IN REVIEW → DONE: review 9 clean: Y1 closed, 1 fixed inline (Z2), 1 noted (Z1); not published yet
 - 2026-12-27 — published with user approval: PR #118, awaiting the human merge; branch tidied into caa62fc, 39cfc8f and cffacf8, the commits named in the review are on the local branch backup/T-157-before-tidy
 - 2026-12-27 — merged to main (2fbbba5, https://github.com/codcod/pickle/commit/2fbbba5)
+- 2026-12-28 — live check with a real token, Docker and the private test repository, run by the user on the merged code (b13a0d3): a refine session stopped by two Ctrl-C left no container, no lock and no record; the next run refined T-003 there to READY, pushed the record and left no container and no lock. Implement and review sessions did not run: T-003 now waits for a ticket that is not merged
