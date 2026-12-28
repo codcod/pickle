@@ -483,7 +483,7 @@ cost: estimated L, actual L
 - [x] Consistency audit and documentation audit: delegated; docs build clean.
 - [ ] Docs-readability pass: skipped until the re-review, because the rework changes the same pages.
 
-### Rework fix record — round 1 (commit 3b5c2a0), F5 still open
+### Rework fix record — round 1 (commit 0f624f5), F5 still open
 
 Each fix except F6 has a test in `internal/run/certify_test.go` that fails without it. For F6 the stand-in for `gh` refuses a wrong host.
 
