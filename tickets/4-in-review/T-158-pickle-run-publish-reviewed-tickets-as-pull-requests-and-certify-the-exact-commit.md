@@ -486,7 +486,7 @@ cost: estimated L, actual L
 - [x] Consistency audit and documentation audit: delegated; docs build clean.
 - [ ] Docs-readability pass: skipped until the re-review, because the rework changes the same pages.
 
-### Rework fix record — round 1 (commits ..)
+### Rework fix record — round 1 (commits a2e0faf..f39f8bd)
 
 Each fix except F6 has a test in `internal/run/certify_test.go` that fails without it. For F6 the stand-in for `gh` refuses a wrong host.
 
@@ -502,7 +502,7 @@ Each fix except F6 has a test in `internal/run/certify_test.go` that fails witho
 - F10: the values of environment variables with names like credentials are replaced in all text the loop commits; the manual says that output is committed.
 - F11, F13: fixed in the same commit. F14: T-156 patched on main.
 
-### Review 2 (2026-12-28), scoped to ..
+### Review 2 (2026-12-28), scoped to a2e0faf..f39f8bd
 
 Verdict: F1–F14 are closed; the fixes brought new blocking findings, to rework. Acceptance script `ALL OK`; build, test, lint and docs-check clean.
 
@@ -528,7 +528,7 @@ cost: estimated L, actual L
 - [x] Consistency and documentation audit: delegated; docs build clean.
 - [ ] Docs-readability pass: open until the next re-review.
 
-### Rework fix record — round 2 (commit )
+### Rework fix record — round 2 (commit 9cbd823)
 
 Every fix has a test in `internal/run/certify_test.go`; those for F15 to F20 were seen to fail without it.
 
@@ -540,7 +540,7 @@ Every fix has a test in `internal/run/certify_test.go`; those for F15 to F20 wer
 - F20, F21, F22: longest value first, also on one line; more names, and passwords in URLs; masked where the output is read. The manual lists the names.
 - F23: CLI reference corrected here, the design on main. The manual now asks for Git 2.40, which `git merge-tree --merge-base` needs.
 
-### Review 3 (2026-12-28), scoped to 
+### Review 3 (2026-12-28), scoped to 9cbd823
 
 Verdict: F15–F23 are closed as reported; their fixes brought new blocking findings, to rework. Second rework round of this session, so it stops here. Acceptance script `ALL OK`; build, test, lint and docs-check clean.
 
@@ -567,7 +567,7 @@ cost: estimated L, actual XL — three reviews, mostly over squash merges
 - [x] Consistency and documentation audit: delegated; docs build clean.
 - [x] Docs-readability pass: run by a sub-agent, 21 suggestions, 0 fabricated in the 20 passages checked, 1 outside the diff. Not applied yet; run it again after the next round, which changes the same pages.
 
-### Rework fix record — round 3 (commit )
+### Rework fix record — round 3 (commit 3db648f)
 
 Scope agreed by the user: F24 to F29 with the proposal above, F30 and F31, and the wording from the readability pass.
 F24 to F29 and F31 each have a test in `internal/run/certify_test.go` that was seen to fail without the fix; F30 has new
@@ -589,7 +589,7 @@ cases in `TestFitToCommit`.
 - Wording: 19 of the 21 suggestions applied, one of them (8) with "must have reported"; 18 is outside the diff, and the
   second half of 21 had no proposal.
 
-### Review 4 (2026-12-28), scoped to 
+### Review 4 (2026-12-28), scoped to 3db648f
 
 Verdict: F24–F31 are closed as reported; new blocking findings, five of the ten in how `reverted` judges a revert by
 content. To rework. Acceptance script `ALL OK`; build, test, lint and docs-check clean.
