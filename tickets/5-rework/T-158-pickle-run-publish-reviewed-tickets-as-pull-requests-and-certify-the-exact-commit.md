@@ -537,6 +537,33 @@ Every fix has a test in `internal/run/certify_test.go`; those for F15 to F20 wer
 - F20, F21, F22: longest value first, also on one line; more names, and passwords in URLs; masked where the output is read. The manual lists the names.
 - F23: CLI reference corrected here, the design on main. The manual now asks for Git 2.40, which `git merge-tree --merge-base` needs.
 
+### Review 3 (2026-12-28), scoped to f16e90a
+
+Verdict: F15–F23 are closed as reported; their fixes brought new blocking findings, to rework. Second rework round of this session, so it stops here. Acceptance script `ALL OK`; build, test, lint and docs-check clean.
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F24 | blocking | correctness | — | After a squash merge, the update of a branch that had already merged newer base code conflicts for no reason, and the ticket goes to rework although all its work is merged | Reproduced: certified, base update, squash merge, base edits the same line: `main has new code that conflicts` | See the proposal below |
+| F25 | blocking | correctness | — | A repair that removes something is still undone when the base has since changed another part of the squashed work | Reproduced: the removed file `y` and a file deleted on main are back on the branch, and the same hold returns | See the proposal below |
+| F26 | blocking | correctness | — | A ticket goes to `6-done/` although its squash merge was reverted, once the branch has merged that base | Reproduced: in `6-done/`, `code` is not on main | See the proposal below |
+| F27 | blocking | correctness | — | A branch moved back on origin is still listed as certified: with an old `taken` ref on a second machine, or when it is moved back from the same commit a second time | Reproduced: both: no hold, one certified ticket, pull request head without the certified commit | Prefer the certified commit over `taken`; a new certificate ends the old answer |
+| F28 | blocking | correctness | — | The loop holds the ticket for a push that it asked for, when a rework dropped the last commits of a branch that you push | Reproduced: origin and the loop's copy are the same commit, and the hold says it was moved back | Ask only when origin differs from the loop's copy |
+| F29 | blocking | correctness | — | A cancelled workflow run is ignored when its twin was only skipped, so a commit is certified although no job ran | Reproduced: `run: certified …`, without `no checks` | A skipped run is no twin |
+| F30 | non-blocking | correctness | noted | Secrets that stay in committed output: a value with colour codes in it, a URL password with `@` or `/`, a token as the user name of a URL | Reproduced: `clip(fitToCommit(…))` returns the whole token; `postgres://me:***@ss@db/x`; `https://ghp_…@github.com` unchanged | Strip codes before masking; mask up to the last `@`, user name included |
+| F31 | non-blocking | design | noted | A session's raw output in an error on the terminal is not masked | `readReply` and `ask` in `internal/run/session.go`; not committed | Mask there too |
+
+Disposition summary: 6 blocking; 0 fixed inline, 2 noted, 0 tickets. F30 and F31 touch the lines that the next round changes or sit beside them; the user may put them in its scope.
+cost: estimated L, actual XL — three reviews, mostly over squash merges
+
+**Proposal for F24 to F26**, not yet agreed: drop the rules that choose a merge base (`squashed`, `hasAll` with `from`). When a pull request was merged and the base does not contain its head, record the merge in the ticket's branch once, as a merge commit of the branch and the pull request's merge commit, compared with the merge of the pull request's head and the last base commit that the branch has. From then on plain git gives the right answers. A merge that was reverted on the base holds the ticket with a question.
+
+- [x] Reviewer independence: steps 1 to 4a and angle 7 delegated to a fresh sub-agent. No delegated finding discarded.
+- [x] In-tree stale-branch check: branch rebased onto main, no stale-branch warning.
+- [x] Implementation audit: acceptance test re-run by the delegated reviewer, who removed the fixes for F15 to F20 and saw a test fail each time.
+- [x] Correctness hunt: host tool (Claude Code's code review, high) over the fix diff, run by the orchestrator, 9 findings, 0 discarded, all reproduced; angle 7 ran separately.
+- [x] Consistency and documentation audit: delegated; docs build clean.
+- [x] Docs-readability pass: run by a sub-agent, 21 suggestions, 0 fabricated in the 20 passages checked, 1 outside the diff. Not applied yet; run it again after the next round, which changes the same pages.
+
 ## History
 
 - 2026-12-26 — created (TO DO). source: chat: split from T-155 at its refinement, decided by the user
@@ -549,3 +576,4 @@ Every fix has a test in `internal/run/certify_test.go`; those for F15 to F20 wer
 - 2026-12-28 — REWORK → IN REVIEW: findings F1–F14 settled
 - 2026-12-28 — IN REVIEW → REWORK: review 2: 5 blocking findings in the fixes (F15–F19)
 - 2026-12-28 — REWORK → IN REVIEW: findings F15–F23 settled
+- 2026-12-28 — IN REVIEW → REWORK: review 3: 6 blocking findings (F24–F29); two rework rounds used, needs a decision on squash merges
