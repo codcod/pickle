@@ -73,7 +73,9 @@ Before a READY ticket enters development, three checks run:
   not a judgement call.
 * *Applicability* — a freshness re-check of the plan's assumptions against the
   current tree, run on every pickup; a stale plan is routed back to be
-  re-refined rather than implemented (§8).
+  re-refined rather than implemented (§8). In regular brine the agent waits for
+  you only when this check finds something blocking. Otherwise it reports any
+  findings, says how it handled each one, and starts the work.
 
 == Reviews: severity, then disposition
 
@@ -209,8 +211,9 @@ link.
 == Regular and unattended brine
 
 A ticket follows one of two processes. In *regular* brine, the default, the agent
-stops for you: at open decisions, at the pickup gate, and before publishing. In
-*unattended* brine it decides and records the decision, or holds the ticket.
+stops for you: at open decisions, at pickup when a check fails or finds something
+blocking, and before publishing. In *unattended* brine it decides and records the
+decision, or holds the ticket.
 
 === Choosing
 
