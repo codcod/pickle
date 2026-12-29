@@ -138,6 +138,16 @@ cost: estimated S, actual S
 - [x] Impact sweep (step 8): no ticket in `1-to-do/` relies on the changed rules; `2-ready/` is empty
 - [ ] Commit message and merge-request approval (step 9): waits for a clean re-review
 
+### Rework fix record — round 1 (commit 988e66b)
+
+- F1: `docs/user-manual/concepts/lifecycle.adoc` now says, in the *Applicability* bullet, that regular
+  brine waits only when the check finds something blocking and otherwise reports the findings and
+  starts. The *Regular and unattended brine* introduction says the agent stops at pickup when a check
+  fails or finds something blocking.
+- Acceptance test re-run: build, test, lint and the grep pass; `just docs-check` passes with
+  Homebrew's gem directory on `GEM_PATH`.
+- F2 was fixed inline during the review, in 44483f6, before this round.
+
 ## History
 
 - 2026-12-29 — created (TO DO). source: audit: prompt audit of the agent configuration that loads in this repository
@@ -146,3 +156,4 @@ cost: estimated S, actual S
 - 2026-12-29 — IN DEVELOPMENT → IN REVIEW: acceptance green (docs-check with Homebrew's racc on GEM_PATH), branch at 4d83a50, not pushed
 - 2026-12-29 — pickup note: the applicability gate was checked by the implementing session, not by a fresh sub-agent; no findings, the plan was written minutes earlier
 - 2026-12-29 — IN REVIEW → REWORK: F1: manual still says regular brine stops at every pickup
+- 2026-12-29 — REWORK → IN REVIEW: findings fixed

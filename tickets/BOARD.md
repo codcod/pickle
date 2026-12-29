@@ -20,10 +20,11 @@ Last updated: 2026-12-29
 
 ## IN REVIEW
 
-### pickle (0/1)
+### pickle (1/1)
 
 | id | title | depends-on |
 |---|---|---|
+| T-163 | Brine rules agree with each other and pickup stops only on a blocking finding | [] |
 
 ## REWORK
 
@@ -31,7 +32,6 @@ Last updated: 2026-12-29
 
 | id | title | open findings |
 |---|---|---|
-| T-163 | Brine rules agree with each other and pickup stops only on a blocking finding | F1: manual still says regular brine stops at every pickup |
 
 ## READY (impact order, per child)
 
