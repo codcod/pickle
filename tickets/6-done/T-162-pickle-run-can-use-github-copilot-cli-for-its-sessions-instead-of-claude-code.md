@@ -326,7 +326,7 @@ Checklist, round 2:
 - [x] Findings recorded; ticket moved to `6-done/`
 - [x] Governing documents (step 7): the design note names Copilot CLI since the implementation
 - [x] Impact sweep (step 8): only T-156 is concerned, and its Description already carries the coupling
-- [ ] Commits and pull request approved by the user (step 9). The branch was tidied into bb80103 and 0927eaa; the commits named above are on the local branch `backup/T-162-before-tidy`
+- [x] Commits and pull request approved by the user (step 9), with all 10 wording suggestions applied. The branch was tidied into bb80103 and 58703cd; the commits named above are on the local branch `backup/T-162-before-tidy`
 
 ## History
 
@@ -345,3 +345,4 @@ Checklist, round 2:
 - 2026-12-29 — REWORK → IN REVIEW: findings fixed
 - 2026-12-29 — pending publish: the branch is tidied into two commits (bb80103, 0927eaa) and waits for the user's approval to push
 - 2026-12-29 — IN REVIEW → DONE: review clean after 1 rework round: 4 fixed inline, 2 noted; live check unverified by the user's decision
+- 2026-12-29 — published: approved by the user, pushed as bb80103 and 58703cd, https://github.com/codcod/pickle/pull/120
