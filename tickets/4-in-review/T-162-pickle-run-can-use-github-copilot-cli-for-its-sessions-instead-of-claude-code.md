@@ -5,7 +5,6 @@ project: pickle
 depends-on: []
 spawned-by: []
 process: regular
-hold: The live check needs you: Docker, a throwaway GitHub repository, a "Copilot Requests" token, and credits. Run it now and answer with the result, or review without it and leave it recorded as unverified? Recommended: run it first, since no real Copilot session has run the flow.
 impact: medium
 complexity: medium
 cost: M
@@ -272,3 +271,6 @@ If the user cannot provide the prerequisites, ask before moving on, and record i
 - 2026-12-29 — implemented on `feat/T-162-copilot-in-pickle-run` at d457c00 (local, not pushed): `agent` in `internal/config`, both agents described by one struct in `internal/run/session.go`, tests in `internal/run/copilot_test.go`, the manual and the changelog. Build, test, lint, docs checks and the acceptance script are green; `docs-check` needed a compiled `racc` gem in a scratch directory, because this machine's Ruby fails it on an unchanged `main` too. Decided at pickup: a connection lost after the first message counts as a failed attempt (Task 3, rule 5), and the agent, skill and budget are checked at startup only
 - 2026-12-29 — the live check was not run: no Docker daemon, no `COPILOT_GITHUB_TOKEN`, and it spends credits. Unverified: a real Copilot session that follows the brine skill, the outcome line with the final prompt, the image in the manual, a timeout in a container, and a wrong token from end to end
 - 2026-12-29 — IN DEVELOPMENT → READY: held: The live check needs you: Docker, a throwaway GitHub repository, a "Copilot Requests" token, and credits. Run it now and answer with the result, or review without it and leave it recorded as unverified? Recommended: run it first, since no real Copilot session has run the flow.
+- 2026-12-29 — hold answered: "The live check needs you: Docker, a throwaway GitHub repository, a "Copilot Requests" token, and credits. Run it now and answer with the result, or review without it and leave it recorded as unverified? Recommended: run it first, since no real Copilot session has run the flow." — review without the live check, record it as unverified
+- 2026-12-29 — READY → IN DEVELOPMENT: continued on the existing branch after the answer; the live check stays unverified by the user's decision
+- 2026-12-29 — IN DEVELOPMENT → IN REVIEW: acceptance green; live check not run, recorded as unverified
