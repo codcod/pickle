@@ -232,3 +232,4 @@ cost: estimated S, actual S
 - 2026-12-29 — READY → IN DEVELOPMENT: picked up
 - 2026-12-29 — IN DEVELOPMENT → IN REVIEW: acceptance green
 - 2026-12-29 — IN REVIEW → DONE: no blocking findings; 4 fixed inline (F1 to F4)
+- 2026-12-29 — merged to main (5a7318c, https://github.com/codcod/pickle/commit/5a7318c)
