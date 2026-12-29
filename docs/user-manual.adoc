@@ -25,6 +25,8 @@ include::user-manual/concepts/tickets.adoc[leveloffset=+1]
 
 include::user-manual/concepts/lifecycle.adoc[leveloffset=+1]
 
+include::user-manual/concepts/running-the-loop.adoc[leveloffset=+1]
+
 include::user-manual/concepts/multi-project.adoc[leveloffset=+1]
 
 include::user-manual/concepts/project-structure.adoc[leveloffset=+1]
@@ -37,5 +39,17 @@ include::user-manual/concepts/releasing.adoc[leveloffset=+1]
 == CLI Reference
 
 include::user-manual/cli-reference.adoc[leveloffset=+1]
+
+include::user-manual/cli-project.adoc[leveloffset=+1]
+
+include::user-manual/cli-tickets.adoc[leveloffset=+1]
+
+include::user-manual/cli-board.adoc[leveloffset=+1]
+
+include::user-manual/cli-run.adoc[leveloffset=+1]
+
+include::user-manual/cli-release.adoc[leveloffset=+1]
+
+include::user-manual/cli-serve.adoc[leveloffset=+1]
 
 include::user-manual/configuration.adoc[leveloffset=+1]

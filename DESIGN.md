@@ -217,8 +217,8 @@ reproducible.
 ## 7. CLI surface
 
 The live command surface — every command, every flag, its full contract — is
-`docs/user-manual/cli-reference.adoc`; nothing here should describe it a second time, or the
-two will drift (as they did: this section's `ticket new` synopsis fell behind `--spawned-by`
+`docs/user-manual/cli-reference.adoc` and the `cli-*.adoc` pages beside it; nothing here should
+describe it a second time, or the two will drift (as they did: this section's `ticket new` synopsis fell behind `--spawned-by`
 and `--family`; its `board sync` prose still described the hand-maintained board T-044
 overturned; and its `install` prose described an interactive registration wizard that was never
 built — §13.4). What survives is what the manual doesn't cover:

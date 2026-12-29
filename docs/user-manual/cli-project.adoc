@@ -1,0 +1,723 @@
+[#cli-project]
+= Project commands
+
+These commands install and maintain {flow} in a project.
+
+[#cmd-install]
+== `pickle install`
+
+----
+pickle install [--in-tree] [--project <name>] [--path <path>] [--build/--test/--lint/--docs <cmd>]
+               [--ticket-prefix <PREFIX>] [--agent claude,opencode,pi] [--claude-symlink] [--hooks]
+----
+
+`--ticket-prefix` sets the first child's ticket-id prefix, exactly as
+`pickle project add --ticket-prefix` does (see <<cmd-project>>); like the other
+child flags it needs `--path` or `--in-tree`.
+
+Run once in a project to lay down the flow. It:
+
+* copies the embedded skill payload into `{skill-dir}/` (real
+  files) — including `resources/docs-readability.prompt.md`, the shared system
+  prompt for the optional docs-readability reviewer (review protocol Step 4b);
+* scaffolds `tickets/` (the seven ordered status dirs, each with a
+  `.gitkeep`), renders a fresh `tickets/BOARD.md` (a generated file — see
+  <<cmd-board-sync>>), scaffolds `tickets/NOTES.md` for hand-written planning
+  notes, and writes a short `tickets/README.md` pointer;
+* injects an idempotent `<!-- pickle:begin -->`…`<!-- pickle:end -->` marker
+  block into `AGENTS.md`;
+* writes `pickle.toml`, recording the *layout* and, with `--in-tree` or
+  `--path`, registering the first child-project (see <<install-layout>> below);
+* wires up each agent named in `--agent` (see below);
+* with `--hooks`, also installs the bookkeeping guard hooks (`pre-commit` and
+  `pre-push`), exactly as <<cmd-hooks>> does. They are opt-in because they
+  write outside the install root (into `.git/`), and a failure there is
+  reported as a warning: the install itself is already complete and correct.
+
+[#install-layout]
+=== Layout: umbrella (default) or in-tree
+
+Every project resolves to one of two layouts, recorded as `layout` in
+`pickle.toml` — never guessed, because only the human running `install` knows
+which one is intended:
+
+[cols="1,3"]
+|===
+| Layout | What it means
+
+| `umbrella` (default)
+| The overarching project and its children are separate git repositories.
+  Plain `pickle install`, with neither `--in-tree` nor `--path`, writes
+  `layout = "umbrella"` and registers *no child yet* — add the first one
+  afterwards with `pickle project add` (<<cmd-project>>). Passing `--path
+  <dir>` (a directory other than `.`) registers that first child immediately,
+  still under the umbrella layout.
+
+| `in-tree` (`--in-tree`)
+| The sole child and the overarching project are the *same* repository: pass
+  `--in-tree` to register it at `.` and record `layout = "in-tree"`. A bare
+  `--path .` without `--in-tree` is refused — spell out the flag, since it is
+  the one place this choice is made explicit rather than inferred.
+|===
+
+*Why the choice matters.* Ticket status is a directory name inside
+`tickets/`, and different git branches can disagree about where a file lives.
+Under the umbrella layout that cannot happen: the board is outside every
+child's repository, so a child's feature branches cannot fork it.
+
+Under the in-tree layout, they can. A feature branch cut before the latest
+bookkeeping commit on the base branch carries a stale copy of `tickets/`, and
+every command that reads it (including <<cmd-serve>>) reports that stale copy
+without otherwise saying so. In-tree is still a reasonable choice — it makes
+tickets visible to anyone who clones the code — but it is a trade-off, not a
+free default. That is why `install` insists on hearing the choice from you
+instead of inferring it from the directory you happen to be standing in.
+
+`pickle doctor` (<<cmd-doctor>>) checks that the recorded layout and the
+registered children actually agree, and `pickle upgrade` (<<cmd-upgrade>>)
+back-fills the key on a project installed before this existed.
+
+=== Re-running install
+
+`pickle install` never rewrites an existing `pickle.toml`. Re-running it with no
+layout or child flags re-attaches to the config as it stands, refreshing the
+payload and marker blocks, and notes the layout and child count it kept. A flag
+the existing config contradicts is refused instead of silently dropped:
+`--in-tree` over a layout that is not in-tree, `--path`/`--in-tree` naming a
+child that is not registered at that path, or a `--build`, `--test`, `--lint`,
+`--docs` or `--ticket-prefix` value that differs from the registered child's (an
+omitted one states nothing). The refusal exits `2`, names every mismatch, writes nothing, and
+points at the two ways out: `pickle uninstall --purge` and then install again,
+or `pickle project add` to register a further child. Without `--project`, a
+re-run takes whichever child is already registered at the path, so a renamed
+clone or a worktree re-attaches by path rather than by directory name.
+
+=== `--agent` — which coding agents to wire up
+
+`--agent` takes a comma-separated set of `claude`, `opencode`, `pi` (default:
+`claude`). There is *no autodetection* — the set is exactly what you name.
+Every agent reads the same `AGENTS.md` + `{skill-dir}/` core;
+the per-agent artifacts are:
+
+[cols="1,3,1"]
+|===
+| Agent | Artifacts | Ownership
+
+| `claude`
+| `.claude/skills/brine` symlink + `CLAUDE.md`, whose marker block is the
+  single line `@AGENTS.md`, a Claude Code import, so the guidance lives in
+  `AGENTS.md` alone. Claude Code then reads all of `AGENTS.md`, including
+  your text outside its markers (`--claude-symlink` makes `CLAUDE.md` a symlink to
+  `AGENTS.md` instead).
+  Where the OS refuses a symlink (Windows without Developer Mode), the view is
+  a copy of `{skill-dir}/`, marked by a `.pickle-copy` file, and `CLAUDE.md`
+  keeps the `@AGENTS.md` import; the output says which. Pickle only ever replaces or
+  removes a copy that carries that file, and never one reached through a
+  symlinked `.claude/skills`. A link placeholder that git checked out as a plain file is
+  replaced (the view) or left alone (`CLAUDE.md`)
+| pickle-owned
+
+| `opencode`
+| `opencode.jsonc` — the `docs-readability` reviewer subagent + declarative
+  bash guardrails (explicit-pathspec staging, publish gate). OpenCode picks up
+  `AGENTS.md` and the skill natively; this config is the only
+  opencode-specific piece
+| *user-owned once written* (see below)
+
+| `pi`
+| `.pi/extensions/pickle-guardrails.ts` (the same rules as a Pi `tool_call`
+  gate) + `.pi/extensions/docs-readability.ts` (a `docs_readability` tool +
+  `/docs-readability` command)
+| pickle-owned
+|===
+
+`--no-claude` is *deprecated*: it still works (drops `claude` from the set,
+with a warning) — use `--agent` instead.
+
+*`opencode.jsonc` policy.* pickle writes it whole *only if absent* and never
+parses or merges JSONC: if the file already exists it is left byte-for-byte
+untouched and the template is printed for you to merge by hand. From then on
+the file is yours — `upgrade` never touches it, and `uninstall` removes it
+only while it is still byte-identical to the shipped template.
+
+*The docs-readability reviewer* is a read-only, suggestions-only AI
+reviewer for the `.adoc`/`.md` files a ticket changed (review protocol
+*Step 4b* — optional, never blocking). Before a suggestion is presented,
+its quoted current text is verified against the file. A suggestion the
+reviewer cannot back with a verbatim quote is discarded rather than applied,
+and so is one on prose outside the ticket's changed lines.
+Both scaffolds default to
+`github-copilot/gpt-5.4` (one-time GitHub Copilot login; adjust with
+`opencode models github-copilot`, or `DOCS_READABILITY_PROVIDER`/
+`DOCS_READABILITY_MODEL` for the pi extension).
+Sessions in other agents (zed, Claude Code, …) can still reach the opencode
+reviewer where it is configured, by shelling out:
+`opencode run --agent docs-readability --file <changed.md> "…"`. Where that
+reviewer is not configured, a host that can start a sub-agent runs one with the
+shipped prompt, starting from a clean worktree and checking afterwards that it
+is unchanged. Only a host that can do neither records a conscious skip.
+
+*Per-project* (never writes to `~/` or outside the root), *idempotent, and
+safe to re-run*: the marker block is refreshed in place, `{skill-dir}/` is
+replaced wholesale (see <<skill-dir-labels>> below), and instance data
+(`BOARD.md`, `NOTES.md`, tickets, `pickle.toml`) is preserved once present.
+After installing, a post-install `board audit` self-check must
+pass. An existing `{skill-dir}` *symlink* (a dev/self-host
+link) is left untouched.
+
+[#skill-dir-labels]
+=== Skill-directory summary labels
+
+The one-line summary `install` and `upgrade` print for `{skill-dir}/` states
+what the run actually did to that tree, not merely whether its file contents
+happened to match:
+
+[cols="1,3"]
+|===
+| Label | Meaning
+
+| `+ {skill-dir}/`
+| The directory did not exist; it was created fresh.
+
+| `+ {skill-dir}/ (refreshed)`
+| The directory existed, and replacing it wholesale changed something
+  observable on disk — file contents, an entry the payload no longer ships
+  (a stale file *or* a stale directory), or a payload entry swapped for
+  something of a different kind (a symlink or a directory where a file
+  belongs, say).
+
+| `= {skill-dir}/ (current)`
+| The directory existed, and replacing it wholesale would change nothing
+  observable on disk.
+
+| `= {skill-dir} (existing symlink)`
+| `{skill-dir}` is a symlink (a dev/self-host link), not a directory. Nothing
+  was compared, written or removed — see the note below the table.
+|===
+
+`install` replaces `{skill-dir}/` wholesale, exactly as `upgrade` does
+(<<cmd-upgrade>>): it wipes the directory and re-copies the embedded payload
+into it every run, so nothing the payload does not ship — a stale file, a
+stale directory, an old entry from a previous version — survives an install
+either. That wipe is unconditional, never gated on the label above: even a
+run reported `(current)` still writes the directory, so its entries'
+modification times still change. The one exception is an existing
+`{skill-dir}` *symlink* (a dev/self-host link), which both commands leave
+untouched rather than wiping or following.
+
+[#cmd-project]
+== `pickle project add | list | remove`
+
+----
+pickle project add <name> <path> [--build/--test/--lint/--docs <cmd>]
+                   [--ticket-prefix <PREFIX>] [--branch-prefix <prefix>]
+                   [--wip-dev <n>] [--wip-review <n>]
+pickle project list
+pickle project remove <name>
+----
+
+Manages the registry of connected child-projects in `pickle.toml` (see
+<<multi-project>>):
+
+* `add` registers another child — its name becomes a legal `project:`
+  frontmatter value, and per-child keys (commands, branch prefix, WIP limits)
+  can then be set in `pickle.toml`. Pass `--ticket-prefix <PREFIX>` to give the
+  child its own ticket-id prefix (an uppercase letter plus up to seven more
+  uppercase letters/digits, e.g. `RICK`); its tickets are then numbered
+  independently as `RICK-001`, `RICK-002`, …. The prefix defaults to `T`, and
+  any number of children may share that default (the one legacy global `T`
+  namespace); two children may not share the same _explicit_ prefix. `board
+  audit` checks that each ticket's id prefix matches its child's configured
+  prefix — so changing a populated child's prefix reports every not-yet-renamed
+  ticket until you renumber them. The other per-child keys can also be set
+  directly as `add` flags instead of hand-editing `pickle.toml` afterwards:
+  `--build <cmd>`, `--test <cmd>`, `--lint <cmd>`, `--docs <cmd>` (the child's
+  own commands), `--branch-prefix <prefix>` (default `feat/`), and
+  `--wip-dev <n>` / `--wip-review <n>` (default `1` each, the per-child WIP
+  limits).
+* `list` prints the registered children (including each child's `PREFIX`).
+* `remove` unregisters a child — *refused while the child has live tickets*,
+  so a board can never reference an unknown target.
+
+`add` and `remove` re-render `pickle.toml` to a canonical layout; hand-written
+comments in the file do not survive that re-render (see <<configuration>>). Both
+also re-inject the `AGENTS.md` marker block (and `CLAUDE.md`'s `@AGENTS.md`
+import) immediately, the same
+way `install` and `upgrade` do (see below) — so the agent instructions never
+describe a registry state that no longer matches `pickle.toml`. Both also
+*regenerate `tickets/BOARD.md`* immediately, printing `+ tickets/BOARD.md`. The
+registered-child list is itself a board-rendering input: every status heading
+gains or loses a per-child `### <child>` section and WIP line. Without this,
+the very next `pickle board audit` or `pickle upgrade` would report the board's
+layout as stale for a registry change that just happened (<<cmd-board-audit>>).
+A failed regeneration (a ticket file with a load problem) never fails the
+registration, already saved by then — it prints a `note:` pointing at
+`pickle board sync` instead.
+
+When `<path>` is anything other than the repository root itself, `add` also
+checks whether *this* repository would still stage that nested child whole —
+that is, whether anything yet tells git to leave it alone: a `.gitignore`
+entry, or an index entry for a deliberate submodule/gitlink. If nothing does,
+`add` prints a `note:` line naming the entry to add. `pickle doctor` (below)
+repeats the same check on every run, so a child that drifts into this state
+later (an entry deleted, or a child registered before the check existed) is
+still caught. pickle never writes to `.gitignore` itself — see
+<<project-structure>>.
+
+[#cmd-flow]
+== `pickle flow show | list`
+
+----
+pickle flow show
+pickle flow list
+----
+
+Both read `pickle.toml` and take no arguments. `show` prints the project's configured
+flow — the `flow` key (default `{flow}` when unset, <<configuration>>). `list` prints
+every legal flow name, one per line. Today that is exactly one name, `{flow}`, because
+`Config.Validate()` rejects any other value, so treat it as a fixed constant until a
+second flow ships. Both fail the same way any other command does when `pickle.toml`
+does not parse.
+
+[#cmd-upgrade]
+== `pickle upgrade`
+
+----
+pickle upgrade
+----
+
+Refreshes an existing install to the running binary's payload: it replaces
+`{skill-dir}/` wholesale (see <<skill-dir-labels>> for exactly what the
+printed label means and what that replacement does and does not touch),
+re-injects the `AGENTS.md` marker block, and stamps `payload_version` in
+`pickle.toml`. It also back-fills `layout`
+(<<install-layout>>) when the key is entirely absent — inferred the same way
+`install` would have chosen it (a child registered at `.` infers `in-tree`,
+otherwise `umbrella`) — so a project installed before the key existed gains it
+on its next upgrade with no separate migration step. A `layout` that is
+already present, of any value, is never touched: the recorded choice always
+wins over the inference. Takes no flags and no arguments.
+
+*It never writes anything under `tickets/`*: your board and tickets
+are instance data. It only reads them, for the `board audit` self-check at the end. Only artifacts that already
+exist are refreshed: `CLAUDE.md` is re-injected only if it is a regular file
+(a `CLAUDE.md -> AGENTS.md` symlink, or a placeholder git checked out for one,
+is left alone). Its block is written as the `@AGENTS.md` import, which also
+converts a full copy of the block left by an older install. The
+`.claude/skills/brine` view is re-linked only if it is already there (or a
+refresh that was killed mid-way left its old copy parked in
+`.claude/.brine.pickle-old`). A copy
+of the view is moved aside and the symlink tried again, and it is copied afresh
+only if the symlink still fails, so a project that gains symlink support ends
+up with the link. If neither lands, the old copy is put back. A
+self-host *symlinked* `{skill-dir}` is left untouched, never
+followed and overwritten. The `payload_version` stamp **is** still updated in
+that case whenever it actually differs (an already-current version is a no-op,
+as below): `upgrade` refreshed everything else it owns — the marker block, the
+pi scaffolds, the hook shim — so the stamp truthfully records that this tree
+was last upgraded by this binary.
+
+Idempotent: re-running at the current version still refreshes the payload and
+marker block (so drift is corrected) and reports `already at <version>`
+instead of failing. A post-upgrade `board audit` self-check must find *no
+errors* — a warning (e.g. the board's generated layout being stale, see
+<<cmd-board-audit>>) is printed but does not fail the upgrade.
+
+The `payload_version` stamp is always the last thing `upgrade` touches, after
+the skill payload, marker block(s), pi scaffolds and hook shim have already
+been refreshed. If the stamp step itself refuses (see above), everything
+before it has still landed and is safe to leave as-is. Re-running
+`pickle upgrade` repeats every step, which is safe because each one is idempotent.
+
+Upgrade will not cost you hand-written content in `pickle.toml`: stamping a
+new version rewrites *only* the `payload_version` line, and back-filling
+`layout` inserts *only* that one new line — both leave every other line
+alone. Stamping `payload_version` refuses outright, changing nothing, when it
+cannot verify the edit is that narrow (see <<configuration>>); back-filling
+`layout` inserts the line and then re-reads the file to confirm the key is
+now there, erroring out if it is not — a check *after* the write rather than
+a refusal *before* it, since `layout` is only ever inserted, never rewritten
+in place. Two things it _does_ replace wholesale, by design:
+
+* the `<!-- pickle:begin -->`…`<!-- pickle:end -->` region of
+  `AGENTS.md`/`CLAUDE.md`. `AGENTS.md`'s is regenerated from `pickle.toml`
+  (`CLAUDE.md`'s is always the `@AGENTS.md` import) by `install`,
+  `upgrade` **and** `project add`/`remove` (<<cmd-project>>), so everything
+  it states about your project comes back — the registered child names, each
+  child's `build`/`test`/`lint`/`docs` commands, each child's
+  `branch_prefix`, each child's `ticket_prefix`, each child's WIP limits, and
+  the `[commit]` policy wording — but anything you wrote in there yourself
+  does not. Keep notes *outside* the markers, where pickle never looks.
+  Because that block is what an agent reads first, the `[commit]` keys decide
+  whether it is told to hold a child-project back pending your approval or to
+  push as the work needs.
+* the skill directory `{skill-dir}/`, which is pickle-owned and
+  re-copied in full. Do not keep hand-written files there (a self-host
+  _symlink_ is left untouched).
+
+Agent scaffolds follow the same probe-what-exists rule: the pickle-owned
+`.pi/extensions/` files are refreshed *if present* (put customizations in
+sibling extension files — `doctor` warns when a pickle-owned one drifts),
+while `opencode.jsonc` is user-owned after creation and is *never* touched by
+upgrade.
+
+[IMPORTANT]
+====
+*Upgrading from before the skill directory was renamed to `brine` (T-074,
+pre-1.0 breaking change):* `upgrade` first *sweeps away* the old
+`.agents/skills/ticket-flow/` directory and the `.claude/skills/ticket-flow`
+symlink, then refreshes `{skill-dir}/` as usual — there is no dual-name
+period, and the swept paths are reported alongside the usual `created`/
+`refreshed` lines. A legacy path that was itself a *self-host symlink* (a dev
+checkout that had not yet renamed its own link) is *re-linked* at the new name
+rather than deleted-and-recopied, so a self-hosting checkout is never turned
+into an installed copy by the sweep. One thing the sweep does *not* fix: a
+user-edited `opencode.jsonc` that still hardcodes
+`.agents/skills/ticket-flow/resources/docs-readability.prompt.md` keeps that
+stale path — `opencode.jsonc` is user-owned after creation and pickle never
+parses or merges JSONC, so `upgrade` cannot repair it. Edit that one line to
+`.agents/skills/brine/resources/docs-readability.prompt.md` by hand; a fresh
+`opencode.jsonc` scaffolded by a current `install` already has it right.
+====
+
+[#cmd-doctor]
+== `pickle doctor`
+
+----
+pickle doctor [--verbose|-v]
+----
+
+Verifies install integrity and exits non-zero on any error. It checks that:
+
+* `pickle.toml` parses;
+* the skill directory `{skill-dir}/` resolves to a directory
+  that contains `SKILL.md` and `resources/tickets-README.md`. `doctor` does not
+  check the other payload files;
+* the `.claude/skills/brine` view (when present) is a symlink that is not
+  broken, or pickle's own copy, marked by a `.pickle-copy` file (written
+  where symlinks are unavailable). Any other directory there is an error, and
+  pickle never deletes it. A plain file holding the link's target, which git writes for a
+  committed symlink under `core.symlinks=false`, is an error that names
+  `pickle upgrade`; the same placeholder at `CLAUDE.md` is a warning;
+* `AGENTS.md` (and a regular-file `CLAUDE.md`) carry the pickle marker block,
+  and its content matches what pickle would write today — what `pickle.toml`
+  renders for `AGENTS.md`, the `@AGENTS.md` import for `CLAUDE.md`. A block that
+  differs (e.g. hand-edited, or left behind by an install that predates a
+  config change) is a *warning* pointing at `pickle upgrade` (customizations
+  belong outside the markers, the same rule the agent-scaffold check below
+  follows);
+* pickle-owned agent scaffolds (`.pi/extensions/+*+.ts`) match the shipped
+  version — a drifted file is a *warning* pointing at `pickle upgrade`
+  (customizations belong in sibling files);
+* *neither* pre-brine legacy path (T-074) is still present —
+  `.agents/skills/ticket-flow/` or `.claude/skills/ticket-flow`. Unlike the
+  payload-version check below, this is an *error*, not a warning: a tree
+  carrying both names is serving a stale skill copy that some agents
+  discover ahead of the current one, which `pickle upgrade` fixes by
+  sweeping the old paths away (see the note under <<cmd-upgrade>>);
+* each hook (<<cmd-hooks>>: `pre-commit` and `pre-push`) that pickle wrote is
+  current. Every hook is opt-in, so an absent hook is *not* a finding, and
+  neither is a hook pickle does not own. With `--verbose`, `doctor` lists both,
+  and names `pickle hooks install` for an absent one. That command is also the
+  right next step after a fresh clone, since hooks are never cloned. Only a
+  hook written by an *older*
+  pickle is a *warning*, pointing at `pickle upgrade`; when at least one hook is installed and
+  current, whether the `pickle` first on `PATH` can actually run it is
+  checked once — both hooks ship in the same binary, so this is a per-binary
+  question, not a per-hook one — and reported as a *warning* naming the
+  incapable binary's path and version when it cannot
+  (<<hooks-version-skew,version skew>>);
+* the recorded `layout` (<<install-layout>>) agrees with the registered
+  children: `in-tree` requires *exactly one* child at `.`, and `umbrella`
+  requires *none*. Either mismatch is an *error*, not a warning — a
+  doctor-clean project must never carry a recorded layout its own config
+  contradicts. The resolved layout is otherwise reported as a passed line
+  under `--verbose`;
+* under the `in-tree` layout, when `HEAD` is on a registered child's feature
+  branch (its name matching that child's `branch_prefix`), that branch's own
+  copy of the ticket the branch names agrees with the base branch's copy — the
+  same status directory, and no more `## History` entries on the base side.
+  A mismatch is a *warning* naming both status directories, or naming the
+  History drift, and pointing at the fix: `rebase onto <base>` picks up the
+  bookkeeping the base branch already carries. This is advisory and
+  local-only (no network access, no base branch guessed beyond
+  `main`/`master`) and stays silent whenever it cannot answer confidently —
+  a detached `HEAD`, a branch naming no ticket id, or a ticket not yet
+  present on the base branch all produce no finding at all;
+* each registered child's `path` is a git repository;
+* a child registered at a path other than the repository root is either ignored by this
+  repository's git or already tracked (a deliberate submodule/gitlink) —
+  otherwise it is an ordinary stageable directory until someone remembers to
+  add it to `.gitignore`, and that gap is a *warning* naming the child and the
+  entry to add. A child at `.` (the single-repo default) is exempt — the child
+  *is* the repo, nothing to ignore. `doctor` only ever reports this; it never
+  writes to `.gitignore` itself;
+* the installed `payload_version` matches the binary — a mismatch is a
+  *warning*, and `doctor` first checks whether `upgrade` could actually
+  stamp the new version (a check that writes nothing). If it could, the
+  warning points at `pickle upgrade`; if `upgrade` would refuse (see
+  <<configuration>>), the warning gives that reason and tells you to edit
+  `payload_version` by hand instead — it never sends you to a command that
+  cannot succeed. When `{skill-dir}` is a self-host symlink
+  (a dev checkout pointing straight at the payload source, not an installed
+  copy), this comparison is skipped entirely — there is nothing to
+  compare — and the skip is reported as a passed line under `--verbose`,
+  never a warning.
+* each child with `rick = true` (<<configuration>>) gets exactly one *passed* line reporting
+  its rick-artifact query — how many tickets and artifacts it found — or, if the query could
+  not be answered (`rick` not on `PATH`, a non-zero exit, a timeout, or a `rick status --json`
+  schema this build does not recognise), naming why, still as a *passed* line: rick interop is
+  fail-open by design, so this can never become a *warning* or an *error*. A child that has not
+  set `rick` gets no line at all.
+
+`--verbose` (`-v`) also lists the checks that passed.
+
+[#cmd-uninstall]
+== `pickle uninstall`
+
+----
+pickle uninstall [--dry-run|-n] [--purge]
+----
+
+Detaches the flow from the project, leaving your work behind. It also sweeps
+any pre-brine legacy paths (T-074, `.agents/skills/ticket-flow/`,
+`.claude/skills/ticket-flow`) left by an older install, so a current binary
+can still fully remove one — the swept paths are reported alongside the
+usual removals below. Otherwise it removes
+`{skill-dir}/`, the `.claude/skills/brine` symlink (or its copy, along with any
+`.claude/.brine.pickle-{tmp,old}` a killed refresh left behind), the
+`<!-- pickle:begin -->`…`<!-- pickle:end -->` marker block from
+`AGENTS.md`/`CLAUDE.md` (a `CLAUDE.md` that is a symlink to `AGENTS.md`, or a
+placeholder git checked out for one, is removed outright; a regular file keeps everything outside the markers, and, without
+`--purge`, the file itself is never deleted), and the agent scaffolds: the pickle-owned
+`.pi/extensions/` files go (pruning `.pi/` only when left empty — your own
+extensions keep it alive), and `opencode.jsonc` goes *only* while still
+byte-identical to the shipped template; one you have edited is yours and
+stays. Pickle-owned hooks (<<cmd-hooks>>: `pre-commit` and `pre-push`) are
+removed too; a hook pickle did not write is reported and left in place.
+
+Without `--purge`, *`tickets/` and `pickle.toml` are both left intact* — the board, the tickets,
+and the child-project registry are instance data, so a later `pickle install`
+or `pickle upgrade` re-attaches cleanly to the same configuration.
+
+`--purge` returns a project with no work in it to its pre-install state, so a
+clean re-install is one command. On top of the removals above it deletes
+`pickle.toml` (even if hand-edited), the `tickets/` scaffold install created
+(the status dirs and their `.gitkeep`, `BOARD.md`, and `NOTES.md` and
+`README.md` while still byte-identical to what install wrote, plus any Finder
+`.DS_Store` directly in `tickets/` or a status dir), an
+`AGENTS.md`/`CLAUDE.md` that holds nothing but the marker (or only the title
+header install wrote with it), and the then-empty `.agents/` and `.claude/`
+dirs (a non-empty one survives). It *refuses* if `tickets/` holds anything
+else — a ticket, an edited `NOTES.md` or `README.md`, a symlink, any unknown
+file — exiting
+`1`, naming each such path, and removing nothing at all.
+
+`--dry-run` (`-n`) lists what would be removed and changes nothing; with
+`--purge` it runs the same work check, and reports a refusal the same way.
+Idempotent: on an already-clean tree it reports nothing removed rather than
+failing. A self-host *symlinked* skill directory has only the link removed —
+the tree it points at is never deleted.
+
+[#cmd-hooks]
+== `pickle hooks`
+
+----
+pickle hooks install [--force]
+pickle hooks uninstall [--dry-run|-n]
+pickle hooks status
+pickle hooks run pre-commit
+pickle hooks run pre-push
+----
+
+[NOTE]
+====
+**These guards protect one invariant, scoped to a repository, not to a layout:** ticket/board
+bookkeeping must not ride along on a feature branch *of whichever repository holds `tickets/`*.
+That is also the repository `hooks install` arms: it resolves its target upward to the directory
+holding `pickle.toml`, so it is the board's repository that gets the shims no matter which
+directory you run it from. A repository without a `tickets/` in it has nothing for the guard to
+check, and a shim placed there by hand is a silent no-op regardless of layout.
+
+Under the **in-tree layout** (<<install-layout>>) that repository is the child's own — the same
+one the `feat/T-NNN-<slug>` branches are cut in — so the hazard is routine and the guards matter
+on every commit.
+
+Under the **umbrella layout**, every *child* repository is unaffected: `tickets/` lives in the
+overarching project, a separate repository, so a commit in a child *cannot* stage a `tickets/`
+path and a child's push *cannot* carry one — which is why `hooks install` never arms a child in
+the first place, and why a shim copied into one by hand would never fire. But the **overarching**
+repository is a different matter: it is the one that
+holds `tickets/`, so if *it* is ever worked on from a feature branch (docs, `pickle.toml`,
+planning prose in `tickets/NOTES.md`), the identical fold-or-drop hazard applies there too.
+**Whether the guards catch it there depends on how that branch is named.** They recognise a
+"feature branch" only by matching a registered child's `branch_prefix`, and under `umbrella` no
+registered prefix describes the overarching project's own branches — so coverage there is a
+coincidence of naming, not a guarantee, unlike the in-tree case above where a child's own prefix
+names exactly the branches that carry the hazard. The base-branch discipline itself still holds
+regardless; only the hooks' ability to catch a lapse in the overarching project does not.
+"Umbrella" describes the *children*'s relationship to the board, not an exemption for the
+repository that contains it, nor a guarantee that its own branches are covered.
+====
+
+Installs, inspects and runs two guards, both written by the same shared shim
+machinery and sharing one marker version:
+
+* **`pre-commit`** **refuses a commit that stages `tickets/` paths while a
+  feature branch is checked out.**
+* **`pre-push`** **refuses a push whose destination is a feature branch, when
+  the range against the remote base still carries a `tickets/` path** — the
+  same invariant a forge computes an MR diff from (`<remote>/<base>...<local>`,
+  three dots). The branch is decided from the push's *destination* ref, not
+  its source, so `git push origin HEAD:refs/heads/feat/T-NNN-x` and
+  `git push origin main:refs/heads/feat/T-NNN-x` are both judged the same way
+  a forge would judge the resulting merge request. It catches what
+  `pre-commit` structurally cannot: bookkeeping committed correctly on the
+  base branch that leaks into a feature branch's merge request because the
+  remote base was behind when the branch was rebased onto it, or opened as an
+  MR, before the base caught up.
+
+Both exist because the flow puts code on a child's `feat/T-NNN-<slug>` branch
+and ticket/board bookkeeping on the base branch. Bookkeeping that rides along
+on a feature branch is folded into a single commit — or dropped — by a
+squash-merge, after which `BOARD.md` indexes tickets whose recorded status
+disagrees with where the files are. Each guard's rejection message names the
+branch, the offending paths, and the way out. **Pushing the base branch itself
+is never refused, whatever ref the push's source spells** — it is `pre-push`'s
+single most important case to get right, since a project's bookkeeping
+legitimately lands there by design.
+
+`install` writes a short shim per hook, each calling back into
+`pickle hooks run <name>` (`pre-push` additionally forwards its own
+`<remote-name> [<remote-url>]` arguments and inherits stdin, exactly as git
+invokes it), so the rule reads the live `pickle.toml` (each child's
+`branch_prefix`) and cannot go stale the way a generated script with the
+prefixes baked in would. Every shim is marked `# pickle:hook v3`, and that
+marker is the whole of pickle's ownership claim for that file: a hook without
+it is someone else's and is never modified, removed, or overwritten unless
+you pass `--force`. To keep your own hook *and* a guard, chain it:
+
+[source,sh]
+----
+pickle hooks run pre-commit || exit 1
+----
+
+[source,sh]
+----
+pickle hooks run pre-push "$@" || exit 1
+----
+
+The target directory is whatever `git rev-parse --git-path hooks` resolves to,
+so an existing `core.hooksPath` (Husky, Lefthook, pre-commit.com) is honoured
+and each shim lands where git will actually look for it. Pickle never sets
+`core.hooksPath` itself — that setting is repo-global and would evict those
+tools.
+
+`pre-push` performs no network I/O (no `git fetch`): it resolves the remote's
+base from the remote-tracking refs already on disk, in order —
+`refs/remotes/<remote>/HEAD` (dereferenced), then `.../main`, then
+`.../master` — and fails open with one stderr line if none resolves. A stale
+remote-tracking ref can therefore only *widen* the diffed range, never narrow
+it: the failure direction is a false refusal, never a false pass, and the
+rejection message suggests `git fetch <remote> <base>` for exactly that case.
+
+`uninstall` removes every pickle-owned hook it finds; `--dry-run` (`-n`)
+reports what would go and changes nothing. `status` prints, per hook, the
+state (absent, installed by pickle, stale, or foreign), the resolved path,
+and — for an installed, current hook — whether the `pickle` first on your
+`PATH` can actually run it (see *version skew*, below; checked once, not once
+per hook).
+
+[#hooks-version-skew]
+=== Version skew: an installed shim is not the same thing as a working guard
+
+The shim is a fixed file, but it calls back into *whatever* `pickle` is first
+on `PATH` at commit time — and that can be a different, older binary than the
+one that wrote the shim (a freshly built binary next to a lagging package
+manager copy, a second clone, `go install` alongside Homebrew). `hooks
+install`, `hooks status` and `doctor` (<<cmd-doctor>>) all probe for this —
+running the same call the shim itself makes, in a directory with nothing in
+it — and warn when the guard they just reported as "current" is one an older
+`pickle` cannot actually run:
+
+----
+pickle hooks install: warning: the pickle on PATH cannot run the guard — it is
+inert (0.2.2 at /opt/homebrew/bin/pickle)
+  this binary is /usr/local/bin/pickle — put it first on PATH, or upgrade the
+  pickle that is
+----
+
+This is a warning, never a failure: the shim on disk is correct regardless of
+what happens to be first on `PATH` right now. Fix it by reordering `PATH` (put
+the binary that ran `hooks install` first) or by upgrading whichever `pickle`
+your package manager provides.
+
+=== What the guards do and do not catch
+
+[IMPORTANT]
+====
+**Hooks are per-clone.** They live in `.git/`, which git never clones or
+pushes, so every clone of a project needs `pickle hooks install` once. This is
+also why `pickle doctor --verbose` lists an absent hook: a project that wants
+the guard may not have it in this clone.
+====
+
+* **`git commit --no-verify` / `git push --no-verify` bypasses the matching
+  guard**, deliberately — that is the escape hatch for the rare commit or push
+  whose *product* is a file under `tickets/` (a change to the board
+  renderer's fixtures, say).
+* **`--amend` is checked against the index only (`pre-commit`).** The hook
+  does run, but `git diff --cached` compares the index with `HEAD`, so
+  amending a commit that *already* contains `tickets/` shows nothing to
+  object to.
+* **A merge, cherry-pick or revert in progress is passed through
+  (`pre-commit`)**: those commits carry files you never staged by hand, and
+  refusing them would leave you stuck mid-operation. A detached `HEAD` is
+  passed through as well — there is no branch name to judge.
+* **`pre-push` measures a range, not the stdin range git hands it.** On a new
+  branch the remote side is all-zero; on a later push the stdin range is
+  last-pushed…local, neither of which is what a forge diffs. It resolves
+  `<remote>/<base>...<local>` itself instead, by the base-resolution order
+  given above, and performs no network I/O to do it — a stale remote-tracking ref only ever widens the
+  range, never narrows it.
+* **It is best-effort and terminal-first.** Each shim finds `pickle` on
+  `PATH`; GUI and IDE clients often commit or push with a minimal `PATH` that
+  lacks `/opt/homebrew/bin` or `$GOPATH/bin`, and there the guard is
+  skipped with a one-line notice rather than blocking the operation.
+* **An older `pickle` first on `PATH` degrades the same way, and now says
+  so.** `hooks install`, `hooks status` and `doctor` each warn when the
+  binary a shim will actually resolve cannot run the guard — see
+  <<hooks-version-skew,version skew>>.
+* **They are scoped to a repository, not a layout — and, within that repository, to a branch
+  name.** A repository with no `tickets/` in it has nothing for the guard to catch, so installing
+  it there is a harmless, permanent no-op — that is every **child** repository under the
+  `umbrella` layout (<<install-layout>>), since `tickets/` lives in the overarching project
+  instead. If a child repository's guard stays silent for the whole life of an umbrella project,
+  that is correct, not a fault — do not read it as a broken hook or a missing install; check
+  `layout` in `pickle.toml` first, and which repository you are asking about. It is *not* the
+  overarching repository itself that is exempt: that one holds `tickets/`, so a feature branch cut
+  there carries the same fold-or-drop hazard a child's would in-tree — but whether the guards
+  *catch* it depends on that branch matching a registered child's `branch_prefix`, which names
+  exactly the hazardous branches in-tree and names none of the overarching project's own branches
+  under `umbrella`. There, the guard's silence on an unmatched branch name is not a signal either
+  way — the discipline still applies, the hook just cannot see it.
+* **Both fail open, always.** A guard that cannot run allows the commit or push.
+  When there is no `pickle` on `PATH`, the config does not parse, or the base
+  cannot be resolved, it prints one line on stderr naming the case
+  (`pickle: <hook> guard skipped (…)`). When there is no `pickle.toml`, or git
+  is missing or cannot read the index or the range, it skips silently. `pickle hooks run pre-commit` and `pickle hooks run pre-push` each
+  exit `1` for a violation and *only* for a violation, `0` when the
+  commit/push is fine or the guard could not run, and `2` for a bad
+  invocation. That contract is what makes an older `pickle` first on your
+  `PATH` harmless: it exits `2` on the unknown `hooks` verb, and each shim
+  treats anything other than `1` as "no violation" instead of blocking every
+  commit or push in the repository.
+* **A foreign hook that chains the guard carries the same PATH-skew exposure, but is not
+  probed.** Keeping your own `pre-commit`/`pre-push` and chaining in `pickle hooks run
+  pre-commit || exit 1` (see the "chain it" examples above) resolves `pickle` from `PATH` exactly
+  like the shim does, so an incapable `pickle` first on `PATH` degrades it the same way. `doctor`
+  and `hooks status` only probe PATH capability for a hook they installed themselves
+  (`KindOwned`); a foreign hook's line reports that it exists and is left alone, not whether
+  whatever it chains can actually run, because presence alone does not say whether a foreign hook
+  chains the guard at all. Verify PATH capability yourself (`pickle hooks run pre-commit` from the
+  same shell a commit would use) if you chain the guard into your own hook.

@@ -1,0 +1,208 @@
+[#cli-tickets]
+= Ticket commands
+
+These commands create and change tickets, and regenerate the board each time.
+
+[#cmd-ticket-new]
+== `pickle ticket new`
+
+----
+pickle ticket new "<title>" --project <name> [--impact V --complexity V --cost V] [--spawned-by "T-NNN[,T-MMM]"] [--family T-NNN]
+----
+
+Allocates the next id for the target child's prefix — `<PREFIX>-NNN`, where
+`<PREFIX>` is the child's `ticket_prefix` (default `T`) and `NNN` is
+`max(existing ids sharing that prefix) + 1` — writes a clean, error-free
+scaffold to `tickets/1-to-do/<PREFIX>-NNN-<slug>.md`
+(filled frontmatter + the standard section skeleton; its `## Outcome`
+placeholder is the one thing `board audit` warns about until you fill it in,
+<<cmd-board-audit>>), and regenerates
+`BOARD.md` (the row lands under the child's `### <child>` sub-group in the
+TO DO section, in impact order). `--project` must name a registered child;
+grades default to `medium`/`medium`/`M` and must be legal. The `<title>` may
+not be empty, contain a line terminator, or exceed 120 runes — it is written
+into the frontmatter and the heading, so a line break would corrupt both, and it
+becomes part of a filename, so an unbounded one would fail late against the OS's
+own limit instead of against a stated contract; a rejected invocation writes
+nothing at all. "Line terminator" means all five: `LF`, `CR`, and the three
+Unicode ones — `U+0085` (NEL), `U+2028` and `U+2029`. The last three change
+nothing for pickle itself, which splits frontmatter on `LF` alone, but YAML 1.1
+readers (Ruby Psych, PyYAML, and the static-site tooling built on them) treat
+them as line breaks and would see a truncated title plus a phantom key. (A `|`
+in a title is fine: board cells are sanitised one-way at render time.)
+`--spawned-by` records *lineage* — the ticket(s) this one was born from
+(a review finding, an audit, a split) — comma-separated, brackets optional,
+defaulting to `[]`. It is provenance, not a dependency: it never gates pickup.
+Each id is checked for *shape* (`T-NNN`) at creation, while whether it
+*exists* is checked by `board audit` — a forward reference to a ticket not yet
+filed is legal input. Repeated ids are de-duplicated. Ids are accepted in any case and
+written in uppercase. `--family <T-NNN>` sets a single
+umbrella ticket id this one groups under for board ordering (same child only). It is
+shape-checked at creation (`<PREFIX>-NNN`) and, like `--spawned-by`, never gates pickup —
+whether the umbrella exists, is in the same child, and is not itself a family member is left
+to `pickle board audit`. The agent fills the
+Description prose afterwards; the full `TEMPLATE.md` (installed with the
+skill) is the authoring guide.
+
+Because it writes both the new ticket file and the regenerated `BOARD.md`, the
+command prints a second, ready-to-paste `git add` line naming both — rules §0
+requires bookkeeping commits to use explicit pathspecs, and a board update
+named from memory is easy to leave out:
+
+----
+created T-099  (tickets/1-to-do/T-099-example.md)
+  stage:   git add tickets/1-to-do/T-099-example.md tickets/BOARD.md
+----
+
+[#cmd-ticket-move]
+== `pickle ticket move`
+
+----
+pickle ticket move <T-NNN> <status> [--reason "<why>"]
+----
+
+Moves a ticket through the flow as *one operation*: write the updated ticket
+(with its dated `## History` transition line) to the target
+`tickets/<status>/` dir, remove the old file, and regenerate `BOARD.md`. The
+new file is written *before* the old one is removed, so a crash can never
+leave a ticket whose History records a transition that did not happen.
+`<status>` accepts the dir name (`3-in-development`), the short form
+(`in-development`), or the display name (`"in review"`). As in every `pickle ticket`
+command, the id may be typed in any case: `t-001` means `T-001`.
+
+*State machine* (anything else is rejected):
+
+----
+to-do → ready → in-development → in-review → done
+                                     ↘ rework → in-review
+backward/abort:  in-development → ready,  ready → to-do,  (any non-terminal) → dropped
+----
+
+`done` and `dropped` are terminal. Gates enforced before anything is written:
+
+* *Holds* — a held ticket (<<cmd-ticket-hold>>) makes no forward move. The refusal
+  names the question and the `ticket answer` command. Backward moves, `→ rework` and
+  `→ dropped` stay legal.
+* *Sign-off* — `--reason` is required for every backward move, every
+  `→ rework`, and every `→ dropped`; the human running/approving the command
+  is the sign-off, and the reason is recorded in History (and the
+  DROPPED/REWORK board cell). Forward moves may omit it.
+* *Per-child WIP* — moving into `in-development`/`in-review` cannot exceed
+  that child's limit (from `pickle.toml`); counts only the ticket's own
+  `project`.
+* *Dependency + cross-child merge gate* (pickup only) — every `depends-on:`
+  target must be `done` *and* carry a `MERGED` History line (the cross-child
+  proxy for "merged to its own base"). This is stricter in substance than
+  `board audit`: the audit errors on a dependency that is not done and warns
+  on one that is done but unmerged, while the pickup gate demands the `MERGED`
+  History line outright. *`spawned-by:` takes no part in this gate* — lineage
+  is provenance, so a ticket is pickable however its parents stand.
+* *Gate table* — the target status's own required sections/`### ` headings
+  (see <<cmd-board-audit>>'s gate-table bullet) must already hold in the
+  ticket's *current* text: a **blocking** row unmet refuses the move outright,
+  before anything is written. An **advisory** row unmet (e.g. `## Outcome`)
+  never refuses — `ticket move`'s own post-move `board audit` self-check
+  (below) is what reports it, as a warning.
+
+Pickup also writes the ticket's process (<<regular-and-unattended>>) into its
+frontmatter when the `process:` field is missing: the project default, or `regular`
+when the project sets none. Changing the project default
+later does not affect the ticket, even if it returns to `2-ready/`.
+
+After applying, `ticket move` runs `board audit` as a self-check and fails
+loudly if the tree is no longer clean.
+
+A move is a *rename*: it writes the ticket at its new status path and removes
+the old one. The printed summary therefore names **both** halves, plus the
+regenerated `BOARD.md`, as a ready-to-paste `git add` — the old path is the
+one rules §0's explicit-pathspec rule needs but is easy to leave out from
+memory, and a bookkeeping commit that stages the add without the delete lands
+a duplicate ticket id in git history that a worktree-based `board audit`
+cannot see:
+
+----
+moved T-081: IN REVIEW → DONE  (tickets/6-done/T-081-example.md)
+  removed  tickets/4-in-review/T-081-example.md
+  stage:   git add tickets/6-done/T-081-example.md tickets/4-in-review/T-081-example.md tickets/BOARD.md
+----
+
+[#cmd-ticket-set]
+== `pickle ticket set`
+
+----
+pickle ticket set <T-NNN> (--impact V|--complexity V|--cost V|--family T-NNN|--process regular|unattended|--title "<title>")
+----
+
+Rewrites exactly one field on an existing ticket — `impact`, `complexity`, `cost`,
+`family`, `process`, or `title` — and refuses unless every other line in the file would stay
+byte-for-byte identical. `depends-on:` is not settable this way: it is list-valued
+and gates pickup, so it stays a hand edit. Exactly one of the six flags must be
+present; passing zero or more than one is refused before anything is read.
+
+The write is a targeted line replacement, never a full frontmatter re-render: it
+finds the one line for the named key and rewrites it (inserting a new `family:`
+or `process:` line, immediately before `impact:`, when none exists yet), or — for `--title` —
+rewrites the frontmatter `title:` line and the `# T-NNN — …` heading together. A
+key this binary does not recognize is never touched, so it survives verbatim with
+no separate check. After computing the candidate text, the write refuses unless:
+
+* the result still parses as frontmatter, with no duplicate key now reported;
+* the named key reads back as exactly the value requested;
+* no line other than the one(s) the edit intended actually changed.
+
+A few refusals are checked before any of the above is even attempted:
+
+* the ticket's frontmatter already has **any** duplicate key (T-040) — refused
+  outright, naming the key, regardless of which field was requested; a duplicate
+  is never silently repaired by picking a winner;
+* a `--title` edit where the current heading and the current frontmatter title
+  already disagree — refused, since there is no way to know which of the two
+  disagreeing values was the intended one.
+
+`--process unattended` is refused once a ticket has been picked up (any status
+after `2-ready/`, terminal ones included), because later states may depend on a
+branch that exists in one checkout only. `--process regular` works in every status.
+
+Setting a field to the value it already has is a no-op: nothing is written and
+`BOARD.md` is not regenerated. Otherwise, because a settable field can change the
+board (a grade, the title, a family grouping or a process mark), a successful `set`
+always regenerates it, inside the same lock as the read-check-write:
+
+----
+set T-042.impact: "medium" → "high"  (tickets/2-ready/T-042-example.md)
+  stage:   git add tickets/2-ready/T-042-example.md tickets/BOARD.md
+----
+
+A `--title` edit changes the frontmatter `title:` and the heading only — never the
+filename or its slug (rules §3 already allows a stale slug: it "may be tidied",
+not must be).
+
+[#cmd-ticket-hold]
+== `pickle ticket hold`
+
+----
+pickle ticket hold <T-NNN> "<question>"
+----
+
+Records an open question in the ticket's `hold:` field, with a dated History
+line. A ticket in `3-in-development/` moves to `2-ready/`, and one in
+`4-in-review/` moves to `5-rework/`, in the same write, so that a ticket waiting
+on you does not fill a WIP slot. In other statuses it stays where it is. A hold
+from review with nothing in `## Review` yet records that there, because
+`5-rework/` requires the section.
+
+The question is one line of at most 300 characters and is stored as written,
+except that `→` becomes `->` and quotes at either end are dropped when it is read back. `hold` is refused on a ticket that is already held
+and on a done or dropped one. The summary ends in a ready-to-paste `git add`,
+like `ticket move`.
+
+[#cmd-ticket-answer]
+== `pickle ticket answer`
+
+----
+pickle ticket answer <T-NNN> "<text>"
+----
+
+Removes `hold:` and records `hold answered: "<question>" — <text>` in History.
+The ticket stays in its status; move it on when you are ready. It is refused on a
+ticket that is not held.

@@ -7,8 +7,11 @@ include::../attributes.adoc[]
 ====
 **Not implemented. Not part of the shipped flow.** Nothing in this file
 describes current `{product}` behaviour — `pickle ticket move T-NNN done
---verify-merged` does not exist today, and a clean review verdict currently
-moves a ticket straight to `6-done/` (see <<lifecycle>> in the user manual).
+--verify-merged` does not exist today, and in regular brine a clean review
+verdict currently moves a ticket straight to `6-done/` (see
+link:../user-manual/concepts/lifecycle.adoc[lifecycle] in the user manual).
+In unattended brine the ticket already stays in `4-in-review/` until
+`pickle run` has checked the merge.
 
 This page is deliberately kept **outside** `docs/user-manual.adoc`'s
 `include::` tree, so `just docs-check` (snowball) never validates or ships
@@ -43,8 +46,8 @@ there.
 ____
 
 The flow already partly guards against this: `board audit` warns when a
-`6-done/` ticket has no `merged` History line. But the audit's own comment
-admits the warning is ambiguous — it "cannot tell 'not merged yet' from
+`6-done/` ticket has no `merged` History line. But the skill's own
+audit procedure admits the warning is ambiguous — the audit "cannot tell 'not merged yet' from
 'merge line forgotten'". This proposal removes the ambiguity by making the
 transition to `DONE` require, and record, the merge in one step — instead of
 "reviewed" and "merged" being two separate, independently-timed events that
@@ -58,7 +61,7 @@ loop, WIP limits, the publish-gated commit policy — is **unchanged**.
 
 [cols="1,3,3"]
 |===
-| | Today | Proposed
+| | Today (regular brine) | Proposed
 
 | A clean review verdict
 | Moves the ticket straight to `6-done/`, in the same commit as the
@@ -68,8 +71,10 @@ loop, WIP limits, the publish-gated commit policy — is **unchanged**.
   move is deferred.
 
 | Recording the merge
-| The agent hand-types a `merged: …` History line after asking the user
-  whether the MR merged, in a separate commit from the review verdict.
+| `pickle board audit` finds the merge in git history and prints the
+  `merged to …` line. The agent adds it to the ticket's History in a separate
+  commit from the review verdict. A merge that left no trace git can match is
+  recorded by hand.
 | `pickle ticket move T-NNN done --verify-merged` — refuses to run unless
   it can itself confirm (via `git`/`gh`) that the branch's commits are
   reachable from the base branch; on success it derives the merge
@@ -256,7 +261,7 @@ gh pr view 51 --json state,mergedAt,mergeCommit
 === 7. The collapsed move
 
 [IMPORTANT]
-`← CHANGED`. Today this is two separate hand-typed commits (record the
+`← CHANGED`. Today this is two separate commits (record the
 publish, later record the merge). Under the proposal it is **one command,
 one commit**:
 
@@ -304,8 +309,8 @@ Recorded here so refinement doesn't have to re-derive it from this prose:
   above shows.
 * The **derived `merged` line format** needs pinning down as a confirmed
   decision, not improvised per ticket — e.g. `` merged: PR #<n> (<sha>), <k>
-  commits kept `` vs the free-prose lines currently hand-written across
-  `tickets/6-done/` (`internal/state`'s own review-table corpus work is the
+  commits kept `` vs the `merged to <base> (…)` line `board audit` prints today
+  and the older free-prose lines across `tickets/6-done/` (`internal/state`'s own review-table corpus work is the
   precedent for "many historical shapes, one going forward").
 * `resources/review-protocol.md` step 6b currently reads "move
   `tickets/4-in-review/T-NNN-*.md` → `tickets/6-done/`" as the concluding
@@ -323,6 +328,6 @@ Recorded here so refinement doesn't have to re-derive it from this prose:
   review section of the CLI reference both describe the current
   review-ends-in-DONE behaviour and would need updating alongside the
   code, not after.
-* Reconcile with **T-057** (medium-high, the backlog's joint-top grade),
-  which already owns the bookkeeping-enforcement area this touches —
-  file this as a change *within* that area rather than a competing one.
+* Reconcile with **T-057** (done), which built the hooks that enforce the
+  bookkeeping rule this touches. File this as a change to that mechanism
+  rather than a competing one.

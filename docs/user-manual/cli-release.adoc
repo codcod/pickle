@@ -1,0 +1,184 @@
+[#cli-release]
+= Release commands
+
+These commands support a release. Neither one publishes anything; see <<releasing>>.
+
+[#cmd-changelog-check]
+== `pickle changelog check`
+
+----
+pickle changelog check [--since <ref>] [--until <ref>] [--changelog <path>] [--section <name>] [--show-excluded]
+----
+
+A *read-only, advisory* report (T-093): for every ticket that shipped in
+`--since`..`--until` (defaults: the last tag *before* `--until` — precisely,
+`git describe --tags --abbrev=0 <until>^` — and `HEAD`), is it named in `--changelog` (default
+`CHANGELOG.md`), inside the `--section` section (default `Unreleased`)?
+Every shipped ticket that section does not name is printed as a candidate,
+pointing at its ticket file.
+
+The command checks *mentions only*, and has no exemption mechanism: a ticket
+that deliberately gets no entry — because its own file records a confirmed
+decision to fold it into another one, say — is printed like any other
+candidate. Whether a candidate needs an entry or already carries a recorded
+reason not to is the reader's call, which is why the report points at the
+ticket file instead of trying to answer it.
+
+*It never gates anything* — not `board audit`, not CI, not `ticket move` —
+and **always exits `0`, even when it finds candidates**: a merged ticket with
+no entry yet is not an error, because the entry may legitimately be written
+any time before the release. Do not wire this into a CI check expecting a
+non-zero exit; it would fire on every ordinary in-flight release and be
+ignored. Genuine errors remain errors: a `--since` git cannot resolve, an
+unreadable `--changelog`, or a `--section` the file does not contain exits
+non-zero.
+
+"Shipped" is computed from `git log --format=%s <since>..<until>` — commit
+*subjects*, not a ticket's `## History` merge line — kept only when the
+subject is a Conventional Commit for the target child-project's own code with
+a ticket id in brackets at the *end* of the subject (e.g.
+`feat(cli): add board audit (T-2)`), tolerating one trailing GitHub/GitLab
+squash-merge annotation first (`(#31)` or `(!31)`) so a squash button that
+rewrites the subject to `feat(cli): add board audit (T-2) (#31)` still
+classifies correctly. The trailing bracketed token only counts when its
+prefix is one this project actually registers (T-097) — a subject ending in
+`(RFC-7231)` is never read as a shipped ticket, however id-shaped that token
+looks. A `board: …` bookkeeping commit (the
+ticket/board-bookkeeping convention) is deliberately **excluded**: filing,
+re-grading or moving a ticket never ships code, so counting it would produce
+false candidates. Because this exclusion is the check's only defence against
+over-reporting, **the command depends on that convention holding**.
+
+By default the exclusion list is a single summary line — a count plus every
+ticket id any excluded subject *mentions* (a whole-subject scan, not just the
+id right after `board:`, and restricted to the ticket-id prefixes this
+project registers — T-097), e.g. `excluded 28 board:
+bookkeeping commit(s) mentioning T-042, T-070, T-080, T-081, T-089, T-090,
+T-091 (--show-excluded for subjects)`. Full subjects move behind
+`--show-excluded`, because printing them all unconditionally made a
+release-sized report mostly noise. The whole-subject scan (T-095), rather
+than only the id immediately after `board:`, matters because the rules'
+`board: T-NNN[, T-MMM …] …` convention is usually honoured in spirit rather
+than to the letter: most multi-id `board:` commits in this project's own
+history name their extra ids in the verb phrase (`board: T-089 reviewed and
+done, T-090 filed, T-070 re-graded`), not the leading comma-list, and a
+stricter parser would silently drop them. Restricting the scan to
+registered prefixes (T-097) matters just as much: without it, an ordinary
+bookkeeping subject mentioning a non-ticket id-shaped token — `SHA-256`,
+`UTF-8`, `CVE-2024` — would be reported as though it named a ticket. A
+trailing `(+N with no ticket id)` clause counts
+a bookkeeping subject that names **no** ticket anywhere — the loudest
+possible symptom of a convention drift, so it is never the thing the
+summary hides; when *no* excluded subject names an id at all, the line says
+so directly instead of naming an empty list. Pass `--show-excluded` to
+print every excluded subject in full, exactly as earlier versions of this
+command always did; a project that stops following the `board:` convention
+still sees a visibly odd summary (a rising count, or unfamiliar ids) rather
+than a silent under-report. A subject that mentions a ticket in parentheses
+but matches neither convention — typically a revert, e.g.
+`Revert "feat(cli): add a thing (T-050)"` — is never silently dropped
+either: it prints in its own short "match neither convention" list, always
+in full.
+
+An id whose prefix is no longer registered — a child-project removed from
+`pickle.toml`, or one whose `ticket_prefix` was renamed — becomes invisible
+to every part of this check, in either direction: it is never reported as a
+shipped candidate, never counted into an exclusion summary, and never
+matched in the changelog body either (T-097). This is a documented limit of
+a read-only, advisory command, not a bug: remembering every prefix a
+project ever used would need persistent state the flow does not keep, and
+the alternative — matching any `[A-Z][A-Z0-9]*-\d+`-shaped token regardless
+of registration — is exactly the false-positive bug T-097 fixed (a
+`SHA-256` or `RFC-7231` in ordinary prose read as a fabricated ticket id).
+
+`--until <ref>` (default `HEAD`) closes the range, so a past `--section` stays
+auditable once later commits have landed on top of it. **The default
+`--since` resolves relative to `--until`, not to `HEAD`**: it is the last tag
+before `--until` — precisely, `git describe --tags --abbrev=0 <until>^`. This
+matters the moment `--until` is given alone — a `HEAD`-relative default would
+make `--until v0.5.0` (with no `--since`) describe `HEAD`'s own last tag
+rather than `v0.5.0`'s predecessor, and if `v0.5.0` is that last tag the
+range collapses to the empty, falsely-passing `v0.5.0..v0.5.0`. Resolving
+from `--until` instead makes `--until v0.5.0` alone mean exactly what it
+reads as: audit the `0.5.0` release. When `<until>^` does not *exist at
+all* — `--until` names the repository's root commit, or a shallow clone has
+no parent to name — the default `--since` falls back to describing
+`<until>` itself, the same answer this command gave before `--until`
+existed; only when *that* also fails to find a tag does it error, naming
+`<until>` rather than `<until>^` so the message blames the actual missing
+tag instead of the fallback's own missing parent. This fallback is narrower
+than "`<until>^` fails to describe": a reachable parent that simply has no
+tag before it — a project's first release, tagged — still errors naming
+`<until>^`, exactly as it did before this fallback existed, rather than
+falling back to `<until>`'s own tag and silently producing that same
+empty-range false pass by another route.
+
+Standing on a freshly-tagged `HEAD` with no `--since` or `--section` given is
+an easy moment to misread: the range becomes the *previous* release, audited
+against `[Unreleased]`, which can read like a false pass rather than the
+wrong question. When `--until` resolves to an exact tag and `--section` is
+still its default `Unreleased`, the report adds one advisory line right
+after the header, e.g. `note: v0.5.0 is at tag v0.5.0 — this range is
+release 0.5.0, not [Unreleased]; try --section 0.5.0` (the ref you passed
+and the tag it resolved to are named separately, since `--until` need not
+be the tag's own name, e.g. `--until main`). Passing a `--section` other
+than the default `Unreleased` suppresses it — an explicit section already
+answers "which release am I auditing"; an explicit `--section Unreleased`
+is indistinguishable from the default and still gets the note. The note
+never changes the exit code.
+
+The check is one direction only: *shipped but unmentioned*. It never reports
+the reverse (mentioned but not shipped in this range) — an entry may
+legitimately reference an older, already-released ticket for context, and
+flagging that would be noise.
+
+This command is the mechanical half of a broader convention — see
+<<releasing>> for the other half (`RELEASING.md`, the prose an agent follows)
+and the fallback when either file is missing.
+
+[#cmd-scaffold-release]
+== `pickle scaffold release`
+
+----
+pickle scaffold release [--project-name <name>] [--force] [--dry-run]
+----
+
+An entirely optional, standalone scaffold, unrelated to {flow}: `pickle install`
+continues to lay down only the ticket flow (`tickets/`, `BOARD.md`, the skill,
+the `AGENTS.md`/`CLAUDE.md` markers); this command touches none of that, reads
+and writes no `pickle.toml`, and is never checked by `pickle doctor` or
+`pickle board audit`.
+
+It writes, into the current directory:
+
+[cols="2,3"]
+|===
+| Path | What
+
+| `CHANGELOG.md`
+| A https://keepachangelog.com/en/1.1.0/[Keep a Changelog]-shaped skeleton
+  with a single empty `## [Unreleased]` section.
+
+| `RELEASING.md`
+| Section headings only — Versioning, Build, Publish, Verify — each body a
+  single `TODO` placeholder comment, plus a header explaining the
+  `[agent]`/`[human]` step-marking convention an agent must honour when it
+  later fills the file in.
+|===
+
+`--project-name` (default: the current directory's name) is substituted into
+`RELEASING.md`'s title only; `CHANGELOG.md` carries no such token, since Keep
+a Changelog's own `# Changelog` heading is conventionally bare. `--force`
+overwrites files that already exist (without it, an existing file is left
+untouched and reported as skipped). `--dry-run` prints what would be created
+or changed without writing anything.
+
+This command deliberately writes only those two files, and nothing else: no
+GitHub Actions workflow, no justfile recipes, no tool configuration, no
+language detection or `--lang` flag, and no shell-out to any release tool.
+Both skeletons name no commands either — not even `pickle changelog check`,
+which the scaffolded `CHANGELOG.md` exists to support — because `scaffold` is
+documented to work in a repo with no `pickle.toml` at all, where that command
+would simply fail. This omission is the design, not an unfinished feature:
+filling in the actual release procedure, and naming whatever tools that
+procedure needs, is left entirely to the project.

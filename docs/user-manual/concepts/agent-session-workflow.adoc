@@ -23,8 +23,8 @@ flow's own procedures already define natural, self-contained handoff points:
 * A ticket's `## Description` and `## Implementation Plan` are meant to be
   the spec — refinement exists precisely so the plan is a complete,
   self-contained prompt (the READY gate, <<lifecycle>>).
-* The review protocol's own "load context" step reads only the ticket, the
-  project's `AGENTS.md`, and `pickle.toml` — it is designed to work from a
+* The review protocol's own "load context" step reads the ticket, the status
+  of its dependencies, the project's `AGENTS.md`, and `pickle.toml` — it is designed to work from a
   cold session, independent of whoever implemented the ticket.
 
 Matching your session boundaries to those same handoff points keeps each step

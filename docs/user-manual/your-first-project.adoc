@@ -35,6 +35,10 @@ Verify:
 pickle doctor
 ----
 
+Then commit what `install` created on your base branch. The agent reads tickets
+from that branch, and a clone gets the flow only if the files are tracked.
+<<project-structure>> lists every file.
+
 == 2. Register further child-projects (optional)
 
 Step 1 already registered the sole child this walkthrough uses. If your
@@ -68,26 +72,26 @@ the backlog (judgment). The ticket lands in `tickets/1-to-do/`.
 == 4. Refine it — judgment
 
 ----
-refine ticket T-1
+refine ticket T-001
 ----
 
 The agent turns the Description into an Implementation Plan that satisfies the
 READY gate — feature branch, prerequisites, confirmed decisions, concrete
 tasks, a runnable acceptance test, a docs step, a finish step
 (see <<lifecycle>>) — surfacing open decisions to *you* along the way. When the
-gate holds, `pickle ticket move T-1 ready` moves the file, appends a History
+gate holds, `pickle ticket move T-001 ready` moves the file, appends a History
 line, and regenerates the board atomically.
 
 == 5. Implement it — judgment on top of mechanics
 
 ----
-implement ticket T-1
+implement ticket T-001
 ----
 
 The agent re-verifies the plan is still worth executing (the applicability
-gate), then `pickle ticket move T-1 in-development` — the CLI *enforces* the
+gate), then `pickle ticket move T-001 in-development` — the CLI *enforces* the
 state machine, per-child WIP limits, and the dependency merge gate before
-anything is written. Work happens on a `feat/T-1-<slug>` branch inside the
+anything is written. Work happens on a `feat/T-001-<slug>` branch inside the
 target child's repo. When the acceptance test is green the ticket moves to
 `in-review`. An agent that can spawn sub-agents carries straight on into the
 review below; any other agent hands back.
@@ -98,7 +102,7 @@ never pushes or opens a merge request without your explicit approval.
 == 6. Review it — judgment
 
 ----
-review ticket T-1
+review ticket T-001
 ----
 
 You type this only when the implement session handed back; otherwise the

@@ -56,6 +56,10 @@ The single artifact everything flows through. Authored from the skill's
 | *Lineage* — the ticket(s) this one was born from (a review finding, an
   audit, a refinement split). Provenance only: it *never* gates anything.
 
+| `family`
+| Optional: one umbrella ticket in the same child-project. The board keeps a
+  family's rows together in TO DO and READY. It *never* gates anything.
+
 | `process`
 | Optional: `regular` or `unattended`, overriding `pickle.toml`
   (<<regular-and-unattended>>).
@@ -105,7 +109,7 @@ Five sections, always in this order (the template is the authoring guide):
    executable prompt an implementer runs top-to-bottom (see <<lifecycle>>).
 4. `## Review` — empty until reviewed; findings land here, never in a separate
    file.
-5. `## History` — append-only, dated, newest last. Four line kinds: every
+5. `## History` — append-only, dated, newest last. The main line kinds: every
    status transition (`OLD → NEW: reason`); the creation source, which leads
    with a provenance class (`field-use`, `self-host`, `review`, `audit` or
    `chat`) so the record says *how* the work was found, not only that it was;
@@ -113,5 +117,5 @@ Five sections, always in this order (the template is the authoring guide):
    Implementation Plan is edited after the ticket passes the READY gate; and the
    human's merge record. A hold writes `held: <question>` (as the reason of the
    transition line when it moves the ticket), and an answer writes
-   `hold answered: "<question>" — <text>`. Only transition and merge lines are held to a length
-   limit — the other two are free prose.
+   `hold answered: "<question>" — <text>`. `pickle run` records its steps in lines that start with
+   `run:`. Only transition and merge lines are held to a length limit.
