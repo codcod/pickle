@@ -1071,7 +1071,6 @@ func TestTicketNewRejectsMalformedSpawnedBy(t *testing.T) {
 	for _, tc := range []struct{ name, spawnedBy string }{
 		{"not an id", "banana"},
 		{"injects a frontmatter key", "T-001]\nimpact: critical"},
-		{"wrong case", "t-001"},
 	} {
 		t.Run(tc.name, func(t *testing.T) { // no t.Parallel: newProject chdirs
 			root := newProject(t)
@@ -1766,4 +1765,39 @@ func TestTicketHoldAnswerAndProcess(t *testing.T) {
 	run(exitUsage, "ticket", "answer", "T-001", "-h")
 	run(exitUsage, "ticket", "answer", "T-001", "--h")
 	run(exitOK, "ticket", "answer", "T-001", "left")
+}
+
+// TestTicketCommandsAcceptLowercaseIDs pins T-164: an id typed in lowercase
+// names the same ticket, and only the uppercase form is written or printed.
+func TestTicketCommandsAcceptLowercaseIDs(t *testing.T) {
+	root := newProject(t)
+	run := func(args ...string) string {
+		t.Helper()
+		return captureStdout(t, func() {
+			if got := Run(nil, "test", args); got != exitOK {
+				t.Fatalf("Run(%v) = %d, want %d", args, got, exitOK)
+			}
+		})
+	}
+	run("ticket", "new", "parent", "--project", "demo")
+	run("ticket", "new", "child", "--project", "demo", "--spawned-by", "t-001,T-001", "--family", "t-001")
+	if body := readTicket(t, root, "T-002"); !strings.Contains(body, "spawned-by: [T-001]") || !strings.Contains(body, "family: T-001") {
+		t.Errorf("ids not written in uppercase:\n%s", body)
+	}
+	run("ticket", "new", "sibling", "--project", "demo")
+	run("ticket", "set", "t-003", "--family", "t-001")
+	if body := readTicket(t, root, "T-003"); !strings.Contains(body, "family: T-001") {
+		t.Errorf("family not written in uppercase:\n%s", body)
+	}
+	for _, args := range [][]string{
+		{"ticket", "set", "t-001", "--process", "unattended"},
+		{"ticket", "hold", "t-001", "which way?"},
+		{"ticket", "answer", "t-001", "left"},
+		{"ticket", "move", "t-001", "dropped", "--reason", "test"},
+	} {
+		if out := run(args...); !strings.Contains(out, " T-001") || strings.Contains(out, "t-001") {
+			t.Errorf("%v printed %q, want T-001 only", args, out)
+		}
+	}
+	run("board", "audit")
 }

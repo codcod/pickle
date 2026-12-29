@@ -864,7 +864,8 @@ in a title is fine: board cells are sanitised one-way at render time.)
 defaulting to `[]`. It is provenance, not a dependency: it never gates pickup.
 Each id is checked for *shape* (`T-NNN`) at creation, while whether it
 *exists* is checked by `board audit` — a forward reference to a ticket not yet
-filed is legal input. Repeated ids are de-duplicated. `--family <T-NNN>` sets a single
+filed is legal input. Repeated ids are de-duplicated. Ids are accepted in any case and
+written in uppercase. `--family <T-NNN>` sets a single
 umbrella ticket id this one groups under for board ordering (same child only). It is
 shape-checked at creation (`<PREFIX>-NNN`) and, like `--spawned-by`, never gates pickup —
 whether the umbrella exists, is in the same child, and is not itself a family member is left
@@ -895,7 +896,8 @@ Moves a ticket through the flow as *one operation*: write the updated ticket
 new file is written *before* the old one is removed, so a crash can never
 leave a ticket whose History records a transition that did not happen.
 `<status>` accepts the dir name (`3-in-development`), the short form
-(`in-development`), or the display name (`"in review"`).
+(`in-development`), or the display name (`"in review"`). As in every `pickle ticket`
+command, the id may be typed in any case: `t-001` means `T-001`.
 
 *State machine* (anything else is rejected):
 

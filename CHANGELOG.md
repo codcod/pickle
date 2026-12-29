@@ -17,6 +17,7 @@ may change in any release.
 
 - In regular brine, the applicability check at pickup makes the agent wait for you only when it finds
   something blocking. Otherwise the agent reports the findings and carries on (T-163).
+- The `pickle ticket` commands accept ticket ids in any case: `t-001` means `T-001` (T-164).
 
 ### Fixed
 
