@@ -4,6 +4,7 @@ title: pickle run can use GitHub Copilot CLI for its sessions instead of Claude 
 project: pickle
 depends-on: []
 spawned-by: []
+process: regular
 impact: medium
 complexity: medium
 cost: M
@@ -162,7 +163,7 @@ arguments, and how to read its output. `session`, `checkTools` and the skill che
 - Its skill is `.agents/skills/brine/SKILL.md` (`install.SkillDir`, or a literal as today if importing it makes a cycle).
   When it is missing on the base branch, advise `pickle install`, without `--agent claude`.
 - `N` is `math.Round(budget * 100)`. In `Run`, after the first `prepare` and before `lockRemote`, refuse a budget above 0
-  whose `N` is below 30, and name the minimum in dollars.
+  whose `N` is below 30 when the agent is `copilot`, and name the minimum in dollars. Claude Code still takes any budget.
 
 #### Task 3 — Read Copilot's output
 
@@ -188,7 +189,7 @@ A timeout and Ctrl-C are handled before the output is read, so they need nothing
   an unknown outcome, text before the JSON line, a code fence around it, a failed sub-agent in a session that succeeds, a
   sub-agent's message after the main agent's last one, and a secret in the summary that must come out masked.
 - The exact arguments for both agents, with and without a budget. Claude Code's are the ones of today.
-- `TestRun`: a project with `agent = "copilot"` goes from READY to a certified pull request. The stand-in is `fakeClaude` with
+- A test beside `TestRun`, whose parallel cases share one stand-in for `claude`: a project with `agent = "copilot"` goes from READY to a certified pull request. The stand-in is `fakeClaude` with
   an `end` that prints an `assistant.message` and a `result` record. In that case the stand-in for `claude` fails, which proves that
   it is not needed. Further cases: the skill is missing, a budget of 0.29 is refused with no session started and no lock
   left on the origin, and a rate limit ends the run without a `run:` line.
@@ -265,3 +266,5 @@ If the user cannot provide the prerequisites, ask before moving on, and record i
 
 - 2026-12-29 — created (TO DO). source: chat: user runs single phases with Copilot in WSL on a work computer, asked whether the whole process can run unattended there, and `pickle run` starts only Claude Code
 - 2026-12-29 — TO DO → READY: plan complete; four decisions by the user, Copilot's output and failures tried with real sessions
+- 2026-12-29 — plan amended inline: the budget minimum applies to Copilot only, because Claude Code accepts less today; the Copilot loop cases get a test of their own, because the cases of `TestRun` share one stand-in for `claude`
+- 2026-12-29 — READY → IN DEVELOPMENT: picked up; applicability gate passed without blocking findings
