@@ -153,3 +153,4 @@ grep -E '^(spawned-by|family):' tickets/1-to-do/T-002-child.md  # [T-001] and T-
 - 2026-12-29 — TO DO → READY: plan complete
 - 2026-12-29 — plan amended inline: the branch is cut in a separate worktree, because the main checkout holds unrelated uncommitted docs changes (applicability gate, F1). Also noted: the two docs sentences must move to `cli-tickets.adoc` if the pending split of `cli-reference.adoc` lands (F2); error text for input that is not an id is uppercased too, covered by decision 4 (F3)
 - 2026-12-29 — READY → IN DEVELOPMENT: picked up; applicability gate: 0 blocking, 3 non-blocking (1 fixed inline, 2 noted)
+- 2026-12-29 — IN DEVELOPMENT → IN REVIEW: acceptance green
