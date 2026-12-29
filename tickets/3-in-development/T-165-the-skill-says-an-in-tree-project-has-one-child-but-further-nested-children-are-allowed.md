@@ -4,6 +4,7 @@ title: the skill says an in-tree project has one child, but further nested child
 project: pickle
 depends-on: []
 spawned-by: []
+process: regular
 impact: low-medium
 complexity: low
 cost: S
@@ -204,3 +205,4 @@ git init -q services/api
 - 2026-12-29 — created (TO DO). source: chat: a documentation review found the manual and the skill disagreeing on extra in-tree children; the user asked which is right, and the code, T-108 decision 7 and a throwaway install all say the skill sentence is wrong
 - 2026-12-29 — TO DO → READY: plan complete
 - 2026-12-29 — plan amended inline: applicability check, no blocking findings; G1, G2 and G4 (manual pages and install help with the same one-child wording) and G3 (error text untrue for a plain directory) fixed inline, G5 (umbrella run reports the child, not the layout) noted
+- 2026-12-29 — READY → IN DEVELOPMENT: picked up

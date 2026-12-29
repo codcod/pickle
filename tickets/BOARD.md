@@ -13,10 +13,11 @@ Last updated: 2026-12-29
 
 ## IN DEVELOPMENT
 
-### pickle (0/1)
+### pickle (1/1)
 
 | id | title | depends-on |
 |---|---|---|
+| T-165 | the skill says an in-tree project has one child, but further nested children are allowed | [] |
 
 ## IN REVIEW
 
@@ -38,7 +39,6 @@ Last updated: 2026-12-29
 
 | id | title | impact | complexity | cost | depends-on | family |
 |---|---|---|---|---|---|---|
-| T-165 | the skill says an in-tree project has one child, but further nested children are allowed | low-medium | low | S | [] |  |
 
 ## TO DO (impact order, per child)
 
