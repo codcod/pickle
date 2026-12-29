@@ -1621,7 +1621,9 @@ certified: it passed the project's commands, a second full review and CI. You me
 <<running-the-loop>> explains how to set it up and what to do with the result.
 
 `--max-tickets N`:: Stop before a session would start on ticket number N+1.
-`--budget USD`:: Stop a session once it has cost this much.
+`--budget USD`:: Stop a session once it has cost this much. With `agent = "copilot"`, the limit is
+  passed on as AI credits, 100 per dollar. Copilot accepts no fewer than 30 credits, so the minimum is
+  `0.30`. A session can exceed the limit by the cost of one response.
 `--timeout DURATION`:: Stop a session after this time, for example `90m`. The default
   is `2h`. Each project command and each wait for CI has the same limit.
 `--take-over`:: Replace the lock of a run that is not running any more.
@@ -1740,10 +1742,13 @@ the ticket's branch.
 tickets do not change that, and neither does CI that does not finish in time. `1` when the run
 cannot start or go on: the configuration, the
 layout, the sandbox or the skill on the base branch is missing or unsuitable, `gh` is missing or
-has no write access to the origin, `pickle board audit` reports an error, or another run holds a lock. It is
-also `1` when the remote or GitHub cannot be reached, a project command fails on the base branch, or Claude
-reports an API error such as a failed sign-in or a rate limit. A session interrupted that way is
-discarded and not counted, so run the command again. Ctrl-C also ends with `1`. `2` for an
+has no write access to the origin, `pickle board audit` reports an error, `--budget` is below Copilot's
+minimum, or another run holds a lock. It is
+also `1` when the remote or GitHub cannot be reached, a project command fails on the base branch, or the
+agent reports an error that is not about the ticket, such as a failed sign-in or a rate limit. A session interrupted that way is
+discarded and not counted, so run the command again. There is one exception: if
+Copilot loses its connection in the middle of a session, the session counts as a failed attempt, because
+Copilot's output does not distinguish this from a failure of the work. Ctrl-C also ends with `1`. `2` for an
 unknown flag or argument and for a negative limit.
 
 After Ctrl-C or a timeout, a session gets 30 seconds to stop. Then, or at a second Ctrl-C, it

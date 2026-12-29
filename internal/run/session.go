@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -16,6 +17,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/codcod/pickle/internal/config"
+	"github.com/codcod/pickle/internal/install"
 	"github.com/codcod/pickle/internal/vcs"
 )
 
@@ -49,14 +52,69 @@ const (
 	outcomeStopped  = "stopped"
 )
 
-// replySchema is all the session is told about reporting its result.
+// outcomeHelp explains the outcomes to a session, and summaryHelp the summary.
+const (
+	outcomeHelp = `How this phase ended. done: refine, implement or rework is complete and the ticket was moved on. ` +
+		`sent-back: at pickup the applicability gate returned the ticket to 1-to-do. ` +
+		`clean: the review, ordinary or certifying, has no blocking finding. blocking: it has one and the ticket is in 5-rework. ` +
+		`held: you held the ticket with pickle ticket hold. stopped: anything else, the phase is not complete.`
+	summaryHelp = `One sentence on what was done, or why the phase did not complete.`
+)
+
+// replySchema is all a Claude Code session is told about reporting its result.
 const replySchema = `{"type":"object","additionalProperties":false,"required":["outcome","summary"],"properties":{` +
-	`"outcome":{"type":"string","enum":["done","sent-back","clean","blocking","held","stopped"],"description":` +
-	`"How this phase ended. done: refine, implement or rework is complete and the ticket was moved on. ` +
-	`sent-back: at pickup the applicability gate returned the ticket to 1-to-do. ` +
-	`clean: the review, ordinary or certifying, has no blocking finding. blocking: it has one and the ticket is in 5-rework. ` +
-	`held: you held the ticket with pickle ticket hold. stopped: anything else, the phase is not complete."},` +
-	`"summary":{"type":"string","description":"One sentence on what was done, or why the phase did not complete."}}}`
+	`"outcome":{"type":"string","enum":["done","sent-back","clean","blocking","held","stopped"],"description":"` + outcomeHelp + `"},` +
+	`"summary":{"type":"string","description":"` + summaryHelp + `"}}}`
+
+// replyRequest is the same for Copilot, which has no option for a schema.
+const replyRequest = `When the phase has ended, report how. The last line of your last message must be a JSON object, ` +
+	`on that one line, with nothing after it and no code fence around it:
+{"outcome":"done","summary":"..."}
+outcome is one of done, sent-back, clean, blocking, held, stopped. ` + outcomeHelp + `
+summary: ` + summaryHelp
+
+// agent is what differs between the agents that can run a session.
+type agent struct {
+	command string
+	skill   string // where it finds the brine skill, below the project's root
+	install string // the command that puts the skill there
+	args    func(trigger string, budget float64) []string
+	read    func(stdout []byte, stderr string, runErr error, mask func(string) string) (reply, error)
+}
+
+// agents has an entry for every agent that the configuration accepts.
+var agents = map[string]agent{
+	config.AgentClaude:  {"claude", ".claude/skills/brine/SKILL.md", "pickle install --agent claude", claudeArgs, readReply},
+	config.AgentCopilot: {"copilot", install.SkillDir + "/SKILL.md", "pickle install", copilotArgs, readCopilotReply},
+}
+
+func (l *loop) agent() agent { return agents[l.cfg.Unattended.AgentName()] }
+
+func claudeArgs(trigger string, budget float64) []string {
+	args := []string{"-p", trigger, "--output-format", "json", "--json-schema", replySchema, "--permission-mode", "bypassPermissions"}
+	if budget > 0 {
+		args = append(args, "--max-budget-usd", strconv.FormatFloat(budget, 'f', -1, 64))
+	}
+	return args
+}
+
+// copilotArgs switches off the GitHub tools that use the sign-in token, and takes
+// the token out of the environment of the commands a session runs: only the loop
+// should reach GitHub. A session that looks for the token can still find it.
+func copilotArgs(trigger string, budget float64) []string {
+	args := []string{"-p", trigger + "\n\n" + replyRequest, "--output-format", "json", "--allow-all", "--no-ask-user", "--trust-folder",
+		"--no-auto-update", "--disable-builtin-mcps", "--secret-env-vars=COPILOT_GITHUB_TOKEN,GH_TOKEN,GITHUB_TOKEN"}
+	if budget > 0 {
+		args = append(args, "--max-ai-credits", strconv.FormatFloat(credits(budget), 'f', -1, 64))
+	}
+	return args
+}
+
+// minCredits is the lowest limit Copilot accepts.
+const minCredits = 30
+
+// credits converts USD to Copilot's AI credits.
+func credits(budget float64) float64 { return math.Round(budget * 100) }
 
 // verbs are the skill's triggers.
 var verbs = map[string]string{Refine: "refine", Implement: "implement", Validate: "validate", Rework: "rework", Certify: "certify"}
@@ -243,7 +301,7 @@ func (l *loop) ask(ctx context.Context, limit time.Duration, args ...string) (st
 // checkTools refuses a sandbox that lacks what a session needs. The pickle in
 // there writes what the one out here judges, so the versions must be equal.
 func (l *loop) checkTools(ctx context.Context) error {
-	for _, args := range [][]string{{"claude", "--version"}, {"git", "--version"}, {"pickle", "version"}} {
+	for _, args := range [][]string{{l.agent().command, "--version"}, {"git", "--version"}, {"pickle", "version"}} {
 		// The first command may have to fetch an image.
 		out, err := l.ask(ctx, gitTimeout, args...)
 		if err != nil {
@@ -287,12 +345,9 @@ func (l *loop) session(ctx context.Context, action, id string) (reply, error) {
 	if err != nil {
 		return reply{}, err
 	}
-	args := []string{"pickle", "supervise", permit, "claude", "-p", fmt.Sprintf("%s ticket %s, unattended", verbs[action], id),
-		"--output-format", "json", "--json-schema", replySchema, "--permission-mode", "bypassPermissions"}
-	if l.Budget > 0 {
-		args = append(args, "--max-budget-usd", strconv.FormatFloat(l.Budget, 'f', -1, 64))
-	}
-	cmd := l.command(sctx, args...)
+	a := l.agent()
+	args := []string{"pickle", "supervise", permit, a.command}
+	cmd := l.command(sctx, append(args, a.args(fmt.Sprintf("%s ticket %s, unattended", verbs[action], id), l.Budget)...)...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	runErr := finish(sctx, cmd, permit)
@@ -308,7 +363,7 @@ func (l *loop) session(ctx context.Context, action, id string) (reply, error) {
 		}
 		return r, nil
 	}
-	return readReply(stdout.Bytes(), stderr.String(), runErr, l.fitToCommit)
+	return a.read(stdout.Bytes(), stderr.String(), runErr, l.fitToCommit)
 }
 
 // readReply reads what `claude --output-format json` printed. The exit code
@@ -348,6 +403,94 @@ func readReply(stdout []byte, stderr string, runErr error, mask func(string) str
 		return reply{failed: "stopped: " + OneLine(mask(out.Structured.Summary))}, nil
 	}
 	return reply{outcome: out.Structured.Outcome, summary: OneLine(mask(out.Structured.Summary))}, nil
+}
+
+// readCopilotReply reads what `copilot --output-format json` printed, one record
+// per line. The exit code is 1 for a failed sign-in and for a session that went
+// wrong alike, so an error ends the run only when it says nothing about the ticket.
+func readCopilotReply(stdout []byte, stderr string, runErr error, mask func(string) string) (reply, error) {
+	var ended, worked bool
+	var exitCode int
+	var last, errType, errText string // the last message, and the error after it
+	for line := range bytes.Lines(stdout) {
+		var rec struct {
+			Type     string          `json:"type"`
+			AgentID  string          `json:"agentId"`
+			ExitCode *int            `json:"exitCode"`
+			Data     json.RawMessage `json:"data"`
+		}
+		// A sub-agent can fail in a session that succeeds.
+		if json.Unmarshal(line, &rec) != nil || rec.AgentID != "" {
+			continue
+		}
+		var data struct {
+			Content   string `json:"content"`
+			ErrorType string `json:"errorType"`
+			Message   string `json:"message"`
+		}
+		switch rec.Type {
+		case "assistant.message":
+			worked, errType, errText = true, "", "" // it recovered from an earlier error
+			if json.Unmarshal(rec.Data, &data) == nil && strings.TrimSpace(data.Content) != "" {
+				last = data.Content
+			}
+		case "session.error":
+			_ = json.Unmarshal(rec.Data, &data) // without its text it is still an error
+			errType, errText = data.ErrorType, data.Message
+		case "result":
+			if rec.ExitCode != nil {
+				ended, exitCode = true, *rec.ExitCode
+			}
+		}
+	}
+	why := errText
+	if why == "" {
+		why = stderr
+	}
+	why = tail(mask(why))
+	switch {
+	case !ended:
+		text := "copilot gave no result"
+		if runErr != nil {
+			text += " (" + runErr.Error() + ")"
+		}
+		return reply{}, fmt.Errorf("%s: %s", text, tail(mask(stderr)))
+	case exitCode == 0:
+		return copilotOutcome(last, mask), nil
+	case errType == "session_limits":
+		return reply{failed: "used up its budget"}, nil
+	case errType == "context_limit", errType == "policy":
+		return reply{failed: "ended with an error: " + why}, nil
+	case errType == "authentication", errType == "authorization", errType == "quota", errType == "rate_limit", !worked:
+		return reply{}, fmt.Errorf("copilot reported an error: %s", why)
+	}
+	return reply{failed: "ended with an error: " + why}, nil
+}
+
+// copilotOutcome finds the outcome in a session's last message. Only the last
+// line that can be one counts, and nothing is inferred from any other text.
+func copilotOutcome(message string, mask func(string) string) reply {
+	var found string
+	for line := range strings.Lines(message) {
+		if line = strings.TrimSpace(line); strings.HasPrefix(line, "{") {
+			found = line
+		}
+	}
+	var out struct {
+		Outcome string `json:"outcome"`
+		Summary string `json:"summary"`
+	}
+	if json.Unmarshal([]byte(found), &out) != nil {
+		return reply{failed: "reported no outcome"}
+	}
+	summary := OneLine(mask(out.Summary))
+	switch out.Outcome {
+	case outcomeDone, outcomeSentBack, outcomeClean, outcomeBlocking, outcomeHeld:
+		return reply{outcome: out.Outcome, summary: summary}
+	case outcomeStopped:
+		return reply{failed: "stopped: " + summary}
+	}
+	return reply{failed: "reported no outcome"}
 }
 
 // tail is the end of a command's error output, safe to print.
