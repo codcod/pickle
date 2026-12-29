@@ -54,7 +54,7 @@ which one is intended:
   still under the umbrella layout.
 
 | `in-tree` (`--in-tree`)
-| The sole child and the overarching project are the *same* repository: pass
+| The child at `.` and the overarching project are the *same* repository: pass
   `--in-tree` to register it at `.` and record `layout = "in-tree"`. A bare
   `--path .` without `--in-tree` is refused — spell out the flag, since it is
   the one place this choice is made explicit rather than inferred.
@@ -65,7 +65,7 @@ which one is intended:
 Under the umbrella layout that cannot happen: the board is outside every
 child's repository, so a child's feature branches cannot fork it.
 
-Under the in-tree layout, they can. A feature branch cut before the latest
+Under the in-tree layout, the branches of the child at `.` can. A feature branch cut before the latest
 bookkeeping commit on the base branch carries a stale copy of `tickets/`, and
 every command that reads it (including <<cmd-serve>>) reports that stale copy
 without otherwise saying so. In-tree is still a reasonable choice — it makes
@@ -539,7 +539,7 @@ holding `pickle.toml`, so it is the board's repository that gets the shims no ma
 directory you run it from. A repository without a `tickets/` in it has nothing for the guard to
 check, and a shim placed there by hand is a silent no-op regardless of layout.
 
-Under the **in-tree layout** (<<install-layout>>) that repository is the child's own — the same
+Under the **in-tree layout** (<<install-layout>>) that repository is the child at `.` — the same
 one the `feat/T-NNN-<slug>` branches are cut in — so the hazard is routine and the guards matter
 on every commit.
 

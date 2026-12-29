@@ -142,8 +142,8 @@ case below.
 == The root child — one repo in both roles
 
 The in-tree layout (<<install-layout>>) is the shape where the overarching
-project and its sole child are the same repository. `--in-tree` registers
-that child itself, at `.`, naming a project only when you want one other than
+project and the child at `.` are the same repository. `--in-tree` registers
+that child itself, naming a project only when you want one other than
 the root directory's own name:
 
 [source,sh]
@@ -155,7 +155,7 @@ This is the *degenerate case of the multi-project model*, not a separate
 mode: once `layout` is recorded, `pickle doctor` (<<cmd-doctor>>) checks that
 it agrees with the registered children, but nothing else about ticket/board
 mechanics differs by path — the child path simply resolves to the root, so
-the overarching project and its sole child are the same directory and the
+the overarching project and that child are the same directory and the
 same git repository.
 
 What that changes in practice:

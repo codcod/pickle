@@ -41,24 +41,26 @@ referenced, not copied.
 
 - **Registered children.** Each connected child-project is registered with
   `pickle project add <name> <path>`. `pickle.toml` records each child's name, path,
-  build/validate commands, branch & commit policy, and per-child WIP limits. Whether a child is
-  its own git repo nested under the overarching project, or is that project, is the layout
-  question in the next bullet.
+  build/validate commands, branch & commit policy, and per-child WIP limits. A child is
+  its own git repo nested under the overarching project. Whether one of them *is* that project
+  instead is the layout question in the next bullet.
 - **Two layouts, recorded not guessed.** `pickle.toml` also records a `layout` key, chosen by the
   human who ran `pickle install`, with one of two values:
   - **`umbrella`** (the default) — the overarching project holding `tickets/`, `BOARD.md` and
     `pickle.toml` is a *different* git repository from every registered child.
-  - **`in-tree`** (`pickle install --in-tree`) — there is one child, registered at `path = "."`,
-    and it *is* the overarching project: a single repository serving both roles.
+  - **`in-tree`** (`pickle install --in-tree`) — exactly one child is registered at `path = "."`,
+    and it *is* the overarching project: a single repository serving both roles. Any further child
+    is a git repository of its own at a nested path, as under `umbrella`.
 
   The distinction matters here because ticket status is a single-valued fact stored as a directory
   name, while git exists to let branches disagree about where a file lives. Under `umbrella` no
   branch cut in a child can fork the board, because the board is not in that child's
-  repository. Under `in-tree` it can, in every child, on every ticket. **Every rule below that
-  names the base branch binds whichever repository holds `tickets/`** — under `in-tree` that is
-  the child itself, so the rule governs its `feat/T-NNN-<slug>` branches as a matter of course;
-  under `umbrella` it is the *overarching* project, not any child, so the rule is inapplicable to
-  a child's branches but still binds the overarching project's own, if it ever uses one.
+  repository. Under `in-tree` every branch of the child at `.` can; a nested child's cannot.
+  **Every rule below that names the base branch binds whichever repository holds `tickets/`** —
+  under `in-tree` that is the child at `.`, so the rule governs its `feat/T-NNN-<slug>` branches
+  as a matter of course (a nested child's branches are as under `umbrella`); under `umbrella` it
+  is the *overarching* project, not any child, so the rule is inapplicable to a child's branches
+  but still binds the overarching project's own, if it ever uses one.
 - **Every ticket targets exactly one child**, named in its `project:` frontmatter (a registered
   child name). The `feat/T-NNN-<slug>` branch for a ticket is cut inside that child's repo.
 - **One shared board, sub-grouped by child** (§6). Ticket ids are counted per ticket prefix (§3), and
@@ -67,8 +69,8 @@ referenced, not copied.
   `feat/T-NNN-<slug>` branch. The bookkeeping — the ticket file, its History lines, the generated
   `BOARD.md` — is committed in the overarching project, in its own commit, in the `board:` form
   below. *Which branch* that commit must land on is answered in the bullet that follows this one
-  — it binds whichever repository holds `tickets/`, which under `in-tree` is every child and
-  under `umbrella` is the overarching project rather than any child.
+  — it binds whichever repository holds `tickets/`, which under `in-tree` is the child at
+  `.` and under `umbrella` is the overarching project rather than any child.
   - **Bookkeeping commits use their own `board:` form, not Conventional Commits.** This holds in
     both layouts: a bookkeeping commit is a ticket's state transition, not a product change, and a
     Conventional Commits `type(scope)` would misdescribe it. The form is `board: T-NNN[,
@@ -96,15 +98,16 @@ referenced, not copied.
   a feature branch of it.** A squash-merge of the feature branch folds every bookkeeping commit
   into the code commit, or drops it, and the board then indexes tickets whose recorded status
   disagrees with where the files are. It applies to every move a ticket makes, including the ones a
-  *review* performs. Under the `in-tree` layout that repository is the child's own — code and the
-  board share one repository and one branch namespace — so the rule governs every ticket's
-  `feat/T-NNN-<slug>` branch as a matter of course. Under `umbrella` no *child*'s feature branch
-  can trigger it: the board is outside every child's repository, so bookkeeping tied to a ticket
-  may be committed whenever it is ready, regardless of what branch a child happens to be on. That
-  does not mean the rule is inert everywhere. The overarching project is still the repository the
-  rule binds, so a feature branch cut *there* (a docs change, a `pickle.toml` edit, planning prose
-  in `tickets/NOTES.md`) carries the same fold-or-drop hazard. The manual origin-base check and the
-  stale-read hazard, two sub-bullets below, apply to it exactly as they would to an in-tree child —
+  *review* performs. Under the `in-tree` layout that repository is the child at `.` — its code and
+  the board share one repository and one branch namespace — so the rule governs the
+  `feat/T-NNN-<slug>` branch of every ticket for that child as a matter of course. Under
+  `umbrella` no *child*'s feature branch can trigger it: the board is outside every child's
+  repository, so bookkeeping tied to a ticket may be committed whenever it is ready, regardless of
+  what branch a child happens to be on. That does not mean the rule is inert everywhere. The
+  overarching project is still the repository the rule binds, so a feature branch cut *there* (a
+  docs change, a `pickle.toml` edit, planning prose in `tickets/NOTES.md`) carries the same
+  fold-or-drop hazard. The manual origin-base check and the
+  stale-read hazard, two sub-bullets below, apply to it exactly as they would to the child at `.` —
   neither depends on how the branch is named. The `pickle hooks install` sub-bullet immediately
   below does not carry over the same way: it recognises a feature branch only by matching a
   registered child's `branch_prefix`, and under `umbrella` no registered prefix names the
@@ -118,7 +121,7 @@ referenced, not copied.
     merge (rebase, or a keep-history merge) over squashing there — squashing flattens whatever
     `feat`/`fix`/`ci`/`test` structure the branch had into one commit, discarding exactly the
     granularity the `board:` form above exists to keep clean of. A child registered at a nested
-    path under `umbrella` is unaffected: squashing there does not cost the same thing, since that
+    path is unaffected: squashing there does not cost the same thing, since that
     child's history isn't sharing a log with bookkeeping. This is operator guidance — no
     `pickle.toml` key reads or enforces it; see §4 item 7 and the ticket template's Finish step
     for the resulting tidy-up-before-approval obligation.

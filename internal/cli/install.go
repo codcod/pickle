@@ -21,7 +21,7 @@ func runInstall(args []string) int {
 	fs := flag.NewFlagSet("install", flag.ContinueOnError)
 	project := fs.String("project", "", "first child-project name (default: the child already registered at --path, else the root dir name)")
 	path := fs.String("path", "", "first child-project path, relative to the install root (registers no child if omitted)")
-	inTree := fs.Bool("in-tree", false, "select the in-tree layout: the board lives inside its sole child, registered at \".\"")
+	inTree := fs.Bool("in-tree", false, "select the in-tree layout: the board lives inside the child registered at \".\"")
 	build := fs.String("build", "", "child build command (optional)")
 	test := fs.String("test", "", "child test command (optional)")
 	lint := fs.String("lint", "", "child lint command (optional)")
@@ -36,7 +36,7 @@ func runInstall(args []string) int {
 	}
 
 	// The layout is never inferred (T-108 decision 1): --in-tree is the only
-	// way to select the in-tree layout, and it implies the sole child at ".".
+	// way to select the in-tree layout, and it implies a child at ".".
 	// A bare --path "." without --in-tree is refused rather than silently
 	// treated as in-tree, so the choice is always the one the caller stated.
 	childFlagsGiven := *project != "" || *build != "" || *test != "" || *lint != "" || *docs != "" || *ticketPrefix != ""
