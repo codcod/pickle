@@ -175,3 +175,4 @@ cost: estimated S, actual S
 - 2026-12-29 — READY → IN DEVELOPMENT: picked up; applicability gate: 0 blocking, 3 non-blocking (1 fixed inline, 2 noted)
 - 2026-12-29 — IN DEVELOPMENT → IN REVIEW: acceptance green
 - 2026-12-29 — IN REVIEW → DONE: review clean: 0 blocking, 1 non-blocking (noted); publishing waits for approval
+- 2026-12-29 — merged to main (e5447fb, https://github.com/codcod/pickle/commit/e5447fb)
