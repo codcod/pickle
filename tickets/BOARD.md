@@ -20,11 +20,10 @@ Last updated: 2026-12-29
 
 ## IN REVIEW
 
-### pickle (1/1)
+### pickle (0/1)
 
 | id | title | depends-on |
 |---|---|---|
-| T-164 | pickle ticket commands accept lowercase ticket ids | [] |
 
 ## REWORK
 
@@ -186,6 +185,7 @@ Last updated: 2026-12-29
 | T-158 | pickle run: publish reviewed tickets as pull requests and certify the exact commit | yes — merged to main (fbf05aa, https://github.com/codcod/pickle/commit/fbf05aa) |
 | T-162 | pickle run can use GitHub Copilot CLI for its sessions instead of Claude Code | yes — merged to main (9117711, https://github.com/codcod/pickle/commit/9117711) |
 | T-163 | Brine rules agree with each other and pickup stops only on a blocking finding | yes — merged to main (c0e0ba0, https://github.com/codcod/pickle/commit/c0e0ba0) |
+| T-164 | pickle ticket commands accept lowercase ticket ids | no — publish-gated |
 
 ## DROPPED
 

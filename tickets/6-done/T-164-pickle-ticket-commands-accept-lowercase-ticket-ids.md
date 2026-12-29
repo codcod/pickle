@@ -145,7 +145,27 @@ grep -E '^(spawned-by|family):' tickets/1-to-do/T-002-child.md  # [T-001] and T-
 
 ## Review
 
-<!-- empty until IN REVIEW -->
+Reviewed 2026-12-29 at 3bb974f. **Verdict: done, no blocking findings.**
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F1 | non-blocking | correctness | noted | `strings.ToUpper` folds Unicode, so an id typed with a non-ASCII look-alike letter becomes a plain ASCII id instead of being rejected | In a throwaway install, `ticket set T-002 --family 'ſ-001'` (U+017F) prints `T-002.family: "T-001" → "S-001"`. `internal/cli/ticket.go:192`, same pattern at `:258` and `:266`. Follows T-164 decision 3 | none: what is written is always a well-formed ASCII id, and nobody is likely to type this |
+
+Dispositions: 1 noted (F1), 0 fixed inline, 0 folded, 0 new tickets.
+cost: estimated S, actual S
+
+- [x] Reviewer independence (step 0): delegated to a fresh sub-agent, because this session wrote the branch. The fixed prompt was used, plus the path of the worktree holding the branch. Its one finding was reproduced by hand and kept; none discarded
+- [x] In-tree stale-branch check (step 0a): `pickle doctor` in the branch's worktree, 0 errors, 0 warnings
+- [x] Implementation audit (step 2): tasks 1 and 2 done, decisions 1 to 5 honoured. `just build`, `just test`, `just lint` and `just docs-check` pass, and the acceptance script matches its expected output. The new test fails with `ticket.go` from `main`, and when any one of the six `ToUpper` calls is removed
+- [x] Correctness hunt (step 3): host code-review tool at level low, run by the top-level session, 0 findings, 0 discarded. Angle 7 run separately by the delegated reviewer: F1, reproduced
+- [x] Consistency audit (step 4): no statement about letter case in the docs, skill, prompts or governing documents contradicts the change
+- [x] Documentation audit (step 4a): `ticket new`, `ticket move` and `CHANGELOG.md` cover the change; the docs sweep was limited to id case, prefix and shape; docs build passes
+- [x] Docs-readability pass (step 4b): skipped, three added sentences do not warrant it
+- [x] Findings recorded with severity, class and disposition (step 5)
+- [x] Ticket moved to `6-done/` (step 6)
+- [x] Governing documents (step 7): `DESIGN.md`, `AGENTS.md` and `tickets/NOTES.md` say nothing this branch made false
+- [x] Impact sweep (step 8): no ticket in `1-to-do/` mentions this ticket or id case; `2-ready/` is empty
+- [ ] Commit message and merge-request approval (step 9): presented to the user, publishing waits for approval
 
 ## History
 
@@ -154,3 +174,4 @@ grep -E '^(spawned-by|family):' tickets/1-to-do/T-002-child.md  # [T-001] and T-
 - 2026-12-29 — plan amended inline: the branch is cut in a separate worktree, because the main checkout holds unrelated uncommitted docs changes (applicability gate, F1). Also noted: the two docs sentences must move to `cli-tickets.adoc` if the pending split of `cli-reference.adoc` lands (F2); error text for input that is not an id is uppercased too, covered by decision 4 (F3)
 - 2026-12-29 — READY → IN DEVELOPMENT: picked up; applicability gate: 0 blocking, 3 non-blocking (1 fixed inline, 2 noted)
 - 2026-12-29 — IN DEVELOPMENT → IN REVIEW: acceptance green
+- 2026-12-29 — IN REVIEW → DONE: review clean: 0 blocking, 1 non-blocking (noted); publishing waits for approval
