@@ -173,7 +173,7 @@ records that have an `agentId`, and record types it does not know. Then the firs
 1. There is no `result` record: an error that ends the run, with the end of stderr.
 2. `exitCode` is 0: take the last non-empty `data.content`, and in it the last line that starts with `{`. If it is a JSON object
    with a known outcome, that is the reply; `stopped` is a failed attempt, as for Claude Code. Otherwise `reported no outcome`.
-3. The last `session.error` decides by its `errorType`:
+3. The last `session.error`, unless an `assistant.message` follows it, decides by its `errorType`:
    - `session_limits`: failed attempt, `used up its budget`.
    - `context_limit` or `policy`: failed attempt with its message.
    - `authentication`, `authorization`, `quota` or `rate_limit`: an error that ends the run, with its message.
@@ -296,6 +296,12 @@ Checklist, round 1:
 - [x] Ticket moved to `5-rework/`
 - [ ] Steps 7 to 9: after the re-review
 
+### Rework fix record — round 1 (commit 6bd4721)
+
+- F1: `readCopilotReply` forgets an error when a message of the main agent follows it. Two cases in
+  `TestReadCopilotReply`; the first fails without the fix. Task 3, rule 3 is amended to say so.
+- Build, test, lint, docs checks and the acceptance script are green (`docs-check` with `racc` from a scratch directory).
+
 ## History
 
 - 2026-12-29 — created (TO DO). source: chat: user runs single phases with Copilot in WSL on a work computer, asked whether the whole process can run unattended there, and `pickle run` starts only Claude Code
@@ -309,3 +315,5 @@ Checklist, round 1:
 - 2026-12-29 — READY → IN DEVELOPMENT: continued on the existing branch after the answer; the live check stays unverified by the user's decision
 - 2026-12-29 — IN DEVELOPMENT → IN REVIEW: acceptance green; live check not run, recorded as unverified
 - 2026-12-29 — IN REVIEW → REWORK: 1 blocking finding (F1); 4 fixed inline, 1 noted
+- 2026-12-29 — plan amended inline: Task 3, rule 3 ignores a `session.error` that a message follows, because Copilot can recover from a rate limit and go on (F1)
+- 2026-12-29 — REWORK → IN REVIEW: findings fixed
