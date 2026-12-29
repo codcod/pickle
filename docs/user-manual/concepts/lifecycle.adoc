@@ -254,7 +254,9 @@ sandbox. The `[unattended]` section is your approval for the loop to push ticket
 open pull requests, even when `child_publish_gated` is `true`. Agent sessions still never push.
 
 Sessions run without permission prompts, so give them a sandbox. This example uses
-Docker. Create a `Dockerfile` next to a Linux build of the `pickle` version you run yourself
+Docker and Claude Code; <<running-the-loop-with-copilot>> lists what differs for GitHub Copilot.
+
+Create a `Dockerfile` next to a Linux build of the `pickle` version you run yourself
 (from the project's release page), and add the tools your build and tests need. The loop runs the
 `build`, `test`, `lint` and `docs` commands from `pickle.toml` in this sandbox too, with `sh`:
 
@@ -348,6 +350,56 @@ current, it holds the ticket and says what to push.
 
 To take a ticket over while the loop runs, set it to `regular` and push that commit. The loop
 then drops the running session's bookkeeping and prints the command that fetches the branch.
+
+[#running-the-loop-with-copilot]
+=== Running the loop with GitHub Copilot
+
+The loop can run its sessions with GitHub Copilot CLI. Three things differ from the setup in <<running-the-loop>>:
+
+* The image installs `@github/copilot` instead of `@anthropic-ai/claude-code`.
+* `pickle.toml` names the agent, and the sandbox passes on Copilot's token and model:
++
+----
+[unattended]
+agent = "copilot"
+sandbox = [
+  "docker", "run", "--rm", "--init",
+  "-v", "{work}:{work}",
+  "-v", "{trusted}:{trusted}:ro",
+  "-w", "{work}",
+  "-e", "COPILOT_GITHUB_TOKEN",
+  "-e", "COPILOT_MODEL",
+  "pickle-sandbox",
+]
+----
+* You sign in with a fine-grained personal access token from GitHub that has only the "Copilot Requests"
+  permission:
++
+----
+export COPILOT_GITHUB_TOKEN=<token>
+export COPILOT_MODEL=<model>
+pickle run --max-tickets 1
+----
+
+Choose the model yourself. Without `COPILOT_MODEL`, Copilot picks one, and that can be a small
+model that does not follow the flow reliably. Your Copilot plan must also allow that model for
+sub-agents, because the phases start sub-agents.
+
+Copilot also accepts a token in `GH_TOKEN` or `GITHUB_TOKEN`. Do not use those: `gh` reads them
+as well, so any process that sees them in the sandbox could act on GitHub with your token. The loop turns off Copilot's built-in
+GitHub tools and removes `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` and `GITHUB_TOKEN` from the environment of
+the commands that a session runs.
+That only prevents accidental use: a session that looks for the token can still find it, and your
+project's own `build`, `test`, `lint` and `docs` commands get it from the sandbox. So give the token no
+permission other than "Copilot Requests".
+
+Copilot adds a `Co-authored-by` trailer to its commits unless `includeCoAuthoredBy` is `false` in its
+settings (`copilot help config`). The container in this example does not include your own
+`~/.copilot`, so put the setting in `~/.copilot/settings.json` in the image.
+
+Copilot finds the brine skill in `.agents/skills/`, which every `pickle install` writes, so you do not
+need an `--agent` option for Copilot when you run `pickle install`. With Copilot, the `--budget` option of
+`pickle run` works differently (<<cmd-run>>).
 
 === Holds
 

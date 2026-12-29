@@ -13,6 +13,11 @@ may change in any release.
 
 ## [Unreleased]
 
+### Added
+
+- `pickle run` can use GitHub Copilot CLI for its sessions: set `agent = "copilot"` in the
+  `[unattended]` section of `pickle.toml`. Without the key it runs Claude Code, as before (T-162).
+
 ## [1.6.0] - 2026-12-28
 
 ### Added

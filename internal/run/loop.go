@@ -68,9 +68,12 @@ func Run(ctx context.Context, o Options) (*Report, error) {
 	if err := l.prepare(); err != nil {
 		return nil, err
 	}
-	skill := filepath.Join(".claude", "skills", "brine", "SKILL.md")
-	if _, err := os.Stat(filepath.Join(l.trusted, skill)); err != nil {
-		return nil, fmt.Errorf("origin/%s has no %s, so a session would not know the flow — run pickle install --agent claude and push it", l.base, skill)
+	a := l.agent()
+	if _, err := os.Stat(filepath.Join(l.trusted, a.skill)); err != nil {
+		return nil, fmt.Errorf("origin/%s has no %s, so a session would not know the flow — run %s and push it", l.base, a.skill, a.install)
+	}
+	if a.command == config.AgentCopilot && l.Budget > 0 && credits(l.Budget) < minCredits {
+		return nil, fmt.Errorf("copilot accepts no --budget below $%.2f", minCredits/100.0)
 	}
 	if err := l.lockRemote(); err != nil {
 		return nil, err

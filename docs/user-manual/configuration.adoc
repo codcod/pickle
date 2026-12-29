@@ -68,6 +68,8 @@ Hand-edits are always preserved on load.
 ** `merge`: who merges the pull requests of unattended tickets. `"human"` is the default
    and the only accepted value: `pickle run` opens and certifies them, and you merge. `"auto"` is
    not available yet.
+** `agent`: the agent that runs the sessions, `"claude"` (Claude Code, the default) or
+   `"copilot"` (GitHub Copilot CLI). <<running-the-loop-with-copilot>> says what differs.
 ** `sandbox`: the command, as a list of arguments, that `pickle run` puts in front of
    every agent session and every one of the child's commands, for example a `docker run` line. The default is an empty list,
    and `pickle run` refuses to start with it, because sessions run without permission
@@ -77,9 +79,9 @@ Hand-edits are always preserved on load.
    runs, which a script that pipes `docker run` through `tee` does only with `pipefail`. It must run the
    session in `{work}`, where the session can write, and be able to read `{trusted}`. `{work}` and `{trusted}`
    inside an argument become the absolute paths of the loop's two clones; mount both at
-   the same path inside. The sandbox must contain `claude`, `git`, `sh`, the tools that the
-   child's commands need, and the same version of `pickle` as outside. The `pickle` in the
-   sandbox starts and stops `claude` and the commands. <<running-the-loop>> has a complete example.
+   the same path inside. The sandbox must contain the configured agent (`claude` or `copilot`), `git`, `sh`, the
+   tools that the child's commands need, and the same version of `pickle` as outside. The `pickle` in the
+   sandbox starts and stops the agent and the commands. <<running-the-loop>> has a complete example.
 +
 `pickle run` reads this table from the base branch on the remote, not from your checkout.
 
