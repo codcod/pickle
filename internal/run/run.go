@@ -9,6 +9,7 @@
 package run
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -20,6 +21,7 @@ import (
 	"github.com/codcod/pickle/internal/lock"
 	"github.com/codcod/pickle/internal/move"
 	"github.com/codcod/pickle/internal/ticket"
+	"github.com/codcod/pickle/internal/vcs"
 )
 
 // The actions Next can choose.
@@ -211,6 +213,8 @@ func Next(def *flow.Definition, cfg *config.Config, tickets []*ticket.Ticket, fo
 	return p
 }
 
+var errNestedChild = errors.New(`a child at another path than "." is not supported: the loop works only in the repository that holds the board`)
+
 // Supported refuses a configuration `pickle run` cannot work with.
 func Supported(cfg *config.Config) error {
 	if cfg.Unattended == nil {
@@ -218,6 +222,9 @@ func Supported(cfg *config.Config) error {
 	}
 	if l := cfg.ResolvedLayout(); l != config.LayoutInTree {
 		return fmt.Errorf("layout %q is not supported (needs %q)", l, config.LayoutInTree)
+	}
+	if slices.ContainsFunc(cfg.Projects, func(p config.Project) bool { return !vcs.IsRepoRoot(p.Path) }) {
+		return errNestedChild
 	}
 	if len(cfg.Unattended.Sandbox) == 0 {
 		return fmt.Errorf("%s sets no sandbox in [unattended] — sessions run without permission prompts, so name the command "+

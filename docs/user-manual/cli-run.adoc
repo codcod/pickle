@@ -30,8 +30,9 @@ certified: it passed the project's commands, a second full review and CI. You me
 `0` means no limit for the first three.
 
 It needs Git 2.40 or later, an `[unattended]` section with a `sandbox` in `pickle.toml`
-(<<configuration>>) and the `in-tree` layout. Except for the preview, it also needs GitHub's CLI,
-`gh`, signed in with write access to the origin. A minimal `pickle.toml` section:
+(<<configuration>>) and the `in-tree` layout with no child besides the one at `.`. Except for the
+preview, it also needs GitHub's CLI, `gh`, signed in with write access to the origin. A minimal
+`pickle.toml` section:
 
 ----
 [unattended]

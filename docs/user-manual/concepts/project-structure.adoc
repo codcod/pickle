@@ -193,7 +193,7 @@ What that changes in practice:
 
 Adding a second child later needs no rework: `pickle project add <name>
 <path>` registers it, the root child stays exactly as it is, and the board
-grows a sub-group.
+grows a sub-group. Only `pickle run` (<<cmd-run>>) does not work with a second child.
 
 === What choosing in-tree costs
 

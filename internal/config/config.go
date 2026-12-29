@@ -275,6 +275,9 @@ func Find(startDir string) (string, error) {
 	}
 }
 
+// ErrNoDirectory marks a child whose path is not there.
+var ErrNoDirectory = errors.New("does not resolve to a directory")
+
 // Load decodes and validates the config at path.
 func Load(path string) (*Config, error) {
 	var c Config
@@ -419,7 +422,7 @@ func (c *Config) Validate() error {
 		if root != "" {
 			abs := filepath.Join(root, p.Path)
 			if fi, err := os.Stat(abs); err != nil || !fi.IsDir() {
-				return fmt.Errorf("pickle.toml: project %q path %q does not resolve to a directory", p.Name, p.Path)
+				return fmt.Errorf("pickle.toml: project %q path %q %w", p.Name, p.Path, ErrNoDirectory)
 			}
 		}
 	}

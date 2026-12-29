@@ -179,9 +179,10 @@ Flow commands:
                           second review and CI. Merging is yours, and so is pushing a
                           branch that changes .github/. Needs gh, signed in with write
                           access, an [unattended] section with a sandbox in pickle.toml
-                          and the in-tree layout. --budget is per session; --timeout
-                          (default 2h) also limits each command and the wait for CI;
-                          --take-over replaces the lock of a loop that died.
+                          and the in-tree layout with no child besides the one at ".".
+                          --budget is per session; --timeout (default 2h) also limits
+                          each command and the wait for CI; --take-over replaces the
+                          lock of a loop that died.
   run --dry-run           Show the next unattended action and why the other unattended
                           tickets wait. Read-only; starts no session.
   changelog check [--since <ref>] [--until <ref>] [--changelog <path>] [--section <name>] [--show-excluded]

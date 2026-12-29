@@ -120,6 +120,13 @@ func TestRunRefusals(t *testing.T) {
 				t.Fatal(err)
 			}
 		}, exitError, `layout "umbrella" is not supported`},
+		{"nested child", []string{"run", "--dry-run"}, func(t *testing.T, root string) {
+			section(t, root)
+			if err := os.MkdirAll(filepath.Join(root, "services/api"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			appendConfig(t, root, "\n[[project]]\nname = \"api\"\npath = \"services/api\"\n")
+		}, exitError, `a child at another path than "." is not supported`},
 		{"audit error", []string{"run", "--dry-run"}, func(t *testing.T, root string) {
 			section(t, root)
 			writeRunTicket(t, root, "1-to-do", "TO DO", "T-001", "one", "[T-404]", "")

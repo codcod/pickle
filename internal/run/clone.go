@@ -194,8 +194,11 @@ func (l *loop) prepare() error {
 	if l.head, err = git(l.trusted, "rev-parse", "HEAD"); err != nil {
 		return err
 	}
-	if l.cfg, err = config.Load(filepath.Join(l.trusted, config.FileName)); err != nil {
-		return err
+	if l.cfg, err = config.Load(filepath.Join(l.trusted, config.FileName)); errors.Is(err, config.ErrNoDirectory) {
+		err = errNestedChild // "." is always there
+	}
+	if err != nil {
+		return fmt.Errorf("on origin/%s: %w", l.base, err)
 	}
 	l.def = flow.ForName(l.cfg.FlowName())
 	if err := Supported(l.cfg); err != nil {
