@@ -52,6 +52,9 @@ If either fails, this ticket stays in `1-to-do/`.
 - **README.** § *Is brine right for you?* says brine does not fit if "You want agents to merge on their
   own". That line becomes wrong and changes here.
 
+- **Agent.** T-162 lets `pickle run` use Copilot CLI. The replay in T-154 was measured with Claude Code only, so settle here
+  whether `merge = "auto"` is refused with `agent = "copilot"`.
+
 ### Expected use in this repository
 
 29 of the 119 done tickets were `complexity: low` and changed no protected path, so about a quarter would have
@@ -74,3 +77,4 @@ have needed a change. A human still cuts every release.
 - 2026-12-28 — impact sweep (T-158 review, F14): the README line it changes now reads "You want agents to merge on their own"
 - 2026-12-28 — impact sweep (T-158 review 6): § Scope says what a revert needs now that a reverted merge counts as a merge
 - 2026-12-28 — refinement stopped, stays in TO DO: condition 2 is not met, 0 of 10 certified pull requests recorded (T-158, which opens them, merged the same day; no ticket here has a `run:` line and `tickets/retros/` has no trial record)
+- 2026-12-29 — impact sweep (T-162 refinement): § Scope asks whether automatic merge is allowed with Copilot, which the T-154 replay did not cover
