@@ -4,6 +4,7 @@ title: Brine rules agree with each other and pickup stops only on a blocking fin
 project: pickle
 depends-on: []
 spawned-by: []
+process: regular
 impact: medium
 complexity: low
 cost: S
@@ -117,3 +118,4 @@ grep -rnE 'ticket-id namespace|One global id namespace|after the ticket left|lea
 
 - 2026-12-29 — created (TO DO). source: audit: prompt audit of the agent configuration that loads in this repository
 - 2026-12-29 — TO DO → READY: plan complete
+- 2026-12-29 — READY → IN DEVELOPMENT: picked up, branch feat/T-163-brine-rules-agree

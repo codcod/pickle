@@ -13,10 +13,11 @@ Last updated: 2026-12-29
 
 ## IN DEVELOPMENT
 
-### pickle (0/1)
+### pickle (1/1)
 
 | id | title | depends-on |
 |---|---|---|
+| T-163 | Brine rules agree with each other and pickup stops only on a blocking finding | [] |
 
 ## IN REVIEW
 
@@ -38,7 +39,6 @@ Last updated: 2026-12-29
 
 | id | title | impact | complexity | cost | depends-on | family |
 |---|---|---|---|---|---|---|
-| T-163 | Brine rules agree with each other and pickup stops only on a blocking finding | medium | low | S | [] |  |
 
 ## TO DO (impact order, per child)
 
