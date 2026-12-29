@@ -114,6 +114,30 @@ grep -rnE 'ticket-id namespace|One global id namespace|after the ticket left|lea
 
 ## Review
 
+Reviewed 2026-12-29 at 4d83a50. **Verdict: rework, one blocking finding (F1).**
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F1 | blocking | docs-gap | — | The manual does not cover the new pickup behaviour, and one sentence still describes the old one | `docs/user-manual/concepts/lifecycle.adoc:211-212`: "the agent stops for you: at open decisions, at the pickup gate, and before publishing". The *Applicability* bullet at `:74-76` does not say when the agent waits either. `git grep` over `docs/` finds no other page that does. `CHANGELOG.md` announces the change, but review protocol step 4a.1 requires the docs to cover a changed workflow | In `lifecycle.adoc`, say at `:212` that regular brine stops at pickup only on a blocking finding, and at `:74-76` that other findings are reported and work carries on |
+| F2 | non-blocking | stale-xref | fixed inline | The review checklist still asked for "docs build clean", which step 4a item 3 no longer requires for an error that was already there | `skill/resources/review-protocol.md:534` against `:296-297`; found by the host code-review tool, confirmed by reading both | done in 44483f6 |
+| F3 | non-blocking | spec-unclear | noted | "After the ticket passed the READY gate" read literally also covers re-refining a ticket sent back to `1-to-do/`, where `pickle run` does not ask for the line | `skill/resources/tickets-README.md:186-192`; `internal/run/check.go:193` exempts `Refine`. The old wording ("left `2-ready/`") had the same reach, and an extra line does no harm | exempt refinement if the sentence is touched again |
+
+Dispositions: 1 fixed inline (F2), 1 noted (F3), 0 folded, 0 new tickets. F1 is blocking and takes none.
+cost: estimated S, actual S
+
+- [x] Reviewer independence (step 0): independent. This session had no hand in the branch and ran its own audits; no delegated findings
+- [x] In-tree stale-branch check (step 0a): `pickle doctor` in the branch's worktree, 0 errors, 0 warnings
+- [x] Implementation audit: tasks 1 and 2 done in the files they name, decisions 1 to 4 honoured. `just build`, `just test`, `just lint` pass and the grep prints nothing. `just docs-check` fails on this machine with plain settings (Bundler cannot find `racc-1.8.1`) and passes with Homebrew's gem directory on `GEM_PATH`, so the cause is the environment, not the branch
+- [x] Correctness hunt (step 3): host code-review tool at level low, run by the top-level session, 1 finding, 0 discarded (F2). Angle 7 run separately over the diff: prose only, nothing found. No `correctness` rows
+- [x] Consistency audit (step 4): searched the tracked tree for each changed rule. F1, F2, F3
+- [x] Documentation audit (step 4a): coverage fails (F1), whole-tree sweep done, docs build as above
+- [x] Docs-readability pass (step 4b): skipped. `opencode` is not installed, and this session starts sub-agents only when the user asks
+- [x] Findings recorded with severity, class and disposition (step 5)
+- [x] Ticket moved to `5-rework/` (step 6)
+- [x] Governing documents (step 7): `DESIGN.md` and `tickets/NOTES.md` say nothing this branch made false
+- [x] Impact sweep (step 8): no ticket in `1-to-do/` relies on the changed rules; `2-ready/` is empty
+- [ ] Commit message and merge-request approval (step 9): waits for a clean re-review
+
 ## History
 
 - 2026-12-29 — created (TO DO). source: audit: prompt audit of the agent configuration that loads in this repository
@@ -121,3 +145,4 @@ grep -rnE 'ticket-id namespace|One global id namespace|after the ticket left|lea
 - 2026-12-29 — READY → IN DEVELOPMENT: picked up, branch feat/T-163-brine-rules-agree
 - 2026-12-29 — IN DEVELOPMENT → IN REVIEW: acceptance green (docs-check with Homebrew's racc on GEM_PATH), branch at 4d83a50, not pushed
 - 2026-12-29 — pickup note: the applicability gate was checked by the implementing session, not by a fresh sub-agent; no findings, the plan was written minutes earlier
+- 2026-12-29 — IN REVIEW → REWORK: F1: manual still says regular brine stops at every pickup
