@@ -4,6 +4,7 @@ title: pickle ticket commands accept lowercase ticket ids
 project: pickle
 depends-on: []
 spawned-by: []
+process: regular
 impact: low
 complexity: low
 cost: S
@@ -51,11 +52,12 @@ corrects the `created` line below, which says nothing documents the rejection.
 ### 0. Feature branch (mandatory)
 
 ```
-git checkout main
-git checkout -b feat/T-164-lowercase-ticket-ids
+git worktree add -b feat/T-164-lowercase-ticket-ids <dir outside the repo> main
 ```
 
-Work on this branch, committing locally. Never push or open a merge request without explicit user
+Use a separate worktree: the main checkout holds unrelated uncommitted docs changes, including a
+rewrite of `cli-reference.adoc`, which must not reach this branch. Do code, docs and acceptance there.
+Bookkeeping stays in the main checkout. Work on this branch, committing locally. Never push or open a merge request without explicit user
 approval. This is a root-path child (`path = "."`), so tidy WIP commits into atomic ones and keep
 that history on merge. Before pushing, `git fetch origin main && git diff --name-only
 origin/main...HEAD | grep '^tickets/'` must print nothing.
@@ -149,3 +151,5 @@ grep -E '^(spawned-by|family):' tickets/1-to-do/T-002-child.md  # [T-001] and T-
 
 - 2026-12-29 — created (TO DO). source: chat: user asked whether `pickle ticket set t-001 --process unattended` is accepted; it is not, and nothing documents that as deliberate
 - 2026-12-29 — TO DO → READY: plan complete
+- 2026-12-29 — plan amended inline: the branch is cut in a separate worktree, because the main checkout holds unrelated uncommitted docs changes (applicability gate, F1). Also noted: the two docs sentences must move to `cli-tickets.adoc` if the pending split of `cli-reference.adoc` lands (F2); error text for input that is not an id is uppercased too, covered by decision 4 (F3)
+- 2026-12-29 — READY → IN DEVELOPMENT: picked up; applicability gate: 0 blocking, 3 non-blocking (1 fixed inline, 2 noted)

@@ -13,10 +13,11 @@ Last updated: 2026-12-29
 
 ## IN DEVELOPMENT
 
-### pickle (0/1)
+### pickle (1/1)
 
 | id | title | depends-on |
 |---|---|---|
+| T-164 | pickle ticket commands accept lowercase ticket ids | [] |
 
 ## IN REVIEW
 
@@ -38,7 +39,6 @@ Last updated: 2026-12-29
 
 | id | title | impact | complexity | cost | depends-on | family |
 |---|---|---|---|---|---|---|
-| T-164 | pickle ticket commands accept lowercase ticket ids | low | low | S | [] |  |
 
 ## TO DO (impact order, per child)
 
