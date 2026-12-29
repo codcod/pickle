@@ -758,6 +758,24 @@ func TestStoppedGitIsNotAFailedAttempt(t *testing.T) {
 	}
 }
 
+// The loop's clone lacks a nested child, so its missing directory must not be
+// reported as a mistake in pickle.toml.
+func TestNestedChildIsRefused(t *testing.T) {
+	isolate(t)
+	p := newProject(t, cleanRun, map[string]string{
+		"../pickle.toml": "layout = \"in-tree\"\n\n[unattended]\nsandbox = [\"env\"]\n\n[[project]]\nname = \"demo\"\npath = \".\"\n\n" +
+			"[[project]]\nname = \"api\"\npath = \"services/api\"\n",
+		"../.gitignore":          "/services/api/\n",
+		"../services/api/go.mod": "module x\n",
+		"2-ready/T-001-x.md":     ticketText("T-001", "READY", unattended, ""),
+	})
+	_, err := p.run(nil)
+	if err == nil || !strings.Contains(err.Error(), "on origin/main: "+errNestedChild.Error()) {
+		t.Errorf("err = %v", err)
+	}
+	p.unlocked()
+}
+
 func TestTimeoutStopsWhatAWrapperStarted(t *testing.T) {
 	isolate(t)
 	dir := t.TempDir()
