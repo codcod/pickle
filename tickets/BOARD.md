@@ -9,7 +9,7 @@ hand — edit the tickets. Hand-written planning notes live in [`NOTES.md`](NOTE
 **WIP limits (per child-project):**
 - `pickle`: `3-in-development/` ≤ 1 · `4-in-review/` ≤ 1
 
-Last updated: 2026-12-28
+Last updated: 2026-12-29
 
 ## IN DEVELOPMENT
 
@@ -49,6 +49,8 @@ Last updated: 2026-12-28
 | T-078 | draft rick Revise feedback in the browser for pasting into the agent TUI | medium | low | S | [T-077] | T-075 |
 | T-079 | amend rick artifacts in pickle serve: digest-CAS, atomic write, and a lifecycle-field guard | medium | high | L | [T-077] | T-075 |
 | T-156 | pickle run merges certified low-complexity tickets itself | medium-high | medium | M-L | [T-158] |  |
+| T-159 | README and installation page tell single-repo users to run plain pickle install, which picks the umbrella layout | medium | low | S | [] |  |
+| T-160 | pickle install -i asks for the layout and child settings, shows the resulting command, then runs it | low-medium | low-medium | S-M | [] |  |
 
 ## DONE
 
