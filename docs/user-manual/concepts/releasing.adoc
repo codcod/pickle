@@ -7,6 +7,7 @@ procedure an agent can follow only when *your* project provides two optional fil
 must never infer a procedure from repo conventions alone — a `CHANGELOG.md`-shaped
 file, a `v*` tag pattern, a release workflow it can see — and run it. The
 convention takes effect only once your project states it explicitly.
+<<cmd-scaffold-release>> writes a skeleton of each file for you to fill in.
 
 == The two inputs
 

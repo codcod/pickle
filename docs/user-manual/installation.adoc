@@ -14,6 +14,8 @@ Via the tap:
 
 [source,sh]
 ----
+brew tap codcod/tap
+brew trust --formula codcod/tap/pickle
 brew install codcod/tap/pickle
 ----
 
@@ -89,11 +91,6 @@ Go 1.26+, any platform:
 go install github.com/codcod/pickle@latest
 ----
 
-NOTE: `brew install` / `go install` work once the GitHub repo and tap exist, and
-once a release tag is cut — see pickle's own `RELEASING.md` in the repository.
-(For the `RELEASING.md` convention as it applies to *your* project, see
-<<releasing>>.)
-
 == From source
 
 Requires Go 1.26+ and (optionally) https://github.com/casey/just[`just`].
@@ -129,16 +126,36 @@ source <(pickle completion zsh)    # ~/.zshrc, after compinit
 pickle completion fish | source    # ~/.config/fish/config.fish
 ----
 
-Completion covers every command, subcommand and flag, plus the status names
+Completion covers every command, subcommand and long flag, plus the status names
 after `pickle ticket move`. See <<cmd-completion>>.
 
-== Then, inside any project
+== Set up a project
+
+For a project in one repository, run this in its root:
 
 [source,sh]
 ----
-pickle install        # lay down brine — see the CLI reference
-pickle hooks install  # optional: guard ticket bookkeeping (once per clone)
-pickle version
+pickle install --in-tree
+----
+
+For a project that spans several repositories, run this in the directory that
+will hold the board, then register each repository:
+
+[source,sh]
+----
+pickle install
+pickle project add <name> <path>
+----
+
+An install records the layout and refuses to switch it afterwards, so pick the
+right one first: <<install-layout>>. <<your-first-project>> continues from the
+one-repository case.
+
+== Guard ticket bookkeeping (optional)
+
+[source,sh]
+----
+pickle hooks install  # once per clone
 ----
 
 `pickle hooks install` arms two guards. A `pre-commit` guard refuses ticket
@@ -156,5 +173,3 @@ binary while `PATH` still resolves an older release (Homebrew lag, a second
 clone, `go install` alongside a packaged copy), `pickle doctor` will tell you
 the guards are inert instead of reporting them as healthy
 (<<hooks-version-skew,version skew>>).
-
-Continue with <<your-first-project>>.

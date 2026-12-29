@@ -26,8 +26,8 @@ History line, and `pickle ticket move` does both atomically.
 
 `tickets/BOARD.md` is the live index — every ticket grouped by status,
 sub-grouped by child-project, priority-ordered. It is a *generated artifact*:
-rendered wholesale from the ticket files by `pickle ticket new`,
-`pickle ticket move`, and `pickle board sync`. Never edit it by hand — edit the
+rendered wholesale from the ticket files by `pickle board sync` and by every
+command that changes a ticket or the registered child-projects. Never edit it by hand — edit the
 tickets and the board follows (§6). Hand-written planning prose lives in
 `tickets/NOTES.md`, which the tooling never touches.
 
@@ -54,8 +54,7 @@ starting recipe for which step to run where,
 not a rule the flow checks.
 
 The embedded payload lives in the {product} repository's `skill/` directory —
-laid out exactly as the installed skill (`SKILL.md` +
-`resources/{tickets-README,TEMPLATE,review-protocol,docs-readability.prompt}.md`) — and is compiled
+laid out exactly as the installed skill (`SKILL.md` and `resources/`) — and is compiled
 into the binary via `//go:embed`. {product} *self-hosts* this flow: its own
 board lives in the repository's `tickets/`, and its `pickle.toml` registers the
 repo itself as the sole child-project.

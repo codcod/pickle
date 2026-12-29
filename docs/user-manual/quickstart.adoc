@@ -16,12 +16,14 @@ TIP: Something not working? Run `pickle doctor` — it verifies the install
 
 [source,sh]
 ----
-brew install codcod/tap/pickle    # or: go install github.com/codcod/pickle@latest
+brew tap codcod/tap
+brew trust --formula codcod/tap/pickle
+brew install codcod/tap/pickle
 pickle version
 ----
 
-Other options (from source, the two-installs distinction): see
-<<installation>>.
+Without Homebrew, use `go install github.com/codcod/pickle@latest`. For apt,
+Windows and building from source, see <<installation>>.
 
 == 3. Install the flow into your project
 
@@ -31,14 +33,29 @@ cd your-repo
 pickle install --in-tree
 ----
 
-This lays down the {flow} skill (`{skill-dir}/`), the
+This lays down the {flow} skill (`{skill-dir}/`, linked as
+`.claude/skills/brine`), the
 `tickets/` directory with its generated `BOARD.md`, an agent-instruction marker
-block in `AGENTS.md`, and `pickle.toml` recording `layout = "in-tree"`
+block in `AGENTS.md`, a `CLAUDE.md` that imports it, and `pickle.toml` recording `layout = "in-tree"`
 (<<install-layout>>) and registering your project as the sole child-project.
 It is idempotent — safe to re-run. `--in-tree` fits this quickstart because
 it is one repository; a project spanning several repositories runs plain
 `pickle install` instead and registers each one with `pickle project add`.
 Details: <<cmd-install>>.
+
+This command wires up Claude Code. For another agent, add `--agent opencode` or
+`--agent pi`.
+
+Commit what it created on your base branch, so that every branch and clone has
+the flow:
+
+[source,sh]
+----
+git add pickle.toml AGENTS.md CLAUDE.md .agents/skills/brine .claude/skills/brine tickets
+git commit -m "chore: install the brine flow"
+----
+
+With another agent, the files differ: <<project-structure>> lists them.
 
 == 4. File your first ticket
 
@@ -49,7 +66,7 @@ make it a ticket: add a health-check endpoint to the API
 ----
 
 The agent — driven by the installed skill — authors a correctly-formatted
-ticket in `tickets/1-to-do/T-1-….md` and regenerates `tickets/BOARD.md`.
+ticket in `tickets/1-to-do/T-001-….md` and regenerates `tickets/BOARD.md`.
 
 == 5. Look at the board
 

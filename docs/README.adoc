@@ -6,7 +6,7 @@ This directory contains the {product} user manual, written in AsciiDoc.
 == The book
 
 link:user-manual.adoc[User Manual]::
-  Everything beyond "what is it and how do I install it" (which is the
+  Everything beyond "what is it" (which is the
   repository link:../README.md[README]'s job). Three parts:
 +
 --
@@ -17,9 +17,18 @@ link:user-manual.adoc[User Manual]::
   link:user-manual/concepts/the-flow.adoc[the flow],
   link:user-manual/concepts/tickets.adoc[tickets],
   link:user-manual/concepts/lifecycle.adoc[lifecycle],
+  link:user-manual/concepts/running-the-loop.adoc[running the loop],
   link:user-manual/concepts/multi-project.adoc[multi-project],
-  link:user-manual/concepts/project-structure.adoc[project structure].
-* *CLI Reference* — link:user-manual/cli-reference.adoc[every command] and the
+  link:user-manual/concepts/project-structure.adoc[project structure],
+  link:user-manual/concepts/agent-session-workflow.adoc[agent session workflow],
+  link:user-manual/concepts/releasing.adoc[cutting a release].
+* *CLI Reference* — link:user-manual/cli-reference.adoc[every command], then
+  link:user-manual/cli-project.adoc[project],
+  link:user-manual/cli-tickets.adoc[ticket],
+  link:user-manual/cli-board.adoc[board],
+  link:user-manual/cli-run.adoc[run and retro],
+  link:user-manual/cli-release.adoc[release] and
+  link:user-manual/cli-serve.adoc[serve] commands, and the
   link:user-manual/configuration.adoc[`pickle.toml` reference].
 --
 
@@ -33,8 +42,11 @@ and summarises them; where the two disagree, the skill wins.
 docs/
 ├── README.adoc            ← this index
 ├── attributes.adoc        ← shared attributes (product name, URLs)
+├── board.png              ← screenshot used by the repository README
 ├── pdf-theme/
 │   └── pickle-theme.yml   ← asciidoctor-pdf theme (PDF build only)
+├── proposals/             ← designs that are not built, outside the book
+│   └── post-merge-done-move.adoc
 ├── user-manual.adoc       ← book master document
 └── user-manual/
     ├── quickstart.adoc
@@ -44,10 +56,18 @@ docs/
     │   ├── the-flow.adoc
     │   ├── tickets.adoc
     │   ├── lifecycle.adoc
+    │   ├── running-the-loop.adoc
     │   ├── multi-project.adoc
     │   ├── project-structure.adoc
-    │   └── agent-session-workflow.adoc
-    ├── cli-reference.adoc
+    │   ├── agent-session-workflow.adoc
+    │   └── releasing.adoc
+    ├── cli-reference.adoc     ← overview, completion, version
+    ├── cli-project.adoc
+    ├── cli-tickets.adoc
+    ├── cli-board.adoc
+    ├── cli-run.adoc
+    ├── cli-release.adoc
+    ├── cli-serve.adoc
     └── configuration.adoc
 ----
 
@@ -72,7 +92,9 @@ the repo root). One-time toolchain setup:
 
 [source,sh]
 ----
-brew install codcod/taps/snowball   # the snowball binary
+brew tap codcod/tap
+brew trust --formula codcod/tap/snowball
+brew install codcod/tap/snowball    # the snowball binary
 snowball setup                      # installs its pinned asciidoctor gems
 snowball doctor                     # verify: "toolchain ok"
 ----

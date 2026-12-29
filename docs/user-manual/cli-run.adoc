@@ -1,0 +1,252 @@
+[#cli-run]
+= Run and retro commands
+
+`pickle run` works through unattended tickets. `pickle retro` prints a prompt for looking back at finished sessions.
+
+[#cmd-run]
+== `pickle run`
+
+----
+pickle run [--max-tickets N] [--budget USD] [--timeout DURATION] [--take-over]
+pickle run --dry-run
+----
+
+Works through the unattended tickets (<<regular-and-unattended>>) by itself. Each turn
+picks one action from the table below and starts at most one agent session, until no
+action is left. Each finished ticket ends as an open pull request on GitHub whose commit is
+certified: it passed the project's commands, a second full review and CI. You merge it.
+<<running-the-loop>> explains how to set it up and what to do with the result.
+
+`--max-tickets N`:: Stop before a session would start on ticket number N+1.
+`--budget USD`:: Stop a session once it has cost this much. With `agent = "copilot"`, the limit is
+  passed on as AI credits, 100 per dollar. Copilot accepts no fewer than 30 credits, so the minimum is
+  `0.30`. A session can exceed the limit by the cost of one response.
+`--timeout DURATION`:: Stop a session after this time, for example `90m`. The default
+  is `2h`. Each project command and each wait for CI has the same limit.
+`--take-over`:: Replace the lock of a run that is not running any more.
+`--dry-run`:: Show the next action and start nothing (<<run-preview>>). It cannot be
+  combined with the other flags.
+
+`0` means no limit for the first three.
+
+It needs Git 2.40 or later, an `[unattended]` section with a `sandbox` in `pickle.toml`
+(<<configuration>>) and the `in-tree` layout. Except for the preview, it also needs GitHub's CLI,
+`gh`, signed in with write access to the origin. A minimal `pickle.toml` section:
+
+----
+[unattended]
+merge = "human"
+sandbox = ["env"]    # runs sessions without isolation
+----
+
+=== What it does next
+
+The first row that has a workable ticket decides; within a row, the board's order
+decides. Before each action the loop also looks at the pull requests and branches of the tickets
+in `4-in-review/`.
+
+[cols="1,2,1"]
+|===
+| Ticket is in | It also needs | Action
+
+| `4-in-review/` | a merged pull request that contains the ticket's last recorded commit, or, after a merge, a branch that adds nothing more to the base | `finish`
+| `4-in-review/` | something only you can settle, such as a pull request you closed | `hold`
+| `4-in-review/` | a clean certifying review of the current commit | `publish`
+| `4-in-review/` | a clean review of the current commit | `certify`
+| `4-in-review/` | nothing | `validate`
+| `5-rework/` | a free review slot | `rework`
+| `3-in-development/` | nothing | `return` (to `2-ready/`)
+| `2-ready/` | dependencies done and merged, free development and review slots | `implement`
+| `1-to-do/` | the same as `2-ready/` | `refine`
+|===
+
+A slot is free while its status is below the child's WIP limit. The dependency and
+WIP checks are the ones `pickle ticket move` makes (<<cmd-ticket-move>>).
+
+A ticket gets no action while it waits for your merge or your push, or if its CI did not finish in
+this run. Three of the actions in detail:
+
+`certify`:: If the base has new code, merges the base branch into the ticket's branch. If you merged
+  an earlier pull request of the ticket by squash or rebase, the loop first records that merge in the
+  branch with a merge commit. If the base has no new code, `certify` runs the child's `build`, `test`,
+  `lint` and `docs` commands on the exact commit, each in the sandbox, and then starts the certifying
+  review.
+`publish`:: Pushes the branch, opens a pull request unless one is open, and waits for CI. It
+  asks GitHub every 30 seconds. Every check that ran must pass, and every check that the
+  branch's rules require must have reported. A failed GitHub Actions run is re-run once. A
+  workflow counts as not finished if it needs your approval, or if it was cancelled before its first
+  job and has no other run for the commit. If no check is required and none has
+  appeared after two minutes, the commit is certified with the remark `no checks`.
+`finish`:: Runs the same commands on the base branch after your merge, records the merge and moves
+  the ticket to `6-done/`. If a command fails there, the loop holds the ticket and the run ends.
+
+When a command or CI fails, or the base conflicts with the branch, the loop writes a
+blocking finding into `## Review` and moves the ticket to `5-rework/`. A command that fails
+on the base branch as well is not the ticket's fault: the run then ends and records nothing.
+
+`return` assumes that nobody is working on the ticket. The loop's own sessions never leave
+one there, so only a ticket that somebody started by hand gets this action.
+
+=== Limits
+
+A ticket is held (<<cmd-ticket-hold>>) with a question for you when it reaches one of these
+limits. Answering the hold starts the counts again.
+
+* Two failed attempts in the same phase. An attempt fails when the session times out, uses
+  up its budget, stops early, or leaves a result that breaks the rules of the flow.
+* Two plans sent back at pickup.
+* Three rework rounds without a clean review.
+* Ten reviews, certifying ones included.
+
+The loop also holds a ticket with a question when it cannot tell how to go on, for example when a
+pull request was closed without a merge or the ticket's branch on the remote was moved back to an older
+commit.
+
+The loop counts from the `run:` lines it writes into `## History`, for example
+`run: review 2 clean, leaves <sha>`. The certificate is such a line too:
+`run: certified <sha> as <url>`. The loop also holds every ticket that a session files.
+
+=== What it writes
+
+* One commit per recorded step on the base branch, pushed at once. It changes only `tickets/`.
+* The branch of each ticket that passed its certifying review, and one pull request for it. When
+  a rework rewrote that branch, the loop replaces it on the remote, but it never overwrites commits
+  of yours that it has not seen. It does not push a branch that changes `.github/`; you do
+  (<<running-the-loop>>). It never merges a pull request.
+* `refs/pickle/loop` on the remote, the lock that keeps a second run away. It is deleted
+  when the run ends, Ctrl-C included.
+* Two clones below `~/.pickle/run/`. The one called `trusted` holds the tickets'
+  branches, so do not delete it while it has unpushed branches. The one called `work`
+  is replaced before every session and before the project's commands run.
+
+If a run is killed, for example with `kill -9`, its session goes on without a time limit. The
+next run on the same machine ends that session and recognises its own lock. If the sandbox is not
+a container, commands that the session had started may still go on. On another machine,
+`pickle run` refuses and tells you when the lock was last renewed. Pass
+`--take-over` if that run is dead. If it is still running, it stops at its next push. A
+feature branch that only the other machine has does not move with the lock. The loop then holds
+the ticket so that you can push that branch to the remote. If the branch is lost, the question
+says how to go on. When the remote or this machine still has an older copy, or the ticket is
+in `2-ready/`, answer without a push and the loop continues without the lost commits.
+Otherwise push a new branch with the ticket's branch name to continue from, then answer.
+
+Before it implements, reworks or reviews a ticket, the loop takes the commits that you pushed to
+the ticket's branch.
+
+=== Exit codes
+
+`0` when nothing is left to do or `--max-tickets` is reached. Failed attempts and held
+tickets do not change that, and neither does CI that does not finish in time. `1` when the run
+cannot start or go on: the configuration, the
+layout, the sandbox or the skill on the base branch is missing or unsuitable, `gh` is missing or
+has no write access to the origin, `pickle board audit` reports an error, `--budget` is below Copilot's
+minimum, or another run holds a lock. It is
+also `1` when the remote or GitHub cannot be reached, a project command fails on the base branch, or the
+agent reports an error that is not about the ticket, such as a failed sign-in or a rate limit. A session interrupted that way is
+discarded and not counted, so run the command again. There is one exception: if
+Copilot loses its connection in the middle of a session, the session counts as a failed attempt, because
+Copilot's output does not distinguish this from a failure of the work. Ctrl-C also ends with `1`. `2` for an
+unknown flag or argument and for a negative limit.
+
+After Ctrl-C or a timeout, a session gets 30 seconds to stop. Then, or at a second Ctrl-C, it
+is ended at once, together with its container. If the sandbox, or anything it started outside a
+container, does not react to that for 10 seconds, for example because Docker hangs, pickle kills it and ends the run with
+`1`, after it recorded the failed attempt if it was a timeout. A container may then still be running: check with `docker ps`.
+
+[#run-preview]
+=== `--dry-run`
+
+The preview starts no session, changes no file and does not fetch: it reads the
+tickets in your current checkout. It has the same requirements as the loop, but does not
+try the sandbox and does not ask GitHub. It therefore does not know about merged or closed pull
+requests, new commits or unfinished CI. Example output:
+
+----
+merge:
+  T-011 (IN REVIEW): certified at 1a2b3c4 — https://github.com/acme/demo/pull/7
+next: nothing to do
+held:
+  T-014 (TO DO): Keep the --shout flag?
+waiting:
+  T-012 (READY): WIP: child "demo" already at its IN REVIEW limit (1)
+  T-015 (TO DO): dependency T-012 is in READY (must be DONE and merged)
+slots:
+  IN REVIEW 1/1: T-011 (unattended)
+----
+
+`merge`:: Certified tickets, with the commit and the pull request that waits for your merge.
+`push`:: Only at the end of a run: tickets whose branch changes `.github/`, with the commands to fetch and push it.
+`next`:: The action and its ticket, for example `next: implement T-012 — quiet mode
+  (READY)`, or `nothing to do`. `hold` means that the ticket reached a limit, or that you have to settle something. A workable
+  ticket that only comes later in the order is not listed anywhere.
+`held`:: Unattended tickets that wait for your answer (<<cmd-ticket-hold>>).
+`waiting`:: Unattended tickets that wait for a dependency or a WIP slot, or whose
+  child sets `rick = true`, which unattended brine does not support. At the end of a run, also
+  tickets whose CI did not finish; the next run looks at them again.
+`slots`:: Each WIP-limited status that is full, with the tickets in it. Regular
+  tickets fill slots too.
+
+[#cmd-retro]
+== `pickle retro`
+
+----
+pickle retro [--since YYYY-MM-DD] [--sessions DIR]... ["question"]
+----
+
+*Prints a retrospective prompt for an agent to run* (T-141). The binary
+prints; the agent does the work:
+
+----
+claude "$(pickle retro)"
+claude "$(pickle retro "why do reworks keep coming back?")"
+----
+
+The output has up to three parts, in this order:
+
+. `## Question`, only when a question is given. The agent then answers that
+  question instead of running the general retrospective, and still validates,
+  challenges and writes a report.
+. `## This project`: the facts pickle can find cheaply. These are the root, the
+  layout, and each child's path, base branch, ticket prefix and configured
+  commands. They also include the window, the open targets and the session
+  directories, described below.
+. The method, printed verbatim from a prompt embedded in the binary, so it is
+  versioned and released with pickle. It covers evaluating open targets with
+  their own scripts, finding what the human keeps typing by hand, the
+  dominant-model timeline, a cross-check against `board state`, `board metrics`
+  and `board decisions`, validating every metric by hand on a sample, an
+  independent challenge, and the report's shape.
+
+=== Where it looks
+
+Reports:: `tickets/retros/YYYY-MM-DD-<slug>.md`. The newest report's date
+  starts the window, unless `--since` gives one; with no report the agent uses
+  everything the session stores still hold. The newest report's
+  `## Open targets` section is quoted verbatim, and the files sharing its date
+  prefix are listed as its scripts.
+Sessions:: Claude Code's `projects/` directory under `$CLAUDE_CONFIG_DIR` (else
+  `~/.claude`), and pi's `~/.pi/agent/sessions/`. Every directory whose name
+  starts with the slug of the root or of a child's path is listed, so a
+  worktree's directory is found too. Each is shown with its count of top-level
+  `*.jsonl` files and their date range. `--sessions DIR` (repeatable) adds
+  more. Other hosts, and a checkout that used to live elsewhere, are left to
+  the agent, and the prompt says so.
+
+pickle computes nothing about the sessions: it never opens a transcript, runs
+a script or scores anything. It writes nothing either. The prompt tells the
+agent to write the report and its scripts under `tickets/retros/` and stop.
+The agent does not commit, file tickets or edit the skill, because you read
+the report first.
+
+=== Headless runs
+
+`pickle retro | claude -p` refuses any tool call that needs approval, such as
+running a script or reading a session directory outside the project. The
+prompt tells the agent to stop at the first refusal and say so. Run it
+interactively instead: `claude "$(pickle retro)"`.
+
+=== Exit codes
+
+`0` whenever it prints. A malformed `--since`, an unknown flag or more than one
+positional argument is a usage error (exit `2`). No `pickle.toml` is an error
+(exit `1`).

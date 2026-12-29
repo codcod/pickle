@@ -58,7 +58,8 @@ tool-managed, still yours::
   written once and is yours from then on.
 
 instance data::
-  everything under `tickets/`. No command ever rewrites a ticket body;
+  everything under `tickets/`. Commands change the body of an existing ticket in
+  three places only: the title heading, `## Review` and `## History`.
   `BOARD.md` is the one generated file among them, and `NOTES.md` is never
   touched.
 
@@ -111,8 +112,8 @@ ordinary stageable directory like any other. `pickle project add` and
 | Generated — and committed anyway, see below.
 
 | `CHANGELOG.md`, `RELEASING.md`
-| Optional and project-authored — pickle never writes either, so if you keep
-  them, they are yours to track. Committing them is what lets
+| Optional. `pickle install` writes neither; <<cmd-scaffold-release>> creates a
+  skeleton of each. If you keep them, they are yours to track. Committing them is what lets
   <<cmd-changelog-check>> and the <<releasing>> convention read the same
   release procedure everyone else on the project sees.
 |===

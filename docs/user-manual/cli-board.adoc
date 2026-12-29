@@ -1,0 +1,586 @@
+[#cli-board]
+= Board commands
+
+These commands check, regenerate and query the board.
+
+[#cmd-board-audit]
+== `pickle board audit`
+
+----
+pickle board audit
+----
+
+A pure, dependency-free check of the flow invariants over `tickets/` +
+`pickle.toml`. It prints `ERROR:`/`WARNING:` lines plus a summary for every
+invariant that fails, but the two severities do not carry equal weight: it
+exits non-zero only when at least one *error* fires; a *warning* — including
+the unfinalized-merge one below — is a routine, expected nudge (merging is
+the human's and may lag) and never changes the exit code:
+
+* each ticket file sits in a known status dir and is named `T-NNN-<slug>.md`;
+* frontmatter is complete (`id`, `title`, `project`, `depends-on`,
+  `spawned-by`, `impact`, `complexity`, `cost`), with no key repeated — a
+  duplicate key silently overwrites at parse time (last value wins), so it is
+  flagged wherever it is found; grades are legal, the id matches the filename,
+  and ids are unique globally;
+* the id's prefix matches the `ticket_prefix` of the child that `project:` names
+  (<<cmd-project>>);
+* `process:`, when present, is `regular` or `unattended`;
+* `family:`, when present, names an existing ticket in the same child-project
+  that is not the ticket itself and has no `family:` of its own;
+* `project:` names a *registered child*, every `depends-on:` target exists
+  *and is not the ticket itself* (a self-referencing dependency audits clean
+  and then silently self-blocks at pickup, since it can never reach
+  `6-done/`), and every `spawned-by:` target exists without a ticket citing
+  itself — lineage is checked for existence but *never gates* anything;
+* no tickets depend on each other in a circle: `dependency cycle: T-001 → T-002 →
+  T-001`. Tickets in such a circle could never be picked up, so this is an
+  *error*. Remove one of the `depends-on:` entries to break it. Tickets in `6-done/`
+  and `7-dropped/` are not examined. When cycles share a ticket, some may only be reported after
+  you break the first;
+* `BOARD.md`'s ticket rows match a fresh render of the ticket files — the
+  board is a *generated artifact*, checked in two tiers: if every rendered
+  ticket row (its status section, child sub-group, and cell text) still
+  matches, but the file's *generated layout* around those rows is out of
+  date — the preamble, a per-child WIP-limit line, a `### <child>`
+  sub-heading or its `(n/limit)` count, an empty child table, row order —
+  that is a *warning*: `BOARD.md is out of date in its generated layout only
+  (every ticket row matches) — run pickle board sync`. If any row itself
+  disagrees — added, removed, moved to another section or child, or its cell
+  text changed — that is an *error*: `BOARD.md does not match the ticket
+  files (rows differ) — run pickle board sync`. Both name the same fix; only
+  the severity differs, because nothing can tell a hand-edit apart from a
+  routine consequence of a registry or renderer change — only whether the
+  file still tells the truth about the tickets;
+* *per-child* WIP limits (`wip_in_development`/`wip_in_review`) hold;
+* each ticket's last History transition matches its directory (a `## History`
+  with no parseable status line is only a *warning*);
+* nothing is in `3-in-development/` with a dependency not yet in `6-done/`
+  (warning if a done dependency has no `MERGED` History line) —
+  `spawned-by:` parents are deliberately exempt;
+* every ticket in `6-done/` carries a `merged to <base>` History line — a
+  *warning*, never an error, since a done ticket legitimately sits unmerged
+  for as long as the human takes: `DONE but has no 'MERGED' History line —
+  not merged yet, or the merge line was forgotten (rules §3: append it and
+  run pickle board sync)`. This is the same check as the dependency-scoped
+  bullet above, generalized to *every* done ticket rather than only those
+  named in some other ticket's `depends-on:` — the common case (nobody
+  depends on it) was otherwise never checked. `7-dropped/` is out of scope:
+  a dropped ticket has nothing to merge.
++
+When the merge is in the child's git history, the audit prints the line to
+record directly under the warning:
++
+----
+WARNING: 6-done/T-134-….md: DONE but has no 'MERGED' History line — …
+  → found in git, record: 2026-09-29 — merged to main (PR #95, 2daf1f1, https://github.com/codcod/pickle/commit/2daf1f1)
+----
++
+It looks at the commits reachable from `origin/HEAD`, else `origin/main`, else
+`origin/master`, else a local `main`/`master` (a child with no remote). A merge
+commit whose subject names the ticket's branch (`<branch_prefix><ID>-…`, never
+a longer id such as `T-50` for `T-5`) wins, citing its `#N`/`!N`. Otherwise the
+newest commit whose subject ends in `(<ID>)`, with an optional `(#N)` squash
+suffix, is used. `board:` commits never match. The newest match wins. A
+commit link is added for `github.com` and `gitlab.com` origins only. The
+lookup never fetches and never writes: until you fetch, a merge made on the
+remote is not visible, and the warning stands alone as before. The warning
+count and exit code are unchanged;
+* all seven status directories (`1-to-do/` … `7-dropped/`) exist — a missing
+  one is an error, since `pickle install` promises all seven on every clone;
+  one that exists but is empty and carries no `.gitkeep` is only a *warning*
+  (git does not track empty directories, so a fresh clone would lose it next);
+* a status-transition or merge History line stays within 400 runes (a
+  *warning*): the two forms §1 of the skill's `tickets-README.md` prescribes
+  (`OLD → NEW: reason`, `merged to <base> (<ref>)`) have a shape to violate,
+  so an outlier — a paragraph of pipeline detail pasted onto one dated line —
+  is flagged and should move into the Description or `tickets/NOTES.md`.
+  `created` lines and other free-form dated notes carry no such shape and are
+  exempt, however long;
+* every status's own **gate table** holds — the sections (and, inside
+  `## Implementation Plan`, the `### ` sub-headings) that status requires,
+  each row present with a non-empty body. Two severities: a **blocking** row
+  unmet is an *error* (`2-ready/` … `5-rework/` require the plan section plus
+  its seven READY-gate steps — rules §4 — in order: feature branch,
+  prerequisite gate, confirmed decisions, tasks, acceptance test, docs
+  update, finish; `5-rework/` additionally requires `## Review`); an
+  **advisory** row unmet is only ever a *warning* (`## Outcome`, absent,
+  empty, or still the `TEMPLATE.md` placeholder, on every non-terminal
+  status — T-083's original check, now one row of this table). `6-done/` and
+  `7-dropped/` declare no rows at all, so *this table* never flags a permanent
+  archive, however old or incomplete the ticket — the unfinalized-merge
+  warning above is a separate check, and it does apply to `6-done/`. The
+  check is purely structural (a
+  named heading present with a non-empty body once HTML comments are
+  stripped) — it proves a step exists, never that its content is *good* —
+  and `ticket move` enforces the blocking half of the same table *before*
+  writing anything (<<cmd-ticket-move>>), so a ticket already past a gate
+  failing here means its plan changed out from under it after the move, not
+  that the move let it through.
+
+[NOTE]
+====
+*Upgrading an existing project:* `spawned-by:` is a *required* key, and
+`pickle upgrade` never touches tickets. Tickets written before this key
+existed therefore report `frontmatter missing "spawned-by"` until you backfill
+them — add `spawned-by: []` under each ticket's `depends-on:` line (a one-line
+mechanical edit per file).
+
+The 120-rune cell cap (see <<cmd-board-sync>>) has the same shape, and stays
+an *error*, not a warning: a board rendered before the cap existed holds a
+cell longer than a fresh render would produce, which is a row disagreeing —
+`BOARD.md does not match the ticket files (rows differ)` — until you run
+`pickle board sync` once.
+
+The status-directory check has the same upgrade-visible shape too: a project
+cloned before its `.gitkeep` files were committed (git does not track empty
+directories) now reports a missing-directory *error* — and because `pickle
+upgrade` deliberately never writes under `tickets/`, it cannot self-heal this.
+Re-run `pickle install` (idempotent; it only creates what is missing) to
+restore the directory and its `.gitkeep`, then re-run `pickle upgrade` or
+`pickle board audit`.
+
+The gate table's blocking rows have the same upgrade-visible shape a fourth
+time. Like the other three it reports an *error*, and every one of the four
+therefore makes **`pickle upgrade` and `pickle install` themselves fail**,
+not only `board audit`: both run this same post-operation audit self-check
+and exit non-zero when it reports an error (the install/upgrade itself
+still completes — the self-check's exit code is what reports the pre-existing
+violation). What differs here is the *fix*: the other three clear
+mechanically — one `pickle board sync`, one re-run of `pickle install`, one
+backfilled `spawned-by: []` line — while this one needs a heading written by
+hand into each affected ticket's plan. One legacy ticket in `2-ready/` …
+`5-rework/` whose Implementation Plan predates the table — missing one of the
+seven READY-gate `### ` headings, or the section itself — is enough to turn
+an otherwise unrelated upgrade or fresh install into a reported failure. The same is true
+of `pickle ticket move`: once one such ticket exists anywhere in the tree,
+*every* subsequent move — even of a different, unaffected ticket — reports
+"move applied but board audit now reports N error(s)" from its own post-move
+self-check (the move itself still lands; nothing rolls back).
+**`pickle board sync` will usually *not* surface it** on its own: `sync`
+only re-runs the audit self-check when it actually rewrites `BOARD.md` (a row
+or the generated layout was stale), and nothing about a ticket's
+`## Implementation Plan` body feeds any board column — so a gate-table
+violation confined to the plan typically leaves the board itself unchanged,
+and `sync` reports "already in sync" with no error at all. Run
+`pickle board audit` directly, **before** upgrading, to find every ticket the
+migration affects. There is no migration flag and nothing to grandfather:
+write the missing heading (it need only say what the ticket's own plan
+actually does — even "none" satisfies a Prerequisite gate or Docs update
+row). From `2-ready/` specifically, moving the ticket back to `1-to-do/`
+(whose only requirement is `## Outcome`) also clears it; from
+`3-in-development/`, `4-in-review/` or `5-rework/` no single move does
+(brine's transition table gives none of them a legal move to a state without
+the same requirement), so writing the heading in place is the only way out.
+====
+
+[#cmd-board-sync]
+== `pickle board sync`
+
+----
+pickle board sync [--dry-run|-n]
+----
+
+*Regenerates `BOARD.md` wholesale from ground truth* (ticket files +
+frontmatter + `pickle.toml`). The board is a pure generated artifact: the
+whole file — banner, preamble, WIP-limit lines, and the seven status
+sections — is a render, and *nothing in it is preserved*; hand-written
+planning notes belong in `tickets/NOTES.md`, which sync never touches. When
+sync rewrites the board, it runs `board audit` afterwards and fails if that reports
+errors. When the board is already current, sync says so without checking the
+tickets: run `pickle board audit` for that.
+
+Everything on the board is derived:
+
+* section per status directory, one `### <child>` sub-group per registered
+  child, `(n/limit)` WIP counts computed at render time;
+* deterministic ordering — TO DO/READY by descending impact (ties by cost
+  ascending, then by id), everything else by id; every DONE/DROPPED ticket is
+  always listed (nothing "ages off");
+* DONE `merged` from the ticket's merge History line (`yes — merged to …` /
+  `no — publish-gated`), DROPPED `reason` and REWORK `open findings` from the
+  last transition's `--reason`;
+* every cell passes one-way sanitisation (`|` → `¦`, newlines → space, then a
+  120-rune cap with a trailing `…`) — cells are never parsed back, so a pipe in
+  a title cannot corrupt the table and an over-long value cannot make a whole
+  status table unreadable. The cap is a *rendering* bound: the ticket file keeps
+  the full text, and it stays the source of truth. If your board has a longer
+  cell from before the cap existed, `board audit` reports it as a row-level
+  error (<<cmd-board-audit>>) until you run `pickle board sync` once.
+
+A board differing from a fresh render only in the `Last updated:` date is in
+sync — no write. `--dry-run` reports the drift, writes nothing, and *exits
+non-zero if the board would change* (wire it into CI).
+
+[#cmd-board-state]
+== `pickle board state`
+
+----
+pickle board state --json
+----
+
+*Prints the whole ticket tree as one versioned JSON document* — every
+registered child-project, every ticket's frontmatter, parsed `## History` and
+dispositioned `## Review` findings, per-child WIP counts and their caps, and
+an audit-health summary. Read-only: nothing under `tickets/` is ever written.
+Intended for a programmatic consumer (an agent-harness extension, a CI step,
+a git hook) that would otherwise have to scrape the other commands' prose or
+re-implement the tree walk and grading/WIP/audit rules `internal/board` and
+`internal/audit` already own.
+
+`--json` is *mandatory*, not a default: `pickle board state` without it prints
+this usage line and exits `2`, writing nothing to stdout. A bare invocation is
+therefore a safe thing to type while exploring the CLI, and a future
+human-readable default (if one is ever added) is not a breaking change for
+anything already scripted against the flag.
+
+The document is a pure function of the tree, `pickle.toml`, and the binary's
+own version — running it twice against an unchanged tree produces
+byte-identical output (no timestamp field), so it diffs and scripts cleanly.
+The whole read runs inside the same shared tree lock `pickle serve` uses (the
+lock paragraph at the top of this chapter), so it never observes a concurrent
+writer's half-finished change.
+
+=== Envelope and compatibility
+
+[cols="1,3"]
+|===
+| Field | Meaning
+
+| `schema`
+| An integer, bumped only when a field is removed or retyped. *Adding* a field
+  is always a compatible change and never bumps it — a consumer should ignore
+  fields it does not recognise rather than fail on them.
+
+| `pickle_version`
+| The emitting binary's version string.
+
+| `flow`
+| The configured flow name (`pickle.toml`'s `flow` key).
+
+| `root`
+| The absolute path to the project root this document describes.
+
+| `states`
+| Every status the flow defines, in board order — `{name, dir, terminal,
+  wip_key}`. Derived from the flow definition, never hardcoded, so a
+  consumer never needs to know a status's directory name in advance.
+
+| `children`
+| Every registered child-project, in `pickle.toml` order — `{name, wip}`,
+  `wip` being one entry per WIP-limited state: `{key, dir, status, count,
+  limit}`.
+
+| `tickets`
+| Every ticket, flattened into one array in the board's own order (state,
+  then child, then the board's own within-child sort) — see below.
+
+| `health`
+| `{tickets, errors, warnings, board_drift}` — what `pickle board audit`
+  would report right now. `board_drift` is `none`, `layout` or `rows` —
+  the same vocabulary `board audit` itself uses for `BOARD.md` freshness —
+  or `unknown` when the tree itself failed to load (a structural problem
+  reported in `errors`, e.g. a ticket file with no frontmatter block) and
+  so cannot be freshly rendered to compare against. `unknown` means "not
+  computed", never a fourth drift verdict; check `errors` first.
+|===
+
+=== Ticket fields
+
+Each entry in `tickets` carries: `id`, `num`, `prefix` (the child's ticket-id
+prefix), `title`, `project`, `status` (display name, e.g. `"IN REVIEW"`),
+`dir`, `file` (basename), `slug`, `impact`, `complexity`, `cost`,
+`depends_on`, `spawned_by`, `family`, `duplicate_keys` (malformed repeated
+frontmatter keys, if any), `front_matter` (the raw frontmatter map, so an
+unknown or project-specific key survives), `merged` (the merge `## History`
+line, `""` when unmerged), `history` (one `{date, kind, target, text}` per
+`## History` entry, `kind` one of `created`/`merged`/`transition`/`note`),
+and `review` (below). Every per-ticket path is repo-relative, so the ticket
+entries are identical from any checkout location; `root` in the envelope is
+the one absolute path in the document, and therefore the one field that
+differs between two checkouts of the same tree. Compare with `root` removed
+(`jq 'del(.root)'`) if you want byte-identical output across machines.
+
+=== The `review` field, and its one caveat
+
+`review` is `{tables, headers, findings, disposition_summary, cost_line}`.
+`findings` carries only the closed-vocabulary columns of a ticket's `##
+Review` findings table(s) — `id`, `severity`, `class`, `disposition` — never
+the three prose columns (`description`, `evidence`, `suggestion`, under any
+of their header spellings). `disposition_summary` and `cost_line` are the
+two closer lines beneath the table, copied verbatim and left unparsed.
+
+*This is a best-effort read of hand-written markdown tables*, not a strict
+parser for one fixed schema. The review-protocol's canonical seven-column
+header (`id | severity | class | disposition | description | evidence |
+suggestion`) was fixed only from 2026-08-13 onward and was never backfilled,
+so older tickets still use several header shapes. Detection is by column
+*name*, not by position: a table counts as a findings table only when its
+header has a column named exactly `severity` and one named exactly
+`disposition`. If the `class` column is missing, every row reports
+`"class": ""` rather than borrowing a value from a neighbouring column.
+`headers` exists so a consumer can see which header shape was actually parsed
+for a given ticket, instead of trusting the extraction silently.
+
+=== Two worked examples
+
+Find one ticket by id:
+
+----
+pickle board state --json | jq '.tickets[] | select(.id == "T-065")'
+----
+
+Count non-blocking findings by `class` across every DONE ticket:
+
+----
+pickle board state --json \
+  | jq -r '[.tickets[] | select(.status == "DONE") | .review.findings[]
+            | select(.severity == "non-blocking") | .class] | group_by(.)
+            | map({(.[0]): length}) | add'
+----
+
+[#cmd-board-decisions]
+== `pickle board decisions`
+
+----
+pickle board decisions [--project <child>] [--status <dir>] [--grep <regex>] [--json]
+----
+
+*Queries every ticket's `### Confirmed design decisions` subsection* and prints
+each item already in citable `<ID> decision <N>` form. Read-only: nothing
+under `tickets/` is ever written, and the whole read runs inside the same
+shared tree lock `pickle serve` and `pickle board state` use. Unlike
+`board state`, `--json` is *not* mandatory here — the default output is a
+short, human-shaped table, not a full document dump, so a bare invocation is
+already the common case.
+
+Every flag is optional and they compose:
+
+[cols="1,3"]
+|===
+| Flag | Meaning
+
+| `--project <child>`
+| Narrow to one registered child-project's tickets. An unregistered name is
+  an *error* (exit `1`); a registered child that simply has no matching
+  decisions is exit `0` with an empty result — these are different outcomes,
+  and the command is deliberate about which is which (see *Exit codes*,
+  below).
+
+| `--status <dir>`
+| Narrow to one status *directory* (e.g. `6-done`, not the display name
+  `DONE`). An unknown directory is an error naming the legal values, read
+  from the flow definition rather than hardcoded.
+
+| `--grep <regex>`
+| A regular expression, matched case-insensitively against each decision's
+  *whole* text — the statement and the rationale that follows it — because a
+  topic search needs to reach the rationale even though the output never
+  prints it (see below). An uncompilable pattern is an error, not zero
+  results. Write `(?-i:…)` inline for a case-sensitive sub-match.
+
+| `--json`
+| Print the machine-readable form instead of the table (see below).
+|===
+
+A decision is projected, never invented: the ticket id, its own ordinal *as
+written in the file* (a gap — `1, 2, 4` — is reported as `4`, never
+renumbered, because another ticket may already cite it), and — when the
+numbered item opens with a `**bold run**` — that run as the statement, with
+emphasis/code markers stripped. An item with no leading bold run is reported
+as unstructured, carrying its raw first line instead; the rationale prose is
+*never* projected in either case, structured or not (only searched, via
+`--grep`).
+
+The text form's columns are `DECISION` (the pasteable `<ID> decision <N>`),
+`PROJECT`, `STATUS`, `FORM` (`bold` when a statement was found, `raw`
+otherwise) and `STATEMENT` (the projected statement, or the raw first line
+for a `raw` row). A closing line always summarises the count, `board
+decisions: N decision(s) from M ticket(s)`, so an empty result prints a
+clear `0` rather than silence.
+
+The `--json` form is this command's own small envelope, versioned
+independently of `pickle board state --json`'s `schema` (T-105 decision 13
+— the two evolve on separate schedules): `{schema, pickle_version, filters,
+decisions}`, where `filters` echoes back the `--project`/`--status`/`--grep`
+values the document was built from and `decisions` is an array of `{ticket_id,
+prefix, num, project, status, dir, file, number, citation, structured,
+statement, raw}` — always `[]`, never `null`, when nothing matched.
+
+=== Exit codes
+
+An **unregistered** `--project`, an **unknown** `--status` directory, and an
+**uncompilable** `--grep` pattern are each an error (exit `1`). A
+**registered child with no matching decisions**, or **any filter combination
+that simply matches nothing**, is exit `0` with an empty result — these are
+legitimate answers, not failures, and the command is deliberate about the
+distinction: an ad-hoc `grep`-based script this command replaces routinely
+conflated the two by leaking `grep`'s own exit `1` into the empty case.
+
+[#cmd-board-metrics]
+== `pickle board metrics`
+
+----
+pickle board metrics [--project <child>] [--as-of YYYY-MM-DD] [--json]
+----
+
+*Reports three intervals mined from every ticket's `## History`* — backlog
+dwell, lead time, and the age of what is still open — aggregated per
+child-project. Read-only: nothing under `tickets/` is ever written, and the
+whole read runs inside the same shared tree lock `pickle serve` and
+`pickle board state` use. Like `board decisions`, `--json` is *not*
+mandatory — the default output is two short tables, not a document dump.
+
+=== Why three metrics, and no time-in-status table
+
+A `## History` line carries a date, not a time, so a metric bounded by two
+transitions that happen inside one working session produces a column of
+zeros — the resolution is coarser than the phenomenon on any workspace
+where a ticket routinely moves through several statuses in a single day.
+Backlog-side durations do not have that problem: a ticket can sit in the
+backlog, or stay open, for many days. That is why `created` → first
+departure, `created` → merge, and `created` → today all carry real signal
+at day resolution, even where a same-day build/review/rework cycle would
+not — and why this command reports exactly those three and no per-status
+timing table.
+A workspace that moves more slowly — over weeks rather than hours — may well
+find signal in the gaps between statuses; nothing about the endpoints below
+prevents computing that separately from the same parsed `## History` that
+<<cmd-board-state>> already exposes.
+
+[cols="1,3"]
+|===
+| Metric | Endpoints
+
+| `backlog_dwell`
+| The ticket's `created` date to the date of its *first* transition out of
+  the flow's initial state (brine: `TO DO`). A ticket dropped straight out
+  of the backlog still counts — it waited, even though it never shipped. A
+  ticket sent back to the backlog and picked up again later counts only its
+  *first* wait; re-entry is not modelled.
+
+| `lead_time`
+| `created` to the newest merge line — `merged to …`, or the legacy
+  `MERGED: …` form an upgraded tree may still carry. A ticket sitting in a
+  terminal state that is not the flow's "done" state (brine: `DROPPED`) is
+  excluded entirely — nothing will ever merge it, so it is absent, not zero.
+  A ticket that has reached "done" but has no merge line yet is *not*
+  excluded: "done" and "merged" are different states in this flow, so it
+  appears as a still-open row (see below) instead. That is the *only* case
+  that yields an open `lead_time` row. A **non-terminal** unmerged ticket has
+  not reached "done", so its open lead time would be `created` → `--as-of` —
+  the very interval `open_age` already reports, and it is reported once,
+  there. A ticket in a non-"done" terminal state is reported by neither, as
+  above: it is archived, and nothing is still running.
+
+| `open_age`
+| `created` to `--as-of`, for every ticket not yet in a terminal state.
+|===
+
+Every endpoint comes from the same `## History` parsing `pickle board state
+--json` already uses (<<cmd-board-state>>) — nothing here re-scans a ticket
+file on its own.
+
+=== Flags
+
+[cols="1,3"]
+|===
+| Flag | Meaning
+
+| `--project <child>`
+| Narrow to one registered child-project. An unregistered name is an
+  *error* (exit `1`); a registered child with nothing to report is exit `0`
+  with an empty result.
+
+| `--as-of YYYY-MM-DD`
+| The report's reference date for `open_age` and any still-open `lead_time`
+  row. Defaults to today. A malformed value is an error (exit `1`). Pinning
+  this flag is what makes two runs against an unchanged tree byte-identical
+  — the report is otherwise a pure function of the tree, exactly the
+  property `board state --json` established (<<cmd-board-state>>).
+
+| `--json`
+| Print the machine-readable form instead of the two tables (see below).
+|===
+
+=== Aggregates: n/min/p50/p90/max, never a mean
+
+Each metric is aggregated per child-project (plus a synthetic `all` row when
+more than one child is registered and `--project` is not set) as `n`, `min`, the 50th and 90th
+percentiles, and `max` — never a mean. A zero-heavy, day-resolution sample is
+not the place for a statistic that implies more precision than the
+underlying dates carry. Percentiles use the *nearest-rank* method on the
+sorted sample: the element at 1-indexed rank `ceil(q · n)`. A registered
+child with no samples for a metric still gets a row, `n=0`, rather than being
+omitted — an empty child is a fact worth seeing, not a reason to hide the
+row. A still-open `lead_time` row (a done-but-unmerged ticket) is excluded
+from `lead_time`'s aggregate — it is not yet a completed duration, and
+folding a growing sample in would understate the true figure — but is still
+visible in the open-ticket table below.
+
+=== Text output
+
+The first table is the aggregates, `METRIC | PROJECT | N | MIN | P50 | P90 |
+MAX`. The second lists *every* still-open interval, oldest first, nothing
+truncated: `TICKET | PROJECT | STATUS | METRIC | AGE`. That is **at most one
+row per open ticket** — an `open_age` row for a ticket still in flight, or a
+`lead_time` row for one that reached "done" without a merge line, never both,
+since for a ticket still in flight the two would be the same number. A ticket
+whose endpoints are unusable (below) contributes no row at all, only an
+issue line. Any
+data-quality issue (see below) is printed next, one line per affected
+*interval*, so a ticket with two unusable endpoints prints two lines. Then a
+closing summary line, `board metrics: N ticket(s), M open, as of
+YYYY-MM-DD; intervals are whole days`, so an empty tree prints a clear `0`
+rather than silence.
+
+=== Data-quality issues: reported, never imputed
+
+A ticket that cannot supply a needed endpoint is named in the output instead
+of being silently dropped or having a value guessed for it:
+
+[cols="1,3"]
+|===
+| Issue | Meaning
+
+| `no_created`
+| No parseable `created (...)` History line at all — every metric for this
+  ticket is skipped.
+
+| `out_of_order`
+| A computed interval's end date is earlier than its start date. Checked per
+  interval, against that metric's own two endpoints — not by scanning every
+  dated line in the file for overall monotonicity, since a free-form dated
+  note can legally carry an earlier date than the transition above it
+  without that being this issue.
+
+| `unparseable_date`
+| A transition or merge line's own date does not parse as a calendar date
+  (shape-valid but out of range, e.g. `2026-13-40`).
+|===
+
+The affected interval is excluded from its aggregate; it is never clamped to
+zero and never guessed at.
+
+=== The `--json` envelope
+
+This command's own small envelope, versioned independently of both
+`pickle board state --json`'s `schema` and `pickle board decisions`'s — the
+three evolve on separate schedules: `{schema,
+pickle_version, as_of, resolution, filters, aggregates, intervals, issues}`.
+`resolution` is always `"days"`. `filters` records the query the document was
+built from: `project` as given, and `as_of` as the *effective* date — so with
+the flag omitted it carries today's date rather than an empty string, and it
+always matches the top-level `as_of`.
+`aggregates` is `{metric, project, n, min, p50, p90, max}`. `intervals` is
+`{ticket_id, prefix, num, project, status, dir, metric, days, start, end,
+open}` (`end` omitted while `open` is true). `issues` is `{ticket_id, kind,
+detail}`. Every array marshals as `[]`, never `null`, when empty.
+
+=== Exit codes
+
+An **unregistered** `--project` and a **malformed** `--as-of` are each an
+error (exit `1`). An unknown flag or a stray positional argument is a usage
+error (exit `2`). An empty tree, or a filter combination that matches
+nothing, is exit `0` — the summary line prints `0 ticket(s), 0 open` rather
+than failing.

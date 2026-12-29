@@ -1,0 +1,166 @@
+[#running-the-loop]
+= Running the loop
+
+`pickle run` (<<cmd-run>>) runs the phases of unattended tickets
+(<<regular-and-unattended>>) for you, up to an open pull request that is ready to
+merge. It works in clones
+of its own below `~/.pickle/run/`, so your checkout stays as it is. It sees only what is
+pushed: push `pickle.toml` and your tickets before you start it. You must be allowed to push
+to the base branch, because the loop pushes its bookkeeping there.
+
+The loop opens pull requests with GitHub's CLI. Install `gh` on your machine and sign in with
+`gh auth login`, as an account that can write to the repository. Do not put `gh` or its sign-in into the
+sandbox. The `[unattended]` section is your approval for the loop to push ticket branches and
+open pull requests, even when `child_publish_gated` is `true`. Agent sessions still never push.
+
+== Set up the sandbox
+
+Sessions run without permission prompts, so give them a sandbox. This example uses
+Docker and Claude Code; <<running-the-loop-with-copilot>> lists what differs for GitHub Copilot.
+
+Create a `Dockerfile` next to a Linux build of the `pickle` version you run yourself
+(from the project's release page), and add the tools your build and tests need. The loop runs the
+`build`, `test`, `lint` and `docs` commands from `pickle.toml` in this sandbox too, with `sh`:
+
+----
+FROM node:22-bookworm-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates git \
+ && rm -rf /var/lib/apt/lists/*
+RUN npm install -g @anthropic-ai/claude-code
+COPY pickle /usr/local/bin/pickle
+USER node
+----
+
+Build it with `docker build -t pickle-sandbox .`, and add this to `pickle.toml`:
+
+----
+[unattended]
+sandbox = [
+  "docker", "run", "--rm", "--init",
+  "-v", "{work}:{work}",
+  "-v", "{trusted}:{trusted}:ro",
+  "-w", "{work}",
+  "-e", "CLAUDE_CODE_OAUTH_TOKEN",
+  "pickle-sandbox",
+]
+----
+
+* `USER node` is needed because Claude Code refuses to run without permission prompts as root.
+  On Linux, that user needs the same user id as you (`id -u`), or it cannot write to the
+  clone.
+* `--init` cleans up after processes that a session starts and leaves behind.
+* `{trusted}` is mounted read-only, because the loop pushes from it.
+
+Sign in for the sandbox with a token of its own, then start the loop in the same shell:
+
+----
+claude setup-token                      # prints the token
+export CLAUDE_CODE_OAUTH_TOKEN=<token>
+pickle run --max-tickets 1
+----
+
+Sessions and your project's commands can read this token. They cannot read your GitHub sign-in,
+unless you put that into the sandbox as well. At startup the loop tries to push to the remote, to use `gh` and to write
+to the trusted clone from inside the sandbox, and prints a warning for each that works.
+
+When a command or CI fails, the loop commits the last 40 lines of its output to the ticket. Before
+that, it replaces two kinds of secret in those lines: user names and passwords in URLs, and the values of
+credentials in the environment of `pickle run`. A credential here is a value of eight or more characters
+in a variable whose name contains `TOKEN`, `SECRET`, `PASSWORD`, `PASSWD`, `PASSPHRASE`,
+`CREDENTIAL`, `API_KEY`, `APIKEY`, `ACCESS_KEY` or `PRIVATE_KEY`, or ends in `_KEY`, `_PAT` or `_PWD`.
+Any other secret is committed as printed, so do not let your commands print one.
+
+Your own `~/.claude` settings and instructions do not apply in the sandbox unless the
+image contains them.
+
+== After a run
+
+A finished ticket stays in `4-in-review/`, where it fills the review slot, until its pull request
+is merged. When a run ends, do what its output lists:
+
+* `merge:` Read the pull request and merge it on GitHub.
+* `push:` This branch changes `.github/`. Read that change, then run the two commands shown, which
+  fetch the branch and push it.
+* `held:` Answer the question (<<holds>>).
+
+Then start `pickle run` again. It checks the base branch after a merge, records the merge and moves the
+ticket to `6-done/`, so you do not move it yourself. After your push, it opens the pull request.
+
+You push changes to `.github/` because a changed workflow can run with the repository's secrets
+as soon as its branch is on GitHub, before anybody has merged it. The loop does push two other
+kinds of change that can reach secrets: a script elsewhere in the repository that an existing workflow
+runs with a secret, and the configuration of another CI system, such as `.circleci/`. If your CI has secrets, do not
+give them to runs for branches or pull requests.
+
+To reject a pull request, close it without merging. The loop then holds the ticket and asks what
+should change. After your answer and a rework, it opens a new pull request.
+
+The loop does not notice when you revert a merge on the base branch. A ticket whose pull request was merged
+still goes to `6-done/`, and the loop then starts tickets that depend on it. Hold those first
+(<<cmd-ticket-hold>>). If the loop still works on the ticket's branch, for example because a command failed
+on the base branch after the merge, the next merge of the base branch can remove the reverted changes from
+the ticket's branch too. To bring the changes back, revert the revert, or file a new ticket.
+
+A certificate is valid for one commit. It ends when the base branch gains code, that is, a commit that
+changes more than `tickets/`. The loop then merges the base in and certifies the result again, in
+the same pull request. It also ends when you push commits to the pull request.
+Those commits get an ordinary review before the loop certifies again.
+
+If you change a ticket's branch yourself and want the loop to go on with it, push the branch
+to the remote before you push the ticket's move. The loop takes your commits from there. It cannot
+see a branch that exists only in your checkout. When it cannot tell which commits are
+current, it holds the ticket and says what to push.
+
+To take a ticket over while the loop runs, set it to `regular` and push that commit. The loop
+then drops the running session's bookkeeping and prints the command that fetches the branch.
+
+[#running-the-loop-with-copilot]
+== Running the loop with GitHub Copilot
+
+The loop can run its sessions with GitHub Copilot CLI. Three things differ from the setup in <<running-the-loop>>:
+
+* The image installs `@github/copilot` instead of `@anthropic-ai/claude-code`.
+* `pickle.toml` names the agent, and the sandbox passes on Copilot's token and model:
++
+----
+[unattended]
+agent = "copilot"
+sandbox = [
+  "docker", "run", "--rm", "--init",
+  "-v", "{work}:{work}",
+  "-v", "{trusted}:{trusted}:ro",
+  "-w", "{work}",
+  "-e", "COPILOT_GITHUB_TOKEN",
+  "-e", "COPILOT_MODEL",
+  "pickle-sandbox",
+]
+----
+* You sign in with a fine-grained personal access token from GitHub that has only the "Copilot Requests"
+  permission:
++
+----
+export COPILOT_GITHUB_TOKEN=<token>
+export COPILOT_MODEL=<model>
+pickle run --max-tickets 1
+----
+
+Choose the model yourself. Without `COPILOT_MODEL`, Copilot picks one, and that can be a small
+model that does not follow the flow reliably. Your Copilot plan must also allow that model for
+sub-agents, because the phases start sub-agents.
+
+Copilot also accepts a token in `GH_TOKEN` or `GITHUB_TOKEN`. Do not use those: `gh` reads them
+as well, so any process that sees them in the sandbox could act on GitHub with your token. The loop turns off Copilot's built-in
+GitHub tools and removes `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` and `GITHUB_TOKEN` from the environment of
+the commands that a session runs.
+That only prevents accidental use: a session that looks for the token can still find it, and your
+project's own `build`, `test`, `lint` and `docs` commands get it from the sandbox. So give the token no
+permission other than "Copilot Requests".
+
+Copilot adds a `Co-authored-by` trailer to its commits unless `includeCoAuthoredBy` is `false` in its
+settings (`copilot help config`). The container in this example does not include your own
+`~/.copilot`, so put the setting in `~/.copilot/settings.json` in the image.
+
+Copilot finds the brine skill in `.agents/skills/`, which every `pickle install` writes, so you do not
+need an `--agent` option for Copilot when you run `pickle install`. With Copilot, the `--budget` option of
+`pickle run` works differently (<<cmd-run>>).
