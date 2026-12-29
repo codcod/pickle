@@ -89,7 +89,8 @@ None.
 1. **`pickle run` refuses the whole project when any child is at another path than `.`.** Refusing only
    the nested child's tickets would not help in the documented setup, where the run cannot load
    `pickle.toml` at all, and the preview would still disagree with the run. The cost: tickets for the
-   child at `.` no longer run beside a submodule child, which works today.
+   child at `.` no longer run beside a submodule child, and a second child that is a plain tracked
+   directory is refused too. Both work today; `doctor` reports the second one as an error.
 2. **The check sits in `Supported`, and a missing child directory in the loop's clone gives the same
    error.** `config.Load` fails before `Supported` is reached there. `.` always exists, so a missing
    directory always belongs to a nested child.
@@ -106,7 +107,7 @@ None.
   with a one-line comment, and wrap it with `%w` in the directory check of `Validate`. The message text
   does not change.
 - `internal/run/run.go`: add `errNestedChild` with the text `a child at another path than "." is not
-  supported: it is a repository of its own, which the loop does not clone`. `Supported` returns it after
+  supported: the loop works only in the repository that holds the board`. `Supported` returns it after
   the layout check when a child's path is not `vcs.IsRepoRoot`.
 - `internal/run/clone.go`, `prepare`: when `config.Load` fails with `config.ErrNoDirectory`, use
   `errNestedChild` instead. Prefix every load error with `on origin/<base>: `, like the errors after it.
@@ -144,6 +145,8 @@ Rewrap the changed paragraphs to the width of the text around them.
 - Commit policy: "that repository is the child's own" → "that repository is the child at `.`".
 - `internal/config/config.go`, comment on `LayoutInTree`: exactly one child, the one at `.`, is the same
   repository as the overarching project; further children are nested repositories of their own.
+- `internal/cli/cli.go` (install help) and `internal/cli/install.go` (`--in-tree` usage and the comment
+  on the layout): the child at ".", not "its sole child".
 
 ### Acceptance test
 
@@ -152,7 +155,7 @@ Rewrap the changed paragraphs to the width of the text around them.
 2. `TestNestedChildIsRefused` fails with `main`'s `internal/run/clone.go`, and the "nested child" case
    fails without the new check in `Supported`.
 3. `grep -rnE "there is one child|in every child, on every ticket|is every child|sole child" skill
-   internal/config/config.go` prints nothing. Read §0 once in full: each statement about `in-tree` must
+   internal/config/config.go internal/cli/cli.go internal/cli/install.go` prints nothing. Read §0 once in full: each statement about `in-tree` must
    hold for a nested child too, or name the child at `.`.
 4. In a throwaway install, from the repository root after `just build`:
 
@@ -171,12 +174,16 @@ git init -q services/api
 ### Docs update (mandatory when user-facing)
 
 - `docs/user-manual/cli-run.adoc`, requirements paragraph: "the `in-tree` layout with no child besides
-  the one at `.`". The other pages already allow further children.
+  the one at `.`".
+- `docs/user-manual/cli-project.adoc` (layout table and the in-tree paragraph on hooks) and
+  `concepts/project-structure.adoc` (twice in "The root child"): the child at `.`, not "the sole child"
+  or "the child's own". Where the latter says that adding a second child needs no rework, add that
+  `pickle run` does not work with one.
 - `CHANGELOG.md`, `[Unreleased]` → `Fixed`, two entries:
   - The brine rules no longer say that an in-tree project has only one child: further children can be
     registered at nested paths (T-165).
   - `pickle run` and its preview refuse a project that has a child at another path than `.`, because the
-    loop does not clone that child. Before, the preview accepted it, and the run stopped with a
+    loop works only in the repository that holds the board. Before, the preview accepted it, and the run stopped with a
     misleading error or, if the child was a submodule, worked in the wrong repository (T-165).
 
 ### Finish (mandatory)
@@ -196,3 +203,4 @@ git init -q services/api
 
 - 2026-12-29 — created (TO DO). source: chat: a documentation review found the manual and the skill disagreeing on extra in-tree children; the user asked which is right, and the code, T-108 decision 7 and a throwaway install all say the skill sentence is wrong
 - 2026-12-29 — TO DO → READY: plan complete
+- 2026-12-29 — plan amended inline: applicability check, no blocking findings; G1, G2 and G4 (manual pages and install help with the same one-child wording) and G3 (error text untrue for a plain directory) fixed inline, G5 (umbrella run reports the child, not the layout) noted
