@@ -13,6 +13,11 @@ may change in any release.
 
 ## [Unreleased]
 
+### Changed
+
+- In regular brine, the applicability check at pickup makes the agent wait for you only when it finds
+  something blocking. Otherwise the agent reports the findings and carries on (T-163).
+
 ### Fixed
 
 - The brine rules no longer contradict each other on ticket id numbering, plan amendments at pickup,

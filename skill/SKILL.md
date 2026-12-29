@@ -230,8 +230,8 @@ yet), run `pickle doctor` and resolve any stale-ticket-branch warning first.
    - **Scope the mandate to the ticket's own assumptions plus the board delta since it went
      READY.** For each assumption, confirm it is still true, required, and worth it.
    - The agent returns a findings list classified like a review — severity *and* disposition
-     per the rules §5. Present it and get approval on the routing, taking the first case
-     below that applies:
+     per the rules §5. Present it, then take the first case below that applies. Cases 2 and 3 wait
+     for the user; cases 1 and 4 proceed, and you say how each finding was routed:
      1. No findings → proceed to step 4.
      2. A blocking finding invalidates the plan → stay in `2-ready/` and re-refine it, or move
         to `1-to-do/` if it needs re-description; stop and tell the user.

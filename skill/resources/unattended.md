@@ -43,7 +43,7 @@ ticket's `process:` field. The one exception: after "make it a ticket, unattende
 | Refine: open decisions | decide, and record it as a numbered confirmed decision with the rejected option, marked `(agent decision)` straight after its bold statement | `2-ready/` |
 | Refine: a new `depends-on:` needs sign-off | add it when the target exists and the new link closes no cycle | `2-ready/` |
 | Implement: an unmet dependency or a full WIP slot | report it and change nothing | unchanged |
-| Implement: approval of the applicability gate's routing | non-blocking findings take their default disposition. A blocking one moves the ticket back with the finding as `--reason`. If History already has such a move since the last answered hold, hold instead | `4-in-review/`, or `1-to-do/` |
+| Implement: the applicability gate's routing | non-blocking findings take their default disposition. A blocking one moves the ticket back with the finding as `--reason`. If History already has such a move since the last answered hold, hold instead | `4-in-review/`, or `1-to-do/` |
 | Rework that contradicts a confirmed decision | hold if a human made the decision. An `(agent decision)` may change, with the `plan amended inline:` line | `4-in-review/`, or `5-rework/` held |
 | Validate: host review tool, reviewer independence | always run the angle hunt. The fresh session is the independence: record that | see below |
 | Validate: docs-readability suggestions need approval | decide yourself which to apply | see below |
