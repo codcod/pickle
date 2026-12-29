@@ -179,3 +179,4 @@ cost: estimated S, actual S
 - 2026-12-29 — IN REVIEW → REWORK: F1: manual still says regular brine stops at every pickup
 - 2026-12-29 — REWORK → IN REVIEW: findings fixed
 - 2026-12-29 — IN REVIEW → DONE: re-review clean at d8a5a58; 2 fixed inline, 2 noted, no new tickets
+- 2026-12-29 — merged to main (c0e0ba0, https://github.com/codcod/pickle/commit/c0e0ba0)
