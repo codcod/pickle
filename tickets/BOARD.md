@@ -38,6 +38,7 @@ Last updated: 2026-12-29
 
 | id | title | impact | complexity | cost | depends-on | family |
 |---|---|---|---|---|---|---|
+| T-164 | pickle ticket commands accept lowercase ticket ids | low | low | S | [] |  |
 
 ## TO DO (impact order, per child)
 
@@ -52,7 +53,6 @@ Last updated: 2026-12-29
 | T-159 | README and installation page tell single-repo users to run plain pickle install, which picks the umbrella layout | medium | low | S | [] |  |
 | T-161 | re-running pickle install leaves payload_version stale, and doctor never compares the skill files with the binary | medium | low | S-M | [] |  |
 | T-160 | pickle install -i asks for the layout and child settings, shows the resulting command, then runs it | low-medium | low-medium | S-M | [] |  |
-| T-164 | pickle ticket commands accept lowercase ticket ids | low | low | S | [] |  |
 
 ## DONE
 
