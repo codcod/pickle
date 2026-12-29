@@ -119,3 +119,5 @@ grep -rnE 'ticket-id namespace|One global id namespace|after the ticket left|lea
 - 2026-12-29 — created (TO DO). source: audit: prompt audit of the agent configuration that loads in this repository
 - 2026-12-29 — TO DO → READY: plan complete
 - 2026-12-29 — READY → IN DEVELOPMENT: picked up, branch feat/T-163-brine-rules-agree
+- 2026-12-29 — IN DEVELOPMENT → IN REVIEW: acceptance green (docs-check with Homebrew's racc on GEM_PATH), branch at 4d83a50, not pushed
+- 2026-12-29 — pickup note: the applicability gate was checked by the implementing session, not by a fresh sub-agent; no findings, the plan was written minutes earlier
