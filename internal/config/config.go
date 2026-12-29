@@ -71,8 +71,9 @@ const DefaultFlowName = "brine"
 // its children are separate repositories, so a child's feature branches
 // cannot fork the board — it is simply not in that repository.
 //
-// LayoutInTree is the exception: the sole child and the overarching project
-// are the same repository (a root-path child, path "."). This makes tickets
+// LayoutInTree is the exception: exactly one child, the one at path ".", is
+// the same repository as the overarching project. Further children are nested
+// repositories of their own. This makes tickets
 // visible to anyone who clones the code, at a known price — the board is now
 // inside a branching medium, so every ticket-reading command can report a
 // stale copy when run from a feature branch cut before the latest

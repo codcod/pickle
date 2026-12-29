@@ -77,7 +77,7 @@ Which coding agents it wires up is exactly the set `--agent` names (default `cla
 is no autodetection; naming `claude` is what adds the `.claude/skills/brine` symlink and
 `CLAUDE.md`. A plain `install` registers no child, and `pickle project add <name> <path>`
 registers the first one and every one after it; `--path <dir>` registers that first child
-immediately, and `--in-tree` registers the sole child at `.`. Install scope is per-project —
+immediately, and `--in-tree` registers the first child at `.`. Install scope is per-project —
 nothing is written to `~/`.
 
 ## Project configuration (in `pickle.toml` + the `AGENTS.md` marker block)
@@ -102,7 +102,7 @@ WIP limits, and an optional per-child review addendum. Defaults:
   feature branch — of whichever repository holds `tickets/`** (rules §0): a squash-merge there
   would fold or drop the bookkeeping and leave the board disagreeing with the tickets.
   `pickle hooks install` enforces that locally, per clone, in that repository. Under `layout =
-  "in-tree"` that repository is the child's own, so the rule governs every commit on its
+  "in-tree"` that repository is the child at `.`, so the rule governs every commit on its
   `feat/T-NNN-<slug>` branches. Under the default `umbrella` layout no child's feature branch
   can fork the board — it lives in the overarching project instead — but the overarching
   repository is still the one the rule binds: a feature branch cut there carries the identical

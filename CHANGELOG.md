@@ -23,6 +23,8 @@ may change in any release.
 
 - The brine rules no longer contradict each other on ticket id numbering, plan amendments at pickup,
   docs build errors that were already there, and missing docs as a blocking finding (T-163).
+- The brine rules no longer say that an in-tree project has only one child: further children can be
+  registered at nested paths (T-165).
 - `pickle run` and its preview refuse a project that has a child at another path than `.`, because
   the loop works only in the repository that holds the board. Before, the preview accepted it, and
   the run stopped with a misleading error or, if the child was a submodule, worked on its tickets in
