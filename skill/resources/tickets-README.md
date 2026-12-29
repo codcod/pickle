@@ -8,9 +8,9 @@ rendered from the ticket files, never edited by hand (§6).
 This project is an overarching project that may contain several connected
 child-projects — cooperating build targets (e.g. the frontend and backend of one
 application), each its own git repository, registered with `pickle project add` and recorded
-in `pickle.toml`. One board and one ticket-id namespace span all of them; each ticket names its
-target child in `project:` frontmatter. A project with a single child is just the degenerate
-case.
+in `pickle.toml`. One board spans all of them, with ticket ids counted per ticket prefix (§3);
+each ticket names its target child in `project:` frontmatter. A project with a single child is
+just the degenerate case.
 
 ## Layout
 
@@ -61,8 +61,8 @@ referenced, not copied.
   a child's branches but still binds the overarching project's own, if it ever uses one.
 - **Every ticket targets exactly one child**, named in its `project:` frontmatter (a registered
   child name). The `feat/T-NNN-<slug>` branch for a ticket is cut inside that child's repo.
-- **One shared board, sub-grouped by child** (§6). One global id namespace (§3) regardless
-  of child. WIP limits are enforced per child (§6).
+- **One shared board, sub-grouped by child** (§6). Ticket ids are counted per ticket prefix (§3), and
+  children that leave the prefix unset share the `T` counter. WIP limits are enforced per child (§6).
 - **Where commits land.** The code for a ticket is committed on that child's
   `feat/T-NNN-<slug>` branch. The bookkeeping — the ticket file, its History lines, the generated
   `BOARD.md` — is committed in the overarching project, in its own commit, in the `board:` form
@@ -183,13 +183,13 @@ move the file + one appended History line; the board regenerates from the result
 "one-clause" implies — move the analysis into the Description or `tickets/NOTES.md` instead;
 `created` lines and other free-form dated notes carry no such shape and are never flagged.
 
-A plan can also change after the ticket left `2-ready/` — at the applicability gate (skill
+A plan can also change after the ticket passed the READY gate — at the applicability gate (skill
 procedure *implement a ticket*, step 3) or mid-build. Any such edit to `## Implementation Plan`
 is recorded as a dated, non-transition History line:
 `YYYY-MM-DD — plan amended inline: <what changed and why>`. It is not a transition line and
 carries no `OLD → NEW`, so the over-long-line warning above (scoped to transition and merge
-lines only) does not apply to it. This line is mandatory whenever the plan is amended after
-leaving `2-ready/`. When the amendment retracts a *confirmed design
+lines only) does not apply to it. This line is mandatory whenever the plan is amended after the
+ticket passed the READY gate. When the amendment retracts a *confirmed design
 decision* the READY gate had certified, the matching review finding is classed `plan-wrong`
 (§5). One
 exception: when the retracted decision made the code ship wrong behaviour, the finding stays
@@ -416,8 +416,9 @@ severity and — if it is non-blocking — a disposition.
 
 Severity decides whether the ticket can ship:
 
-- **Blocking** — breaks the golden path, ships wrong behaviour, or contradicts a locked
-  decision. → ticket moves to `5-rework/`. Fix *only the findings*, and any hold answer given
+- **Blocking** — breaks the golden path, ships wrong behaviour, contradicts a locked decision, or
+  is missing required docs coverage (the review protocol's step 4a). → ticket moves to
+  `5-rework/`. Fix *only the findings*, and any hold answer given
   since that move, on the same branch, then move back to `4-in-review/` for a scoped re-review
   (verify the findings are resolved and the answer carried out, and read the diff that closed
   them, since a fix's own replacement text is the one part of the branch nothing has audited yet

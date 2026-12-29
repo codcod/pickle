@@ -91,8 +91,8 @@ was impractical and traces the code path instead. The skill's
 
 A review gives every finding a *severity*:
 
-* *Blocking* — breaks the golden path, ships wrong behaviour, or contradicts a
-  locked decision. The ticket moves to `5-rework/`; only the listed findings,
+* *Blocking* — breaks the golden path, ships wrong behaviour, contradicts a
+  locked decision, or is missing required docs coverage. The ticket moves to `5-rework/`; only the listed findings,
   and any hold answer you gave since, are fixed on the same branch. A *scoped*
   re-review then verifies them — and reads the diff that closed them, since a
   fix's own replacement text is the one part of the branch nothing has audited

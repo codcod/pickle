@@ -164,8 +164,8 @@ range is what the following scoped re-review reads (`review-protocol.md` §1).>
      class vocabulary is defined in `tickets/README.md §1`); a human merge is recorded as
      `merged to <base> (<MR ref>[, <commit>])` — a commit reference (short SHA, and a full
      commit link where the remote resolves to a known hosting URL) is recommended alongside the
-     MR ref so the line traces straight to what shipped. A plan edit made after the ticket left
-     `2-ready/` is its own non-transition line, `plan amended inline: <what changed and why>`
+     MR ref so the line traces straight to what shipped. A plan edit made after the ticket passed
+     the READY gate is its own non-transition line, `plan amended inline: <what changed and why>`
      (`tickets/README.md §1`) — it carries no `OLD → NEW` and is never flagged by the
      over-long-line warning that applies to transition/merge lines. Examples:
      - 2026-07-13 — TO DO → READY: implementation plan complete

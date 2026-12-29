@@ -8,7 +8,7 @@ the map around it.
 == The workspace after install
 
 The *overarching project* is the directory holding `pickle.toml` — one board,
-one ticket-id namespace. Under it sit the *child-projects*, the actual build
+with ticket ids counted per ticket prefix. Under it sit the *child-projects*, the actual build
 targets (see <<multi-project>>):
 
 ----
