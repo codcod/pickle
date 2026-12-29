@@ -148,6 +148,27 @@ cost: estimated S, actual S
   Homebrew's gem directory on `GEM_PATH`.
 - F2 was fixed inline during the review, in 44483f6, before this round.
 
+### Scoped re-review — round 1 (2026-12-29)
+
+**Verdict: clean, no blocking findings.** F1 is resolved: both passages in `lifecycle.adoc` match the
+four cases of `skill/SKILL.md`, implement step 3.
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F4 | non-blocking | docs-gap | fixed inline | The changelog said the agent waits at pickup only for a blocking applicability finding, but an unmet dependency or a full WIP slot stops it too | `CHANGELOG.md`, `[Unreleased]` / Changed, against `skill/SKILL.md` implement step 2 | done: the entry is limited to the applicability check, in 27abb64 |
+| F5 | non-blocking | spec-unclear | noted | The four pickup cases name no route for a blocking finding that neither invalidates the plan nor makes the feature pointless | `skill/SKILL.md`, implement step 3, cases 1 to 4 | none needed now: the manual says the agent waits on anything blocking |
+
+Dispositions over both rounds: 2 fixed inline (F2, F4), 2 noted (F3, F5), 0 folded, 0 new tickets. F1 was blocking and is fixed.
+cost: estimated S, actual S
+
+- [x] Reviewer independence: delegated to a fresh sub-agent with the fixed prompt, because this session wrote the fix. Both of its observations were checked by hand and kept (F4, F5); none discarded
+- [x] Fix diff read for new defects; angle hunt, one pass over 988e66b, all eight angles, by the delegated reviewer. No `correctness` rows
+- [x] `pickle doctor` clean; build, test, lint, docs-check and the acceptance grep pass on the tidied branch
+- [x] Docs-readability pass: skipped, `opencode` is not installed
+- [x] Branch tidied into three commits: c207afd (holds 44483f6), 27abb64 (holds 988e66b and the F4 fix) and d8a5a58. The tree is identical to the one before the tidy, kept at `backup/T-163-before-tidy`
+- [x] After a fetch, `origin/main...HEAD` carries no `tickets/` path
+- [x] Commits and merge-request attributes presented for approval
+
 ## History
 
 - 2026-12-29 — created (TO DO). source: audit: prompt audit of the agent configuration that loads in this repository
@@ -157,3 +178,4 @@ cost: estimated S, actual S
 - 2026-12-29 — pickup note: the applicability gate was checked by the implementing session, not by a fresh sub-agent; no findings, the plan was written minutes earlier
 - 2026-12-29 — IN REVIEW → REWORK: F1: manual still says regular brine stops at every pickup
 - 2026-12-29 — REWORK → IN REVIEW: findings fixed
+- 2026-12-29 — IN REVIEW → DONE: re-review clean at d8a5a58; 2 fixed inline, 2 noted, no new tickets
