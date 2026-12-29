@@ -161,6 +161,12 @@ type CommitPolicy struct {
 // pull request.
 const MergeHuman = "human"
 
+// The agents that `pickle run` can start (T-162).
+const (
+	AgentClaude  = "claude"
+	AgentCopilot = "copilot"
+)
+
 // Unattended is the [unattended] section, which opts a project into
 // `pickle run` (T-155).
 type Unattended struct {
@@ -169,6 +175,16 @@ type Unattended struct {
 	// command of `pickle run` runs behind (T-157, T-158).
 	// Empty loads, but `pickle run` refuses it.
 	Sandbox []string `toml:"sandbox"`
+	Agent   string   `toml:"agent"`
+}
+
+// AgentName is the agent of every session: the configured agent key, or
+// AgentClaude when unset — the same pattern as ProcessName.
+func (u *Unattended) AgentName() string {
+	if u.Agent == "" {
+		return AgentClaude
+	}
+	return u.Agent
 }
 
 // Project is one registered child-project.
@@ -354,6 +370,9 @@ func (c *Config) Validate() error {
 			return fmt.Errorf("pickle.toml: [unattended] merge = \"auto\" is not available yet (legal: %s)", MergeHuman)
 		default:
 			return fmt.Errorf("pickle.toml: [unattended] merge %q is not a known merge policy (legal: %s)", u.Merge, MergeHuman)
+		}
+		if a := u.AgentName(); a != AgentClaude && a != AgentCopilot {
+			return fmt.Errorf("pickle.toml: [unattended] agent %q is not a known agent (legal: %s, %s)", a, AgentClaude, AgentCopilot)
 		}
 		for _, arg := range u.Sandbox {
 			if !utf8.ValidString(arg) {
@@ -552,6 +571,9 @@ func (c *Config) Render() string {
 			quoted[i] = tomlQuote(arg)
 		}
 		fmt.Fprintf(&b, "\n[unattended]\nmerge = %s\nsandbox = [%s]\n", tomlQuote(c.Unattended.Merge), strings.Join(quoted, ", "))
+		if c.Unattended.Agent != "" {
+			fmt.Fprintf(&b, "agent = %s\n", tomlQuote(c.Unattended.Agent))
+		}
 	}
 	for _, p := range c.Projects {
 		b.WriteString("\n[[project]]\n")

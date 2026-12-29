@@ -1470,6 +1470,7 @@ func TestUnattendedSection(t *testing.T) {
 		present bool
 		wantErr string
 		sandbox []string
+		agent   string
 	}{
 		{section: ""},
 		{section: "[unattended]\n", present: true},
@@ -1480,6 +1481,9 @@ func TestUnattendedSection(t *testing.T) {
 		{section: "[unattended]\nmerge = \"human\"\n", present: true},
 		{section: "[unattended]\nmerge = \"auto\"\n", wantErr: "not available yet"},
 		{section: "[unattended]\nmerge = \"robot\"\n", wantErr: "not a known merge policy"},
+		{section: "[unattended]\nagent = \"claude\"\n", present: true, agent: AgentClaude},
+		{section: "[unattended]\nagent = \"copilot\"\n", present: true, agent: AgentCopilot},
+		{section: "[unattended]\nagent = \"codex\"\n", wantErr: `agent "codex" is not a known agent (legal: claude, copilot)`},
 	} {
 		cfg, err := Load(writeCfg(t, t.TempDir(), oneProject+c.section))
 		if c.wantErr != "" {
@@ -1496,9 +1500,17 @@ func TestUnattendedSection(t *testing.T) {
 			t.Fatalf("%q: reload: %v", c.section, err)
 		}
 		for what, got := range map[string]*Unattended{"load": cfg.Unattended, "round trip": again.Unattended} {
-			if (got != nil) != c.present || got != nil && (got.Merge != MergeHuman || !slices.Equal(got.Sandbox, c.sandbox)) {
+			if (got != nil) != c.present || got != nil && (got.Merge != MergeHuman || got.Agent != c.agent || !slices.Equal(got.Sandbox, c.sandbox)) {
 				t.Errorf("%q: %s gave %+v", c.section, what, got)
 			}
+		}
+	}
+}
+
+func TestAgentName(t *testing.T) {
+	for agent, want := range map[string]string{"": AgentClaude, AgentClaude: AgentClaude, AgentCopilot: AgentCopilot} {
+		if got := (&Unattended{Agent: agent}).AgentName(); got != want {
+			t.Errorf("agent %q: AgentName() = %q, want %q", agent, got, want)
 		}
 	}
 }
