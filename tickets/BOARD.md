@@ -20,11 +20,10 @@ Last updated: 2026-12-29
 
 ## IN REVIEW
 
-### pickle (1/1)
+### pickle (0/1)
 
 | id | title | depends-on |
 |---|---|---|
-| T-162 | pickle run can use GitHub Copilot CLI for its sessions instead of Claude Code | [] |
 
 ## REWORK
 
@@ -184,6 +183,7 @@ Last updated: 2026-12-29
 | T-155 | pickle run --dry-run: show the next unattended action and why the other tickets wait | yes — merged to main (9784f5f, https://github.com/codcod/pickle/commit/9784f5f) |
 | T-157 | pickle run: work through unattended tickets in sandboxed sessions up to a clean local review | yes — merged to main (2fbbba5, https://github.com/codcod/pickle/commit/2fbbba5) |
 | T-158 | pickle run: publish reviewed tickets as pull requests and certify the exact commit | yes — merged to main (fbf05aa, https://github.com/codcod/pickle/commit/fbf05aa) |
+| T-162 | pickle run can use GitHub Copilot CLI for its sessions instead of Claude Code | no — publish-gated |
 
 ## DROPPED
 

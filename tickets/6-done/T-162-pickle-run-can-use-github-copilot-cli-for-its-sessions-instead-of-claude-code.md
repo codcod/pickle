@@ -302,6 +302,32 @@ Checklist, round 1:
   `TestReadCopilotReply`; the first fails without the fix. Task 3, rule 3 is amended to say so.
 - Build, test, lint, docs checks and the acceptance script are green (`docs-check` with `racc` from a scratch directory).
 
+### Round 2 — scoped re-review of 67eea75 and 6bd4721
+
+F1 to F5 are closed. One new finding:
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F7 | non-blocking | correctness | noted | A session that recovers from a rate limit and then finishes its phase counts as a failed attempt, with an empty reason, because Copilot exits 1 after every terminal `session.error`. | Reproduced on our side: a message, `rate_limit`, a message with a `done` line, `result` 1 and an empty stderr give `ended with an error: `. Copilot's side is unreproduced (it needs a real rate limit) and traced in `cli-main.js` 1.0.117: the headless run sets `hasError` and never resets it. The same file passes `continueOnAutoMode` only to interactive sessions, so `pickle run` probably never sees a recovered error; the native part was not checked. If it does, the work is repeated or held, never certified wrongly. | If it is ever seen: accept a valid outcome on exit 1 when every error was recovered from (Task 3, rule 2). |
+
+That trace was not known in round 1. It means that F1 was probably unreachable as well; its fix stays, since it is right either way.
+
+Dispositions, both rounds: 4 fixed inline (F2 to F5), 2 noted (F6, F7), 0 folded, 0 new tickets.
+cost: estimated M, actual M
+
+Checklist, round 2:
+
+- [x] Reviewer independence (step 0): delegated to a fresh sub-agent. No finding discarded
+- [x] In-tree stale-branch check (step 0a): `pickle doctor` clean
+- [x] Implementation audit: the diff that closed the findings was read; build, test, lint, docs checks and the acceptance script green (`docs-check` with `racc` from a scratch directory). The hold answer was carried out: no live check, and the unverified list above stands
+- [x] Correctness hunt (step 3): one pass over all eight angles by the delegated reviewer, no sub-agents
+- [x] Consistency audit (step 4) and documentation audit (step 4a)
+- [x] Docs-readability pass (step 4b): a fresh read-only sub-agent. 10 suggestions, every quote verified; 0 discarded as fabricated, 0 as outside the diff. They await the user's approval
+- [x] Findings recorded; ticket moved to `6-done/`
+- [x] Governing documents (step 7): the design note names Copilot CLI since the implementation
+- [x] Impact sweep (step 8): only T-156 is concerned, and its Description already carries the coupling
+- [ ] Commits and pull request approved by the user (step 9). The branch was tidied into bb80103 and 0927eaa; the commits named above are on the local branch `backup/T-162-before-tidy`
+
 ## History
 
 - 2026-12-29 — created (TO DO). source: chat: user runs single phases with Copilot in WSL on a work computer, asked whether the whole process can run unattended there, and `pickle run` starts only Claude Code
@@ -317,3 +343,5 @@ Checklist, round 1:
 - 2026-12-29 — IN REVIEW → REWORK: 1 blocking finding (F1); 4 fixed inline, 1 noted
 - 2026-12-29 — plan amended inline: Task 3, rule 3 ignores a `session.error` that a message follows, because Copilot can recover from a rate limit and go on (F1)
 - 2026-12-29 — REWORK → IN REVIEW: findings fixed
+- 2026-12-29 — pending publish: the branch is tidied into two commits (bb80103, 0927eaa) and waits for the user's approval to push
+- 2026-12-29 — IN REVIEW → DONE: review clean after 1 rework round: 4 fixed inline, 2 noted; live check unverified by the user's decision
