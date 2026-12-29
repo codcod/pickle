@@ -347,7 +347,8 @@ change the flow. The Actions column comes from GitHub's documentation
   before each trigger, and the loop retries its own commit on top of yours. If `BOARD.md` conflicts, it is
   regenerated with `pickle board sync`, never merged. A regular PR that you merge also voids the certificate
   of an open unattended one.
-- **Version 1 is limited** to the `in-tree` layout, Claude Code, GitHub, and one ticket at a time.
+- **Version 1 is limited** to the `in-tree` layout, Claude Code or, since T-162, GitHub Copilot CLI,
+  GitHub, and one ticket at a time.
   Children with `rick = true` are skipped, because rick's approvals are human by design (T-075, invariant 1).
 
 ## Evidence before automatic merge
