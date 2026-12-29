@@ -71,7 +71,7 @@ func runTicketNote(args []string, usage, verb string, op func(string, *config.Co
 	if code != exitOK {
 		return code
 	}
-	id := args[0]
+	id := strings.ToUpper(args[0])
 	res, err := op(cfg.Root(), cfg, id, args[1])
 	if err != nil {
 		return errf("%v", err)
@@ -94,7 +94,7 @@ func runTicketMove(args []string) int {
 		fmt.Fprintln(os.Stderr, ticketMoveUsage)
 		return exitUsage
 	}
-	id, status := args[0], args[1]
+	id, status := strings.ToUpper(args[0]), args[1]
 
 	fs := flag.NewFlagSet("ticket move", flag.ContinueOnError)
 	reason := fs.String("reason", "", "why the move is happening (required for backward/rework/drop moves)")
@@ -147,7 +147,7 @@ func runTicketSet(args []string) int {
 		fmt.Fprintln(os.Stderr, ticketSetUsage)
 		return exitUsage
 	}
-	id := args[0]
+	id := strings.ToUpper(args[0])
 
 	fs := flag.NewFlagSet("ticket set", flag.ContinueOnError)
 	impact := fs.String("impact", "", "new impact grade")
@@ -189,6 +189,7 @@ func runTicketSet(args []string) int {
 			return errf("illegal %s value %q (legal: single values or adjacent-pair ranges)", field, value)
 		}
 	case "family":
+		value = strings.ToUpper(value)
 		if !ticket.ValidID(value) {
 			return errf("--family: %q is not a ticket id (expected <PREFIX>-NNN, e.g. T-001)", value)
 		}
@@ -254,7 +255,7 @@ func runTicketNew(args []string) int {
 	// Shape-checked and de-duplicated here, before anything is written. Whether the
 	// ids *exist* is still the audit's job: --spawned-by T-999 for a ticket not yet
 	// filed is legal input, and `pickle board audit` is what flags it.
-	lineage, err := ticket.ParseIDList(*spawnedBy)
+	lineage, err := ticket.ParseIDList(strings.ToUpper(*spawnedBy))
 	if err != nil {
 		return errf("--spawned-by: %v", err)
 	}
@@ -262,7 +263,7 @@ func runTicketNew(args []string) int {
 	// --spawned-by. It groups this ticket on the board and never gates pickup, so the
 	// same-child / existence / no-nesting invariants are the audit's job, not this
 	// write path's.
-	fam := strings.TrimSpace(*family)
+	fam := strings.ToUpper(strings.TrimSpace(*family))
 	if fam != "" && !ticket.ValidID(fam) {
 		return errf("--family: %q is not a ticket id (expected <PREFIX>-NNN, e.g. T-001)", fam)
 	}
