@@ -116,3 +116,4 @@ grep -rnE 'ticket-id namespace|One global id namespace|after the ticket left|lea
 ## History
 
 - 2026-12-29 — created (TO DO). source: audit: prompt audit of the agent configuration that loads in this repository
+- 2026-12-29 — TO DO → READY: plan complete
