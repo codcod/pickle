@@ -1,0 +1,198 @@
+---
+id: T-165
+title: the skill says an in-tree project has one child, but further nested children are allowed
+project: pickle
+depends-on: []
+spawned-by: []
+impact: low-medium
+complexity: low
+cost: S
+---
+
+# T-165 — the skill says an in-tree project has one child, but further nested children are allowed
+
+## Outcome
+
+After this ships, the brine rules say what pickle already allows: an in-tree project has exactly one
+child at `.` and may register further children in nested repositories. `pickle run` and its preview
+refuse a project with a nested child and say why, instead of failing with a misleading error or working
+in the wrong repository.
+
+## Description
+
+The skill and the rest of pickle disagree, and the skill is the one that is wrong.
+
+**What pickle allows.** T-108 decision 7 sets the rule: the layout is `in-tree` if and only if exactly
+one child is registered at `.`. It limits the children at `.`, not the number of children, and
+`checkLayoutInvariant` (`internal/doctor/doctor.go`) counts only those. T-108's review ran
+`install --in-tree` followed by two nested `project add`s and accepted the result. Tried again on
+2026-12-29 in a throwaway install: `project add`, `ticket new`, `board audit` and `doctor` handle a
+nested second child with no errors. The manual documents it too (`your-first-project.adoc` step 2,
+`concepts/project-structure.adoc`).
+
+**What the skill says.** `skill/resources/tickets-README.md` §0 (text from T-109; T-109 records no
+decision to forbid more children):
+
+- The `in-tree` bullet: "there is one child, registered at `path = "."`". An agent that follows the
+  skill could refuse a valid setup.
+- Two sentences hold only for the child at `.`: that under `in-tree` a branch can fork the board "in
+  every child, on every ticket", and that the repository holding `tickets/` "under `in-tree` is every
+  child". A nested child's branches contain no `tickets/`. The "Under the `in-tree` layout that
+  repository is the child's own" sub-bullet makes the same assumption.
+
+**Wanted.** §0 says that exactly one child is registered at `.`, that further children are nested
+repositories of their own, and that the base-branch rule covers the child at `.`.
+
+The other `in-tree` passages were checked for steps that go wrong on a nested child's ticket. Two
+phrases in `SKILL.md` need the same correction. The steps in `review-protocol.md`,
+`procedure-rework.md` and `TEMPLATE.md` stay correct: the ticket is still read from the base branch of
+the repository holding `tickets/`, and the stale-branch and origin-base checks find nothing in a nested
+child. The comment on `LayoutInTree` in `internal/config/config.go` says "the sole child".
+
+**`pickle run` with a nested child is broken today** (reproduced on 2026-12-29 with the test harness
+of `internal/run`). `Supported` accepts the project, so `--dry-run` announces a next action. The run
+itself then does one of these:
+
+- The child's directory is ignored by git, the setup the manual describes. The loop's clone has no such
+  directory, so the run stops with `project "demo" path "services/api" does not resolve to a
+  directory`. No ticket can be run, not even one for the child at `.`.
+- The child is a submodule or gitlink, so the clone has an empty directory. The loop starts sessions for
+  the nested child's ticket, and the code is committed on a branch of the overarching repository.
+  Tickets for the child at `.` do work in this setup.
+
+An umbrella project whose child is ignored gets the same misleading directory error instead of the one
+about the layout.
+
+Soft coupling: the documentation review of 2026-12-29 raised this as its finding 16. The manual needs
+no change for the child count.
+
+## Implementation Plan
+
+### 0. Feature branch (mandatory)
+
+```
+git checkout main
+git checkout -b feat/T-165-nested-in-tree-children
+```
+
+Commit locally on this branch. Never push or open a merge request without explicit user approval. This
+is a root-path child (`path = "."`), so tidy WIP commits into atomic ones and keep that history on
+merge. Before pushing, `git fetch origin main && git diff --name-only origin/main...HEAD | grep
+'^tickets/'` must print nothing. Leave the untracked `TECHNICAL_WRITER_REVIEW.md` alone.
+
+### Prerequisite gate (hard)
+
+None.
+
+### Confirmed design decisions (do not deviate without asking)
+
+1. **`pickle run` refuses the whole project when any child is at another path than `.`.** Refusing only
+   the nested child's tickets would not help in the documented setup, where the run cannot load
+   `pickle.toml` at all, and the preview would still disagree with the run. The cost: tickets for the
+   child at `.` no longer run beside a submodule child, which works today.
+2. **The check sits in `Supported`, and a missing child directory in the loop's clone gives the same
+   error.** `config.Load` fails before `Supported` is reached there. `.` always exists, so a missing
+   directory always belongs to a nested child.
+3. **Working on nested children is out of scope, and no follow-up ticket is filed.** Nobody has asked
+   for it.
+4. **The rules define the nested child once, in §0.** `review-protocol.md`, `procedure-rework.md`,
+   `TEMPLATE.md` and the generated `AGENTS.md` block stay as they are.
+
+### Tasks
+
+#### Task 1 — `pickle run`
+
+- `internal/config/config.go`: add `var ErrNoDirectory = errors.New("does not resolve to a directory")`
+  with a one-line comment, and wrap it with `%w` in the directory check of `Validate`. The message text
+  does not change.
+- `internal/run/run.go`: add `errNestedChild` with the text `a child at another path than "." is not
+  supported: it is a repository of its own, which the loop does not clone`. `Supported` returns it after
+  the layout check when a child's path is not `vcs.IsRepoRoot`.
+- `internal/run/clone.go`, `prepare`: when `config.Load` fails with `config.ErrNoDirectory`, use
+  `errNestedChild` instead. Prefix every load error with `on origin/<base>: `, like the errors after it.
+
+#### Task 2 — tests
+
+- `internal/cli/run_test.go`, `TestRunRefusals`: add "nested child". `run --dry-run` with a second child
+  at `services/api` exits 1 with `a child at another path than "." is not supported`.
+- `internal/run/loop_test.go`: add `TestNestedChildIsRefused`. The second child's directory exists in the
+  checkout and is in `.gitignore`. `p.run(nil)` returns `on origin/main: ` plus `errNestedChild`, and
+  `p.unlocked()` holds. (`newProject` accepts `../pickle.toml`, `../.gitignore` and `../services/api/…`
+  as file names.)
+
+#### Task 3 — `skill/resources/tickets-README.md` §0
+
+- `in-tree` bullet: "exactly one child is registered at `path = "."`, and it *is* the overarching
+  project: a single repository serving both roles. Any further child is a git repository of its own at a
+  nested path, as under `umbrella`."
+- Next paragraph: "Under `in-tree` every branch of the child at `.` can; a nested child's cannot." Then,
+  for the repository that holds `tickets/`: "under `in-tree` that is the child at `.`, so the rule
+  governs its `feat/T-NNN-<slug>` branches as a matter of course, and what is said below about a child's
+  branches under `umbrella` holds for a nested child".
+- "Where commits land": "which under `in-tree` is the child at `.` and under `umbrella` is …".
+- "Bookkeeping is committed on the base branch …": "Under the `in-tree` layout that repository is the
+  child at `.` — its code and the board share one repository and one branch namespace — so the rule
+  governs the `feat/T-NNN-<slug>` branch of every ticket for that child as a matter of course."
+- Its merge-style sub-bullet: "A child registered at a nested path is unaffected" (drop "under
+  `umbrella`").
+
+Rewrap the changed paragraphs to the width of the text around them.
+
+#### Task 4 — `skill/SKILL.md` and the code comment
+
+- "`--in-tree` registers the sole child at `.`" → "the first child at `.`".
+- Commit policy: "that repository is the child's own" → "that repository is the child at `.`".
+- `internal/config/config.go`, comment on `LayoutInTree`: exactly one child, the one at `.`, is the same
+  repository as the overarching project; further children are nested repositories of their own.
+
+### Acceptance test
+
+1. `just build`, `just test`, `just lint` and `just docs-check` pass. `internal/run` takes about three
+   minutes; the other checks can run beside it.
+2. `TestNestedChildIsRefused` fails with `main`'s `internal/run/clone.go`, and the "nested child" case
+   fails without the new check in `Supported`.
+3. `grep -rnE "there is one child|in every child, on every ticket|is every child|sole child" skill
+   internal/config/config.go` prints nothing. Read §0 once in full: each statement about `in-tree` must
+   hold for a nested child too, or name the child at `.`.
+4. In a throwaway install, from the repository root after `just build`:
+
+```
+D=$(mktemp -d) && cp pickle "$D/pickle-test" && cd "$D" && git init -q
+./pickle-test install --in-tree --project demo
+printf '\n[unattended]\nsandbox = ["env"]\n' >> pickle.toml
+./pickle-test run --dry-run                       # next: nothing to do
+git init -q services/api
+./pickle-test project add api services/api
+./pickle-test run --dry-run                       # exit 1: a child at another path than "." is not supported: …
+./pickle-test ticket new x --project api          # still works
+./pickle-test board audit                         # 0 error(s)
+```
+
+### Docs update (mandatory when user-facing)
+
+- `docs/user-manual/cli-run.adoc`, requirements paragraph: "the `in-tree` layout with no child besides
+  the one at `.`". The other pages already allow further children.
+- `CHANGELOG.md`, `[Unreleased]` → `Fixed`, two entries:
+  - The brine rules no longer say that an in-tree project has only one child: further children can be
+    registered at nested paths (T-165).
+  - `pickle run` and its preview refuse a project that has a child at another path than `.`, because the
+    loop does not clone that child. Before, the preview accepted it, and the run stopped with a
+    misleading error or, if the child was a submodule, worked in the wrong repository (T-165).
+
+### Finish (mandatory)
+
+1. Acceptance test green.
+2. Summary of what was done and anything deferred.
+3. Suggested commits: `fix(run): refuse projects with a nested child (T-165)` with code, tests, manual
+   and its changelog entry, and `docs(skill): allow further children in in-tree projects (T-165)` with
+   the rules, the code comment and the other entry.
+4. Commit locally; do not push. Move the ticket to `4-in-review/`.
+
+## Review
+
+<!-- empty until IN REVIEW -->
+
+## History
+
+- 2026-12-29 — created (TO DO). source: chat: a documentation review found the manual and the skill disagreeing on extra in-tree children; the user asked which is right, and the code, T-108 decision 7 and a throwaway install all say the skill sentence is wrong
+- 2026-12-29 — TO DO → READY: plan complete
