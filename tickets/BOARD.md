@@ -20,11 +20,10 @@ Last updated: 2026-12-29
 
 ## IN REVIEW
 
-### pickle (1/1)
+### pickle (0/1)
 
 | id | title | depends-on |
 |---|---|---|
-| T-162 | pickle run can use GitHub Copilot CLI for its sessions instead of Claude Code | [] |
 
 ## REWORK
 
@@ -32,6 +31,7 @@ Last updated: 2026-12-29
 
 | id | title | open findings |
 |---|---|---|
+| T-162 | pickle run can use GitHub Copilot CLI for its sessions instead of Claude Code | 1 blocking finding (F1); 4 fixed inline, 1 noted |
 
 ## READY (impact order, per child)
 

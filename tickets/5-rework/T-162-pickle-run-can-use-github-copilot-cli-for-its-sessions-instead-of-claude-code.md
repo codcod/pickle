@@ -260,7 +260,41 @@ If the user cannot provide the prerequisites, ask before moving on, and record i
 
 ## Review
 
-<!-- empty until IN REVIEW -->
+Round 1, 2026-12-29, of d457c00. Verdict: one blocking finding, so rework.
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F1 | blocking | correctness | — | An error that Copilot recovered from still decides how the session ended. `readCopilotReply` keeps the last `session.error` although the session went on. After a recovered `rate_limit`, a later exit 1 for another reason ends the whole run with the old message, instead of recording one failed attempt with the real reason. | Reproduced in a scratch copy: a message, `session.error` `rate_limit`, two messages, `result` 1 gives `copilot reported an error: MSG rate_limit`. Copilot's schema (1.0.117) says that a `rate_limit` error can be followed by a switch of the model, which the setting `continueOnAutoMode` (off by default) makes automatic. Task 3 prescribes "the last `session.error` decides"; no confirmed decision does. | Forget the error when a message of the main agent follows it. Amend Task 3. |
+| F2 | non-blocking | docs-gap | fixed inline | The manual and a comment said that the loop hides the token from a session's commands. `--secret-env-vars` only takes it out of their environment. | A command under `pickle supervise` with its own environment cleaned read a dummy token from the parent with `ps -Eww` (macOS). `copilot help` says "remove from shell and MCP server environments". | 67eea75 |
+| F3 | non-blocking | docs-gap | fixed inline | A connection lost after the first message counts as a failed attempt (Task 3, rule 5, accepted at pickup), but the manual said that such errors end the run uncounted. | Reproduced: a message, then `result` 1, gives a failed attempt. `cli-reference.adoc`, § Exit codes. | 67eea75 |
+| F4 | non-blocking | spec-unclear | fixed inline | The manual did not say where `includeCoAuthoredBy` belongs. The user's own `~/.copilot` is not in the container. | `lifecycle.adoc`, § Running the loop with GitHub Copilot; `copilot help config`. | 67eea75 |
+| F5 | non-blocking | docs-gap | fixed inline | The exit codes did not list the refusal of a `--budget` below Copilot's minimum. | `cli-reference.adoc`, § Exit codes; `loop.go`, `Run`. | 67eea75 |
+| F6 | non-blocking | test-gap | noted | No test of `Run` shows that Claude Code still takes a budget below $0.30. Only the arguments are tested. | Removing the check for the agent in `loop.go` breaks no test (scratch copy). | One case of `TestRun` with `Budget = 0.29`. |
+
+Dispositions: 4 fixed inline (F2, F3, F4, F5), 1 noted (F6), 0 folded, 0 new tickets.
+cost: estimated M, actual M
+
+**Unverified, by the user's decision of 2026-12-29 (the live check was not run):**
+
+- a real Copilot session that follows the brine skill
+- the outcome line with the final prompt
+- the image in the manual
+- a timeout in a container
+- a wrong token from end to end
+- whether `--secret-env-vars` also covers hooks of the repository
+
+Checklist, round 1:
+
+- [x] Reviewer independence (step 0): delegated to a fresh sub-agent, because this session wrote the branch. No finding of it was discarded
+- [x] In-tree stale-branch check (step 0a): `pickle doctor` clean
+- [x] Implementation audit: every task and decision met; build, test, lint and the acceptance script green. `just docs-check` fails on this machine on an unchanged `main` too (`racc` lacks its native extension) and is green with `racc` from a scratch directory
+- [x] Correctness hunt (step 3): the host's code-review tool, run by the top-level session; angle 7 separately by the delegated reviewer. One of the tool's four findings was discarded: a `policy` error before any message should end the run. The codes the schema names for it, `misalignment_policy_violation` and `cyber_policy`, are about content, so the ticket is the likely cause and decision 6 wants a failed attempt. How Copilot reports an organisation's block was not observed
+- [x] Consistency audit (step 4)
+- [x] Documentation audit (step 4a): coverage complete after F2 to F5
+- [ ] Docs-readability pass (step 4b): with the re-review
+- [x] Findings recorded with severity, class and disposition; summary and cost lines present
+- [x] Ticket moved to `5-rework/`
+- [ ] Steps 7 to 9: after the re-review
 
 ## History
 
@@ -274,3 +308,4 @@ If the user cannot provide the prerequisites, ask before moving on, and record i
 - 2026-12-29 — hold answered: "The live check needs you: Docker, a throwaway GitHub repository, a "Copilot Requests" token, and credits. Run it now and answer with the result, or review without it and leave it recorded as unverified? Recommended: run it first, since no real Copilot session has run the flow." — review without the live check, record it as unverified
 - 2026-12-29 — READY → IN DEVELOPMENT: continued on the existing branch after the answer; the live check stays unverified by the user's decision
 - 2026-12-29 — IN DEVELOPMENT → IN REVIEW: acceptance green; live check not run, recorded as unverified
+- 2026-12-29 — IN REVIEW → REWORK: 1 blocking finding (F1); 4 fixed inline, 1 noted
