@@ -13,6 +13,8 @@ may change in any release.
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-29
+
 ### Added
 
 - `pickle run` can use GitHub Copilot CLI for its sessions: set `agent = "copilot"` in the
@@ -1209,7 +1211,8 @@ self-hosting that very flow (see `tickets/`).
   `just docs-check` and rendered to PDF/EPUB with `just docs-build` (both via
   [snowball](https://github.com/codcod/snowball)).
 
-[Unreleased]: https://github.com/codcod/pickle/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/codcod/pickle/compare/v1.6.1...HEAD
+[1.6.1]: https://github.com/codcod/pickle/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/codcod/pickle/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/codcod/pickle/compare/v1.4.3...v1.5.0
 [1.4.3]: https://github.com/codcod/pickle/compare/v1.4.2...v1.4.3
