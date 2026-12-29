@@ -198,7 +198,31 @@ git init -q services/api
 
 ## Review
 
-<!-- empty until IN REVIEW -->
+Reviewed 2026-12-29 at 89c9d3e; the inline fixes are folded into the final commits dbbf6f1 and 3d9505b.
+**Verdict: done, no blocking findings.**
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F1 | non-blocking | spec-unclear | fixed inline | Two statements in §0 still treated every in-tree child as the one at `.`, so acceptance item 3 was only partly met | `skill/resources/tickets-README.md` §0: "as they would to an in-tree child", and the first bullet's choice between "its own git repo" and "that project" | Name the child at `.`; say that one of the children may be the overarching project |
+| F2 | non-blocking | docs-gap | fixed inline | The manual still said that any child's branches can fork the board under in-tree. The branch corrects this claim elsewhere and missed this place | `docs/user-manual/cli-project.adoc`, "Why the choice matters": "Under the in-tree layout, they can" | "the branches of the child at `.` can" |
+| F3 | non-blocking | docs-gap | fixed inline | The help text for `run` lists its requirements without the new one | `internal/cli/cli.go`, `run` | Add "with no child besides the one at "."" |
+| F4 | non-blocking | docs-gap | fixed inline | The changelog did not say that a setup that works today stops working (T-165 decision 1) | `CHANGELOG.md`, second T-165 entry | Add the sentence |
+
+Dispositions: 4 fixed inline (F1 to F4), 0 noted, 0 folded, 0 new tickets.
+cost: estimated S, actual S
+
+- [x] Reviewer independence (step 0): delegated to a fresh sub-agent with the fixed prompt, because this session wrote the branch. All four findings confirmed against the files; none discarded
+- [x] In-tree stale-branch check (step 0a): rebased onto `main` after the move to review; `pickle doctor` then 0 errors, 0 warnings
+- [x] Implementation audit (step 2): tasks 1 to 4 done, decisions 1 to 4 honoured. Build, all tests, lint and docs check pass, again after the inline fixes. Both tests fail without their half of the fix. The throwaway install behaves as written
+- [x] Correctness hunt (step 3): host code-review tool at level low, run by the top-level session, 0 findings. Angle 7 run separately by the delegated reviewer, 0 findings
+- [x] Consistency audit (step 4): F1 to F3
+- [x] Documentation audit (step 4a): F2 to F4; docs build passes
+- [x] Docs-readability pass (step 4b): skipped, the changed prose is a few sentences
+- [x] Findings recorded with severity, class and disposition (step 5)
+- [x] Ticket moved to `6-done/` (step 6)
+- [x] Governing documents (step 7): `DESIGN.md`, `AGENTS.md` and `tickets/NOTES.md` say nothing this branch made false
+- [x] Impact sweep (step 8): T-156, T-159, T-160 and T-161 mention `pickle run` or the layout; none assumes a child count or a run with nested children
+- [ ] Commit message and merge-request approval (step 9): presented to the user, publishing waits for approval
 
 ## History
 
@@ -207,3 +231,4 @@ git init -q services/api
 - 2026-12-29 — plan amended inline: applicability check, no blocking findings; G1, G2 and G4 (manual pages and install help with the same one-child wording) and G3 (error text untrue for a plain directory) fixed inline, G5 (umbrella run reports the child, not the layout) noted
 - 2026-12-29 — READY → IN DEVELOPMENT: picked up
 - 2026-12-29 — IN DEVELOPMENT → IN REVIEW: acceptance green
+- 2026-12-29 — IN REVIEW → DONE: no blocking findings; 4 fixed inline (F1 to F4)
