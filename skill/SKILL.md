@@ -242,7 +242,7 @@ yet), run `pickle doctor` and resolve any stale-ticket-branch warning first.
         note-and-close); proceed to step 4.
    - An amendment to the plan being picked up takes the inline disposition: edit the plan and
      record a dated `plan amended inline: <what changed and why>` History line (rules §1) —
-     mandatory whenever `## Implementation Plan` is edited after the ticket left `2-ready/`.
+     mandatory whenever `## Implementation Plan` is edited after the ticket passed the READY gate.
      Adjacent work earns a ticket only by passing §5's promotion test, batched by theme.
 4. **Move** the ticket: `pickle ticket move T-NNN in-development --reason "picked up"`.
 5. **Create the feature branch** `feat/T-NNN-<slug>` inside the target child-project's repo

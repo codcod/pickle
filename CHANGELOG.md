@@ -13,6 +13,11 @@ may change in any release.
 
 ## [Unreleased]
 
+### Fixed
+
+- The brine rules no longer contradict each other on ticket id numbering, plan amendments at pickup,
+  docs build errors that were already there, and missing docs as a blocking finding (T-163).
+
 ## [1.6.1] - 2026-12-29
 
 ### Added

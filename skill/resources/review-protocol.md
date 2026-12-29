@@ -293,8 +293,8 @@ If the project ships documentation:
 2. **Whole-tree consistency sweep.** Search the entire docs tree — not only the pages the
    ticket touched — for contradictions, factual errors, stale references, duplication that
    should be shared, and broken links/anchors.
-3. **Build the docs** with the project's configured docs command; fix any source errors inline
-   (a broken doc build is a build-correctness bug, not new behaviour) and record the result.
+3. **Build the docs** with the project's configured docs command and record the result. Fix inline a
+   source error this branch introduced; one that was already there takes a disposition (rules §5).
 
 Follow any project-specific documentation rules named in `AGENTS.md`. This sweep is scoped to the
 docs tree the project *ships*; the project's own governing documents are a different surface —
@@ -531,7 +531,7 @@ filed per step 6c instead of taking a disposition.
 - [ ] Implementation audit — acceptance test re-run, tasks & criteria verified; on a scoped re-review, the diff that closed the findings also read for new defects (steps 1, 2)
 - [ ] Correctness hunt (step 3), with the rest of its quality audit: host tool or angle hunt — name which, who ran it, sub-agents used, tool findings discarded on re-verification, and whether angle 7 ran separately; every correctness row reproduced or marked unreproduced
 - [ ] Consistency audit (step 4)
-- [ ] Documentation audit — coverage, whole-tree sweep, docs build clean (step 4a, if the project ships docs)
+- [ ] Documentation audit — coverage, whole-tree sweep, docs build run: errors this branch introduced fixed, earlier ones dispositioned (step 4a, if the project ships docs)
 - [ ] Docs-readability pass on the ticket's changed `.adoc`/`.md` files — every suggestion's quoted text verified against the file, backend named (dedicated reviewer or sub-agent); any fabricated ones and any outside the diff discarded and both counted — or a conscious skip recorded (step 4b, optional)
 - [ ] Findings recorded in the ticket's `## Review` with severity, class, and disposition per the rules §5; disposition summary line present, and a `cost: estimated …, actual …` line beneath it (step 5)
 - [ ] Ticket moved to `tickets/6-done/` or `tickets/5-rework/`; `## History` appended (step 6)
