@@ -206,3 +206,4 @@ git init -q services/api
 - 2026-12-29 — TO DO → READY: plan complete
 - 2026-12-29 — plan amended inline: applicability check, no blocking findings; G1, G2 and G4 (manual pages and install help with the same one-child wording) and G3 (error text untrue for a plain directory) fixed inline, G5 (umbrella run reports the child, not the layout) noted
 - 2026-12-29 — READY → IN DEVELOPMENT: picked up
+- 2026-12-29 — IN DEVELOPMENT → IN REVIEW: acceptance green
