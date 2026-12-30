@@ -291,3 +291,4 @@ repository must report 0 errors and 0 warnings (it only reads, and the skill her
 - 2026-12-30 — TO DO → READY: plan complete; user decision 2026-12-30: install updates the payload_version line of an existing pickle.toml (narrows T-148 decision 1)
 - 2026-12-30 — plan amended inline: applicability gate, no blocking findings. Install also refreshes an existing Claude copy without `claude` in `--agent` (else the new stamp would hide a stale copy); the wording in `config.go` and `cli.go` added; three `CompareSkill` details pinned. Noted, no change: a version line install cannot edit is reported before any flag mismatch; a `.DS_Store` in the skill directory counts as extra
 - 2026-12-30 — READY → IN DEVELOPMENT: picked up
+- 2026-12-30 — IN DEVELOPMENT → IN REVIEW: acceptance green
