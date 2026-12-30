@@ -252,7 +252,7 @@ cost: estimated S, actual S
 - [x] Findings recorded with severity, class and disposition (step 5)
 - [x] Ticket moved to `5-rework/` (step 6)
 - [x] Governing documents (step 7): DESIGN.md updated by the branch (F6); NOTES.md follow-up added (F4)
-- [ ] Impact sweep (step 8): after the re-review
+- [x] Impact sweep (step 8): T-159 updated (its installation-page half is already done, and `-i` has shipped its lines); T-161 mentions `pickle install` but relies on nothing changed here; `2-ready/` is empty
 - [ ] Commit messages and pull request approval (step 9): waits for a clean re-review
 
 ### Rework fix record — round 1 (commit 319eac6)
@@ -265,6 +265,24 @@ cost: estimated S, actual S
 - F3 and F6 were fixed inline during the review, in 31383cc, before this round.
 - Commit ids here are those after the branch was rebased on `main` for this re-review.
 
+### Scoped re-review — round 1 (2026-12-30)
+
+**Verdict: clean, no blocking findings.** F1 is closed: the original reproduction is asked again, and
+the shown command and `pickle.toml` hold the clean values.
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F7 | non-blocking | correctness | noted | A child path holding invalid UTF-8 passes the path question, then every name for it is refused, so the only way out is to end the input. Nothing is written | Reproduced: `printf '2\n\377/../api\n\nfoo\n' \| ./pickle-test install -i` with `api/` present prints "field path is not valid UTF-8" for each name | none needed; `!utf8.ValidString(v)` in `ask` if it is ever touched |
+| F8 | non-blocking | correctness | noted | The default in brackets is printed raw, so control characters in the current directory's name reach the terminal. They cannot reach the command: that default is refused when accepted | Reproduced in a directory named `ev<ESC>[31mil`. Plain `pickle install --in-tree` prints the same name raw | none needed |
+
+Dispositions over both rounds: 3 fixed inline (F3, F4, F6), 4 noted (F2, F5, F7, F8), 0 folded, 0 new tickets. F1 was blocking and is fixed.
+cost: estimated S, actual S
+
+- [x] Reviewer independence: delegated to a fresh sub-agent with the fixed prompt, because this session wrote the fix. Both observations were reproduced by hand and kept (F7, F8); none discarded
+- [x] Fix diff read for new defects: host code-review tool at level low over the fix commit, no important findings, none discarded; angle 7 by the delegated reviewer
+- [x] `pickle doctor` clean; build, test, lint, docs-check and all acceptance blocks pass
+- [x] Docs-readability pass: not repeated, the fix changed no `.adoc` or `.md` file
+
 ## History
 
 - 2026-12-29 — created (TO DO). source: chat: user asked for an installer that asks questions and then runs the matching pickle command; overrides the 2026-11-07 decline in NOTES.md
@@ -275,3 +293,4 @@ cost: estimated S, actual S
 - 2026-12-30 — IN DEVELOPMENT → IN REVIEW: acceptance green
 - 2026-12-30 — IN REVIEW → REWORK: F1 blocking: control characters in an answer make the shown command differ from the one that runs
 - 2026-12-30 — REWORK → IN REVIEW: findings fixed
+- 2026-12-30 — IN REVIEW → DONE: re-review clean; 3 fixed inline, 4 noted, 0 new tickets

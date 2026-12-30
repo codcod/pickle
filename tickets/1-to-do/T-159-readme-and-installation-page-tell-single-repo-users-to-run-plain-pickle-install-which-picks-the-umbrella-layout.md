@@ -37,9 +37,12 @@ To settle at refinement: `skill/SKILL.md` § "When to use" gives agents the same
 ("Install / scaffold brine" → run `pickle install`). It ships in the payload, so decide whether to
 correct it here. Its § "Install & register" already describes both layouts.
 
+**Update 2026-12-30:** the installation page (§ "Set up a project") already shows both cases since
+da7c051, so what remains is the README block and the `skill/SKILL.md` question.
+
 This changes documentation only; the default layout of `pickle install` stays as it is. Soft
-coupling: T-160 (`pickle install -i`) would add a line to the same two places, so this one is
-better done first. Related: T-149, which put the install flags in `pickle help`.
+coupling: T-160 (`pickle install -i`) adds a sentence about `-i` right after the README block and in
+the installation page; keep it when correcting the block. Related: T-149, which put the install flags in `pickle help`.
 
 ## Implementation Plan
 
@@ -52,3 +55,4 @@ better done first. Related: T-149, which put the install flags in `pickle help`.
 ## History
 
 - 2026-12-29 — created (TO DO). source: chat: found while exploring an interactive installer; the README's own first command leads single-repo users to the wrong layout
+- 2026-12-30 — description updated from T-160's impact sweep: the installation page half is already done (da7c051), and T-160 adds its own `-i` line in both places
