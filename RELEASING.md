@@ -3,7 +3,7 @@
 `pickle` is distributed as cross-compiled static binaries via
 [goreleaser](https://goreleaser.com), a GitHub release per tag, and a Homebrew formula published to
 a separate tap repo (`github.com/codcod/homebrew-tap` → `brew install codcod/tap/pickle`), and
-`.deb` packages pushed to the Cloudsmith apt repository `codcod/pickle-cli`.
+`.deb` packages pushed to the Cloudsmith apt repository `codcod/pickle`.
 
 ## Cutting a release
 
@@ -52,12 +52,12 @@ from `runtime/debug.ReadBuildInfo()`.
 
 goreleaser's `nfpms` section builds the two `.deb` files. Then the last step of the release
 workflow, *Publish .deb to Cloudsmith*, pushes them to the Cloudsmith repository
-`codcod/pickle-cli`, distribution `any-distro/any-version`. The binary is static, so one
+`codcod/pickle`, distribution `any-distro/any-version`. The binary is static, so one
 package serves every Debian and Ubuntu release, and Cloudsmith signs and serves the apt index.
 
 - **Secret.** `CLOUDSMITH_API_KEY` is a Cloudsmith API key, stored as a repository secret:
   `gh secret set CLOUDSMITH_API_KEY -R codcod/pickle`. Prefer a service account's key with write
-  access to `codcod/pickle-cli` only over a personal user key, so a leak reaches one repository.
+  access to `codcod/pickle` only over a personal user key, so a leak reaches one repository.
 - **Soft-fail.** The step never fails the release. It exits 0 with a `::warning::` annotation
   and a job-summary line, *No .deb published to Cloudsmith for vX.Y.Z*, when the secret is
   missing (on a fork, for example), the tag is a prerelease (contains `-`), there is no
@@ -76,7 +76,7 @@ package serves every Debian and Ubuntu release, and Cloudsmith signs and serves 
   D=$(mktemp -d)
   gh release download vX.Y.Z -R codcod/pickle -p '*.deb' -D "$D"
   for f in "$D"/*.deb; do
-    cloudsmith push deb codcod/pickle-cli/any-distro/any-version "$f" --republish
+    cloudsmith push deb codcod/pickle/any-distro/any-version "$f" --republish
   done
   ```
 
@@ -90,11 +90,7 @@ package serves every Debian and Ubuntu release, and Cloudsmith signs and serves 
   versions: 10 packages, grouped by name, across two architectures. Apply it with a `PATCH` of
   `{"retention_enabled": true, "retention_count_limit": 10, "retention_group_by_name": true,
   "retention_days_limit": 0}` to the URL below (a `0` limit disables that criterion). Inspect it with
-  `curl -s -H "X-Api-Key: $CLOUDSMITH_API_KEY" https://api.cloudsmith.io/v1/repos/codcod/pickle-cli/retention/`.
-- **Why `pickle-cli`.** An earlier `codcod/pickle` repository was deleted, and Cloudsmith
-  still reserves that slug. Only the repository slug carries `-cli`; the package is named
-  `pickle`. If the slug is ever freed, a move changes `CLOUDSMITH_REPO` in the workflow and the
-  URLs in the user manual.
+  `curl -s -H "X-Api-Key: $CLOUDSMITH_API_KEY" https://api.cloudsmith.io/v1/repos/codcod/pickle/retention/`.
 
 ## Validating locally (no publish)
 

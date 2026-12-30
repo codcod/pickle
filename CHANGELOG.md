@@ -18,6 +18,9 @@ may change in any release.
 - In regular brine, the applicability check at pickup makes the agent wait for you only when it finds
   something blocking. Otherwise the agent reports the findings and carries on (T-163).
 - The `pickle ticket` commands accept ticket ids in any case: `t-001` means `T-001` (T-164).
+- The Cloudsmith apt repository is now `codcod/pickle`; the old name, `codcod/pickle-cli`, no longer
+  works. If you installed with `apt`, remove the old source and add the repository again, as the
+  installation page of the user manual describes (T-166).
 
 ### Fixed
 

@@ -22,13 +22,13 @@ brew install codcod/tap/pickle
 == Debian and Ubuntu (apt)
 
 Every final release (not prereleases) is published to the Cloudsmith apt
-repository `codcod/pickle-cli`.
+repository `codcod/pickle`.
 The package itself is named `pickle`. Add the repository once, and `apt upgrade`
 picks up each new version:
 
 [source,sh]
 ----
-curl -1sLf 'https://dl.cloudsmith.io/public/codcod/pickle-cli/setup.deb.sh' | sudo -E bash
+curl -1sLf 'https://dl.cloudsmith.io/public/codcod/pickle/setup.deb.sh' | sudo -E bash
 sudo apt install pickle
 ----
 
@@ -37,11 +37,11 @@ distribution newer than the script), add the source by hand instead:
 
 [source,sh]
 ----
-curl -1sLf https://dl.cloudsmith.io/public/codcod/pickle-cli/gpg.key \
-  | sudo gpg --dearmor --yes --output /usr/share/keyrings/pickle-cli.gpg
+curl -1sLf https://dl.cloudsmith.io/public/codcod/pickle/gpg.key \
+  | sudo gpg --dearmor --yes --output /usr/share/keyrings/pickle.gpg
 . /etc/os-release
-echo "deb [signed-by=/usr/share/keyrings/pickle-cli.gpg] https://dl.cloudsmith.io/public/codcod/pickle-cli/deb/$ID $VERSION_CODENAME main" \
-  | sudo tee /etc/apt/sources.list.d/pickle-cli.list
+echo "deb [signed-by=/usr/share/keyrings/pickle.gpg] https://dl.cloudsmith.io/public/codcod/pickle/deb/$ID $VERSION_CODENAME main" \
+  | sudo tee /etc/apt/sources.list.d/pickle.list
 sudo apt update && sudo apt install pickle
 ----
 
@@ -49,6 +49,17 @@ The path uses your distribution's own `$ID` and `$VERSION_CODENAME` (for
 example `ubuntu noble`). The package is uploaded as `any-distro`, but that is
 not a valid path in the source line. `--yes` lets the commands be re-run, for
 example after a key change, without gpg stopping to ask about overwriting.
+
+The repository was named `codcod/pickle-cli` until December 2026. If you added
+it under that name, `apt update` now fails with a 404 error. Remove the old
+source first, because the setup script fails while it is there:
+
+[source,sh]
+----
+sudo rm -f /etc/apt/sources.list.d/codcod-pickle-cli.list /etc/apt/sources.list.d/pickle-cli.list
+----
+
+Then add the repository as above.
 
 Offline, download `pickle_<version>_amd64.deb` (or `_arm64`) from the
 https://github.com/codcod/pickle/releases/latest[latest release], together with
