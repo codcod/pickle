@@ -1,0 +1,234 @@
+---
+id: T-160
+title: pickle install -i asks for the layout and child settings, shows the resulting command, then runs it
+project: pickle
+depends-on: []
+spawned-by: []
+impact: low
+complexity: low
+cost: S
+---
+
+# T-160 — pickle install -i asks for the layout and child settings, shows the resulting command, then runs it
+
+## Outcome
+
+After this ships, someone setting up pickle can run `pickle install -i`, answer a few questions,
+see the exact `pickle install` command their answers produce, and confirm it, without first
+reading up on layouts and flags.
+
+## Description
+
+Add an explicit interactive mode, `pickle install -i`. It asks questions, turns the answers into
+ordinary arguments, prints the resulting command or commands, and on confirmation runs them
+through the existing `runInstall` and `runProjectAdd` in `internal/cli`. Validation and
+installation logic stay there; the prompts add no second path.
+
+**Questions.** One repository or several (→ `--in-tree` or umbrella); for one repository, the
+project name (default: directory name), ticket prefix (default `T`) and build/test/lint/docs
+commands (each skippable); which agents (default `claude`); whether to install the guard hooks
+(default no). For several repositories, it asks for each child's name and path instead, and
+registers them with `pickle project add` after the umbrella install.
+
+**Expected behaviour.**
+
+- An existing `pickle.toml` stops it before the first question, since install never rewrites one.
+- End of input, or "no" at the confirmation, exits with nothing written.
+- Without `-i`, `pickle install` behaves exactly as today and never prompts.
+- Prompts are plain lines read with the standard library. Arrow-key menus would need a new
+  dependency and are out of scope.
+
+**Why an explicit flag.** `tickets/NOTES.md` § "Install-experience triage (2026-11-07)" declined a
+wizard until T-148, T-149 and T-150 had shipped and flag regret still showed up in field use, and
+said that if built it should prompt only on a TTY with no flags given. Those tickets shipped in
+1.5.0. No new regret report is on record: this is filed by human direction, not because that
+condition was met. The TTY trigger is not used because plain `pickle install` already means "umbrella layout,
+no child" and `skill/SKILL.md` tells agents to run it, so an agent with a terminal attached could
+hang at a prompt. The simple `os.ModeCharDevice` check also reports `/dev/null` as a terminal
+(tested on macOS).
+
+**Also touched.** `DESIGN.md` §13.4 records install as "flags only" and calls the missing prompt a
+feature; amend it to say that the default stays non-interactive and `-i` is opt-in. `pickle help`,
+shell completion (`internal/cli/completion.go`) and the manual's `pickle install` section
+(`docs/user-manual/cli-project.adoc`) need the new flag.
+
+Standing cost: each new install flag will need a decision on whether `-i` asks for it. Soft
+coupling: T-159 corrects the README's first command, next to where `-i` would be mentioned.
+Either order works; the manual's installation page already shows both layouts (da7c051).
+
+## Implementation Plan
+
+### 0. Feature branch (mandatory)
+
+```
+cd .                          # the pickle child is the repo root
+git checkout main && git pull --ff-only
+git checkout -b feat/T-160-interactive-install
+```
+
+Commit locally as you go. Follow this repo's self-modify policy: never run
+`pickle install|upgrade|uninstall` against this repo; test installs go to a throwaway dir with the
+binary copied in as `pickle-test`. `layout = "in-tree"`: before pushing, run
+`git fetch origin main && git diff --name-only origin/main...HEAD | grep '^tickets/'`, which must
+print nothing. No push and no PR without explicit user approval. Merging is always the human's.
+
+### Prerequisite gate (hard)
+
+None. T-159 is a soft coupling only.
+
+### Confirmed design decisions (do not deviate without asking)
+
+1. **`-i` and `--interactive` are the same opt-in flag.** Both spellings, like `doctor
+   --verbose`/`-v`. Without it, `pickle install` behaves exactly as today and never prompts, whether
+   or not a terminal is attached.
+2. **`-i` refuses any other install flag or argument.** Exit `2` before the first question, with a
+   message saying that `-i` asks for these settings itself. (User, 2026-12-30.)
+3. **Everything is collected before anything is written.** One confirmation covers the whole list of
+   commands, for both layouts. (User, 2026-12-30.)
+4. **The answers become argument lists, and those lists are what runs.** Each command is a
+   `[]string` such as `{"project", "add", "api", "api"}`. The same value is printed (shell-quoted,
+   prefixed with `pickle `) and passed to `Run(Payload, Version, args)`, which reaches `runInstall`
+   and `runProjectAdd`. `-i` never calls `internal/install` itself.
+5. **An answer equal to the default adds no flag.** The printed command stays as short as one a
+   person would type: accepting every default in one repository prints `pickle install --in-tree`.
+6. **The layout question has no default.** An empty answer asks again. T-108 decision 1 says the
+   layout is always the one the caller stated.
+7. **A bad answer is asked again, using the checks that already exist.** `install.ParseAgents` for
+   agents; `AddProject` on a scratch `config.Config` for names and prefixes (as `install.Run` does
+   before writing). For a child path: it must be an existing directory under the root, and not the
+   root itself (`vcs.IsRepoRoot`), because `project add` accepts `.` under the umbrella layout but
+   `doctor` then reports an error. A child name or path starting with `-` is also asked again, since
+   `project add` rejects it.
+8. **An existing `pickle.toml` in the current directory exits `2` before the first question.** The
+   message points at plain `pickle install` (re-attach), `pickle project add` (another child) and
+   `pickle uninstall --purge` (start over). Any `os.Stat` error other than "not exist" also stops.
+9. **"No" at the confirmation, or end of input at any question, exits `1` with nothing written.** So
+   `pickle install -i && next` does not carry on as if installed. The confirmation defaults to yes
+   on an empty line; end of input is never a yes.
+10. **If a command fails, stop there.** Print the commands that did not run, so they can be run by
+    hand, and return the failing command's exit code. Nothing is rolled back.
+11. **Prompts are plain lines, standard library only.** Read `os.Stdin` through one `bufio.Scanner`
+    and trim each answer. No terminal check: piped answers work, and `/dev/null` is end of input.
+12. **The skill payload is untouched.** `skill/SKILL.md` instructs agents, and agents should keep
+    using flags.
+
+### Tasks
+
+#### Task 1 — Share the quoting helper
+`shellQuote` in `internal/run/clone.go` already does what decision 4 needs, and `internal/cli`
+already imports `internal/run`. Export it as `run.ShellQuote` and update its callers in `clone.go`,
+`loop.go` and `loop_test.go`. Do not write a second one. It returns nothing for an empty string; decision 5 means
+`-i` never passes one.
+
+#### Task 2 — The questions (`internal/cli/interactive.go`, new)
+`runInstallInteractive() int` checks decision 8, asks, prints the commands, confirms, runs them.
+Use one ask helper taking the question, the default (shown in brackets) and an optional check, which
+repeats until the check passes or input ends. The questions, in this order:
+
+1. Layout: `1` one repository, `2` several repositories (decision 6).
+2. For `1`: project name (default: the directory's name → `--project`), ticket prefix (default `T` →
+   `--ticket-prefix`), then build, test, lint and docs commands (empty skips → `--build`, `--test`,
+   `--lint`, `--docs`).
+   For `2`: a child's path, then its name (default: the last element of the path), repeated until
+   the path is left empty. No children is legal: it is today's plain `pickle install`.
+3. Agents, comma-separated (default `claude` → `--agent`).
+4. Guard hooks, y/n (default no → `--hooks`).
+5. The commands, one per line, then `Run this? [Y/n]`.
+
+Flags appear in the command in question order. Put running the list in its own function
+(`runSteps(steps [][]string) int`), so decision 10 can be tested directly.
+
+#### Task 3 — Wire the flag
+- `internal/cli/install.go` `runInstall`: register `i` and `interactive` on one variable. Right
+  after `fs.Parse`, when set, refuse if any other flag was given (`fs.Visit`) or `fs.NArg() > 0`,
+  else return `runInstallInteractive()`. Leave the handling of stray arguments without `-i` alone.
+- `internal/cli/completion.go`: add `--interactive` and `-i` to `install`.
+- `internal/cli/cli.go` `usage()`: add `-i, --interactive  ask for the settings, then run the
+  command` as the first flag under `install`, aligned with the others.
+
+#### Task 4 — Tests (`internal/cli/interactive_test.go`, new)
+Use `withStdin`, `captureStdout` and `t.Chdir(t.TempDir())`, with `os.DirFS(repoRoot)` as payload:
+- One repository, all defaults: prints `pickle install --in-tree` and no other flag; the config has
+  the in-tree layout and one child named after the directory.
+- One repository, every answer given, one command containing a space and a `'`: the printed line is
+  quoted, and `pickle.toml` holds the exact values.
+- Several repositories, two children: three commands printed; both children registered.
+- Asked again: empty layout, prefix `abc`, agent `foo`, a missing child path, `.` as child path, a
+  duplicate child name. Each is followed by a valid answer and ends in a successful install.
+- Nothing written: input ending after each question in turn, and `n` at the confirmation. Exit `1`,
+  directory still empty.
+- Existing `pickle.toml`: exit `2`, no question printed, file unchanged.
+- `-i --agent pi`, `-i --in-tree` and `-i extra`: exit `2`, nothing written.
+- `runSteps` with a failing middle command: returns its exit code and prints the one after it as not
+  run.
+
+Add `--interactive` to the list in `TestInstallFlagsAreAdvertised`. `TestCompletionSpecMatchesHelpFlags`
+already covers the completion change.
+
+### Acceptance test
+
+```
+just build && just test && just lint && just docs-check
+
+# one repository
+D=$(mktemp -d) && cp pickle "$D/pickle-test" && cd "$D" && git init -q
+printf '1\n\nABC\njust build\n\n\n\n\nn\ny\n' | ./pickle-test install -i; echo "exit=$?"
+    # shows: pickle install --in-tree --ticket-prefix ABC --build 'just build'      exit=0
+grep -E '^(layout|ticket_prefix|build)' pickle.toml     # in-tree, ABC, just build
+./pickle-test doctor                                    # 0 error(s)
+./pickle-test install -i </dev/null; echo "exit=$?"     # exit=2, pickle.toml exists, no question
+
+# several repositories (back in the pickle repo)
+D2=$(mktemp -d) && cp pickle "$D2/pickle-test" && cd "$D2" && git init -q && git init -q api && git init -q web
+printf '2\napi\n\nweb\nfront\n\n\n\ny\n' | ./pickle-test install -i; echo "exit=$?"
+    # shows: pickle install / pickle project add api api / pickle project add front web   exit=0
+./pickle-test project list                              # api at api, front at web
+
+# nothing written (back in the pickle repo)
+D3=$(mktemp -d) && cp pickle "$D3/pickle-test" && cd "$D3"
+./pickle-test install -i </dev/null; echo "exit=$?"                                # exit=1
+printf '1\n\n\n\n\n\n\n\n\nn\n' | ./pickle-test install -i; echo "exit=$?"         # exit=1
+./pickle-test install -i --agent pi; echo "exit=$?"                                # exit=2
+ls -A                                                                              # pickle-test only
+```
+
+Also run `./pickle-test install -i` once by hand in a terminal in an empty directory, and check that
+the questions read clearly.
+
+### Docs update (mandatory when user-facing)
+
+- `docs/user-manual/cli-project.adoc` § `pickle install`: add `pickle install -i` as a second
+  synopsis line, and a short subsection saying what it asks, that it shows the commands and writes
+  nothing before you confirm, that it takes no other flags, and that `--path`, `--claude-symlink` and
+  the children's own commands and prefixes are not asked for.
+- `docs/user-manual/cli-reference.adoc`: add `[-i]` to the `pickle install` row.
+- `docs/user-manual/installation.adoc` § "Set up a project" and `README.md` ("Then, inside any
+  project"): one line each, saying that `pickle install -i` asks and shows the command. Leave the
+  rest of the README block to T-159.
+- `DESIGN.md` §13.4: the default stays flags-only and non-interactive; `-i` is an opt-in that only
+  builds a command line (T-160). Match the two sentences that say there is no prompt (§5, "there is
+  no interactive prompt", and the paragraph saying the registration wizard "was never built").
+- `CHANGELOG.md` `[Unreleased]`, *Added*: `pickle install -i` asks for the layout and settings, shows
+  the resulting commands and runs them once you confirm (T-160).
+
+### Finish (mandatory)
+
+1. Acceptance test green; `just build`, `just test`, `just lint`, `just docs-check` clean. Run
+   `graphify update .`.
+2. Docs and the `CHANGELOG.md` entry above in place.
+3. Write a summary: files touched, decisions made, anything deferred.
+4. Suggested commit, Conventional Commits with the id at the end of the subject:
+   - `feat(install): add -i to ask for the settings and run the resulting command (T-160)`
+5. Root-path child: before presenting, tidy the WIP commits into that one, or split Task 1 off as
+   `refactor(run): export ShellQuote (T-160)`.
+6. Commit locally. Do not push. `pickle ticket move T-160 in-review --reason "acceptance green"`.
+
+## Review
+
+<!-- empty until IN REVIEW -->
+
+## History
+
+- 2026-12-29 — created (TO DO). source: chat: user asked for an installer that asks questions and then runs the matching pickle command; overrides the 2026-11-07 decline in NOTES.md
+- 2026-12-30 — refined: user chose to refuse other flags with `-i`, to offer `--interactive` too, and to collect every child before writing; coupling to T-159 updated, since da7c051 already corrected the installation page
+- 2026-12-30 — TO DO → READY: plan complete
