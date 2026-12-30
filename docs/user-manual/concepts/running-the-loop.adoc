@@ -13,6 +13,84 @@ The loop opens pull requests with GitHub's CLI. Install `gh` on your machine and
 sandbox. The `[unattended]` section is your approval for the loop to push ticket branches and
 open pull requests, even when `child_publish_gated` is `true`. Agent sessions still never push.
 
+[#switch-to-unattended]
+== Switch an existing project to unattended
+
+These steps take a project that already uses pickle to its first unattended ticket. Follow them in
+order, and try one small ticket before you change the default for the whole project.
+
+=== Check that the loop can work here
+
+* The origin is on GitHub. The loop opens pull requests with `gh`, so GitLab and other hosts do not work.
+* The account you use may push directly to the base branch. Look at the branch's protection rules on
+  GitHub, because `git push --dry-run` does not show them.
+* `pickle.toml` has `layout = "in-tree"` and one child, with `path = "."`. `pickle run` refuses every
+  other setup.
+* The child's `build`, `test`, `lint` and `docs` commands in `pickle.toml` are filled in and pass on the
+  base branch. The loop certifies a ticket with them, and an empty one is skipped.
+
+=== Upgrade the project
+
+Installing a new version of pickle does not change your project. The skill in the repository must be
+new enough to know unattended brine, and `pickle run` does not check that:
+
+----
+pickle upgrade
+pickle doctor
+----
+
+Afterwards the file `resources/unattended.md` exists in the brine skill, `{skill-dir}/`. If the loop will
+use Claude Code and the project has no `.claude/skills/brine`, run `pickle install --agent claude` as well.
+
+=== Sign in and build the sandbox
+
+. Sign in with `gh auth login` on the machine and in the environment where you will start the loop, for
+  example inside WSL. If the origin is an `https://` address, `gh auth setup-git` lets `git` use the same sign-in.
+. Check that `git push --dry-run origin <base>` works without asking for a password. The loop cannot
+  answer a prompt.
+. Build an image with your agent, `git`, `pickle` and the tools of your project's commands, as in
+  <<set-up-the-sandbox>>.
+. Check that the image can run your project's commands, not only the agent.
+
+The `pickle` in the image must be the version you run yourself. Build the image again whenever you
+update pickle. Behind a company proxy, the container needs the proxy settings and certificates too.
+
+=== Configure the project
+
+Add the `[unattended]` section with your `sandbox` to the end of `pickle.toml` (<<configuration>>), and
+`agent = "copilot"` if you use GitHub Copilot. Then switch one ticket that is still in `1-to-do/` or
+`2-ready/`:
+
+----
+pickle ticket set T-NNN --process unattended
+----
+
+Commit `pickle.toml`, the ticket, the board and the files that `pickle upgrade` changed on the base branch,
+and push. The loop sees only what is on the remote.
+
+Finish tickets that are already in development or review as before. They cannot be switched, and they fill
+the slots that the loop needs.
+
+=== Run the first ticket
+
+----
+pickle run --dry-run           # shows the next action, starts nothing
+pickle run --max-tickets 1
+----
+
+You cannot name a ticket. The loop takes the next one that is workable, in board order. Keep the machine
+awake while it runs. When it ends, follow <<after-a-run>>.
+
+=== Make unattended the default
+
+When you trust the result, put `process = "unattended"` in `pickle.toml`, above the first `[section]`. Run
+`pickle board sync`, commit and push. Set single tickets back with
+`pickle ticket set T-NNN --process regular`.
+
+To stop using the loop, remove the `[unattended]` section, and `process` if you set it. Tickets that
+were already picked up keep their process (<<regular-and-unattended>>).
+
+[#set-up-the-sandbox]
 == Set up the sandbox
 
 Sessions run without permission prompts, so give them a sandbox. This example uses
@@ -74,6 +152,7 @@ Any other secret is committed as printed, so do not let your commands print one.
 Your own `~/.claude` settings and instructions do not apply in the sandbox unless the
 image contains them.
 
+[#after-a-run]
 == After a run
 
 A finished ticket stays in `4-in-review/`, where it fills the review slot, until its pull request
