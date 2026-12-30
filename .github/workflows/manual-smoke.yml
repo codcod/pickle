@@ -43,14 +43,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # The workflow's own ref: this is where build-manual.sh comes from, always.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0   # snowball.yaml sets revision.from: git-describe
 
       # Only when a different ref was requested: check its docs out into src/ so the script
       # renders *its* snowball.yaml/docs while still using this ref's script (decision 4 —
       # backfilling never re-checks-out the script itself from the old ref, which predates it).
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         if: ${{ inputs.ref != '' }}
         with:
           ref: ${{ inputs.ref }}
@@ -71,7 +71,7 @@ jobs:
           fi
           .github/scripts/build-manual.sh "$src_dir" "$RUNNER_TEMP/manual"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: pickle-user-manual
           path: |

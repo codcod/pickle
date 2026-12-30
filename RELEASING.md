@@ -92,6 +92,32 @@ package serves every Debian and Ubuntu release, and Cloudsmith signs and serves 
   "retention_days_limit": 0}` to the URL below (a `0` limit disables that criterion). Inspect it with
   `curl -s -H "X-Api-Key: $CLOUDSMITH_API_KEY" https://api.cloudsmith.io/v1/repos/codcod/pickle/retention/`.
 
+## Updating CI and release dependencies
+
+New versions of the tools below wait a week before pickle adopts them, because a compromised release is
+often spotted within days. The user-manual build is not covered: it installs the latest Homebrew, Ruby
+and npm packages each time.
+
+- **Go modules and GitHub Actions.** Dependabot proposes a version once it is 7 days old
+  ([`.github/dependabot.yml`](.github/dependabot.yml)). If Dependabot security updates are enabled in
+  the repository settings, security updates skip the wait.
+- **The actions lockfile.** [`.github/workflows/actions.lock`](.github/workflows/actions.lock) records
+  the commit each action runs. Dependabot updates the lockfile in the same PR as the version. Never edit
+  the lockfile directly. After adding or changing a `uses:` by hand, to an exact version at least 7
+  days old, regenerate it and commit the result:
+
+  ```sh
+  gh extension install github/gh-actions-lock --pin v0.5.1   # once
+  gh actions-lock
+  ```
+
+  When you review a lockfile change, check whether an `owner_id` or `repo_id` differs. If one does, the
+  action's repository is not the one locked before; find out why before merging.
+- **goreleaser.** Dependabot does not track it. By hand, bump `version:` to the same release, at least 7
+  days old, in both [`ci.yml`](.github/workflows/ci.yml) and
+  [`release.yml`](.github/workflows/release.yml). `actionlint` in `ci.yml` and `cloudsmith-cli` in
+  `release.yml` are pinned and bumped by hand in the same way.
+
 ## Validating locally (no publish)
 
 ```sh
