@@ -102,6 +102,9 @@ Go 1.26+, any platform:
 go install github.com/codcod/pickle@latest
 ----
 
+If your Go is older than the version pickle needs, Go downloads a new enough one
+for the build. With `GOTOOLCHAIN=local` set, Go stops with an error instead.
+
 == From source
 
 Requires Go 1.26+ and (optionally) https://github.com/casey/just[`just`].
