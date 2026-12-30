@@ -318,6 +318,22 @@ cost: estimated S, actual S
 - Acceptance test gives `ok1` to `ok8`; build, test, lint and docs-check pass.
 - Commit ids here are those after the branch was rebased on `main` for this re-review.
 
+### Scoped re-review — round 1 (2026-12-30)
+
+**Verdict: rework, one blocking finding (F7), caused by the F2 fix.** F1 and F2 are closed.
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F7 | blocking | correctness | — | A leftover parked copy makes an install without `claude` in `--agent` act on whatever is at the view path. It fails partway on a user's own directory, replaces a user's own symlink, and writes through a `.claude/skills` that links outside the project | Reproduced for all three at 44abca1: exit 1 with "exists and is not a symlink; refusing to replace"; the link points at pickle's skill afterwards; a `brine` link appears in the outside directory. At 2880d2c install left all three alone | `Run` in `internal/install/install.go`: act on the parked copy only when the view is missing and its parent is inside the project |
+| F8 | non-blocking | correctness | noted | An extra file with a printable name can still imitate the warning's own wording within that line | Reproduced with a file named ``x) — run `other` (now`` | none needed: it cannot start a line or send an escape code |
+
+Dispositions: 0 fixed inline, 1 noted (F8), 0 folded, 0 new tickets. F7 is blocking and takes none.
+
+- [x] Reviewer independence: delegated to a fresh sub-agent with the fixed prompt, because this session wrote the fix. Both findings were checked by hand and kept (F7, F8), none discarded. It rated F7 non-blocking; raised to blocking here, because the branch introduced it
+- [x] Fix diff read for new defects: host code-review tool at level low over the fix commit, one finding, the same as F7; angle 7 by the delegated reviewer
+- [x] `pickle doctor` clean; build, test, lint, docs-check and the acceptance test pass
+- [x] Docs-readability pass: not repeated, the fix changed no `.adoc` or `.md` file
+
 ## History
 
 - 2026-12-29 — created (TO DO). source: chat: exploring whether to version the skill files; testing that idea showed the existing stamp can be wrong and unchecked
@@ -327,3 +343,4 @@ cost: estimated S, actual S
 - 2026-12-30 — IN DEVELOPMENT → IN REVIEW: acceptance green
 - 2026-12-30 — IN REVIEW → REWORK: 2 blocking findings: F1 raw file names in the doctor warning, F2 parked Claude copy missed
 - 2026-12-30 — REWORK → IN REVIEW: findings fixed
+- 2026-12-30 — IN REVIEW → REWORK: 1 blocking finding: F7 the parked-copy check acts on a view that is not pickle's
