@@ -89,9 +89,11 @@ users must take.
 
 1. `rg -n --hidden 'pickle-cli' .github README.md RELEASING.md DESIGN.md docs CHANGELOG.md` prints
    only the migration note, the new changelog entry and the 1.5.0 changelog entry.
-2. In a throwaway `ubuntu:24.04` container holding an old `codcod-pickle-cli.list`, the manual's
-   remove command followed by its setup commands installs pickle, and `pickle version` prints a
-   version. In a second, clean container the by-hand commands do the same.
+2. In a throwaway `ubuntu:24.04` container, first install `sudo curl gnupg ca-certificates`, then
+   write both old source files by hand (the old setup script is gone), `codcod-pickle-cli.list` and
+   `pickle-cli.list`. The manual's remove command followed by its setup commands installs pickle,
+   and `pickle version` prints a version. In a second container without old source files, the
+   by-hand commands do the same.
 3. `just build`, `just test`, `just lint` and `just docs-check` pass.
 
 The push itself cannot be tested before a release; check the *Publish .deb to Cloudsmith* log after
@@ -114,3 +116,4 @@ Summarise, and tidy the branch into two commits, no push:
 
 - 2026-12-30 — created (TO DO). source: chat: the user renamed the Cloudsmith repository from pickle-cli to pickle and asked what the project needs; the old URLs return 404
 - 2026-12-30 — TO DO → READY: plan complete
+- 2026-12-30 — plan amended inline: applicability check, no blocking findings; G1 (acceptance step 2 lacked its container prerequisites) and G2 (it tested only one of the two old source files) fixed inline; G3 (Cloudsmith's own metadata and key user id still say pickle-cli), G4 (the 1.6.1 PDF and EPUB keep the old commands until the next release) and G5 (T-159 edits other parts of the same two files) noted
