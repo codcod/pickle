@@ -228,16 +228,16 @@ the questions read clearly.
 
 ## Review
 
-Reviewed 2026-12-30 at abe3cfb. **Verdict: rework, one blocking finding (F1).**
+Reviewed 2026-12-30 at a9dea1b. **Verdict: rework, one blocking finding (F1).**
 
 | id | severity | class | disposition | description | evidence | suggestion |
 |---|---|---|---|---|---|---|
 | F1 | blocking | correctness | — | Control characters in an answer are accepted and printed raw, so the command shown at the confirmation can look different from the one that runs, and the bytes are saved in `pickle.toml`. An arrow key pressed at a plain-line prompt is enough | Reproduced: `printf '1\napp\033[D\033[Dx\n\njust tset\033[D\n\n\n\n\n\ny\n' \| ./pickle-test install -i` succeeds and writes `name = "app\u001b[D\u001b[Dx"` and `build = "just tset\u001b[D"`. Against decision 4's purpose: what is shown is what runs | `ask` in `internal/cli/interactive.go`: ask again when the answer holds a control character, with a test |
 | F2 | non-blocking | correctness | noted | The check that a child is not the root compares path text, so a symlink to the root, or its name in other letter case on a case-insensitive disk, gets through | Reproduced: `ln -s . self`, child path `self`, is registered. Follows T-160 decision 7; plain `project add` accepts the same paths, and `doctor` reports `self` when the root is not a git repository | none needed; `os.SameFile` if it ever comes up, which changes decision 7 |
-| F3 | non-blocking | spec-unclear | fixed inline | The command table showed `-i` as combinable with the other flags | `docs/user-manual/cli-reference.adoc:41` at abe3cfb; `install -i --agent pi` exits 2 | done in 022f21c: `-i` has its own form |
+| F3 | non-blocking | spec-unclear | fixed inline | The command table showed `-i` as combinable with the other flags | `docs/user-manual/cli-reference.adoc:41` at a9dea1b; `install -i --agent pi` exits 2 | done in 31383cc: `-i` has its own form |
 | F4 | non-blocking | stale-xref | fixed inline | NOTES.md still said the wizard was declined and would prompt only on a TTY with no flags | `tickets/NOTES.md` § "Install-experience triage (2026-11-07)" | done on `main`: dated follow-up under that entry |
 | F5 | non-blocking | docs-gap | noted | DESIGN.md §5 says install auto-detects agents; it does not. Wrong before this branch | `DESIGN.md:162-164` against the `Agents` comment in `internal/install/install.go` | drop the clause next time that section is edited |
-| F6 | non-blocking | stale-xref | fixed inline | DESIGN.md §13.4 still opened with "resolved as **flags only**", which this branch made false | `DESIGN.md:333` at abe3cfb; raised by the readability pass | done in 022f21c: "flags by default" |
+| F6 | non-blocking | stale-xref | fixed inline | DESIGN.md §13.4 still opened with "resolved as **flags only**", which this branch made false | `DESIGN.md:333` at a9dea1b; raised by the readability pass | done in 31383cc: "flags by default" |
 
 Dispositions: 3 fixed inline (F3, F4, F6), 2 noted (F2, F5), 0 folded, 0 new tickets. F1 is blocking and takes none.
 cost: estimated S, actual S
@@ -248,12 +248,22 @@ cost: estimated S, actual S
 - [x] Correctness hunt (step 3): host code-review tool at level low, run by the top-level session, no findings, none discarded. Angle 7 run separately by the delegated reviewer (F1, F2, both reproduced)
 - [x] Consistency audit (step 4): F3 to F6
 - [x] Documentation audit (step 4a): coverage present in the manual, README and changelog; docs build passes
-- [x] Docs-readability pass (step 4b): fresh sub-agent, worktree clean and HEAD unmoved after it. 9 suggestions, all quotes found in the files; 8 applied in 022f21c, 1 lay outside the diff and became F6
+- [x] Docs-readability pass (step 4b): fresh sub-agent, worktree clean and HEAD unmoved after it. 9 suggestions, all quotes found in the files; 8 applied in 31383cc, 1 lay outside the diff and became F6
 - [x] Findings recorded with severity, class and disposition (step 5)
 - [x] Ticket moved to `5-rework/` (step 6)
 - [x] Governing documents (step 7): DESIGN.md updated by the branch (F6); NOTES.md follow-up added (F4)
 - [ ] Impact sweep (step 8): after the re-review
 - [ ] Commit messages and pull request approval (step 9): waits for a clean re-review
+
+### Rework fix record — round 1 (commit 319eac6)
+
+- F1: `ask` in `internal/cli/interactive.go` asks again when an answer holds any character that does
+  not print. That covers control characters, so an arrow key, and also invisible formatting ones.
+  `TestInteractiveAsksAgain` now sends an arrow key in the project name and in the build command; it
+  fails without the fix.
+- Acceptance test re-run, all three blocks as expected; build, test, lint and docs-check pass.
+- F3 and F6 were fixed inline during the review, in 31383cc, before this round.
+- Commit ids here are those after the branch was rebased on `main` for this re-review.
 
 ## History
 
