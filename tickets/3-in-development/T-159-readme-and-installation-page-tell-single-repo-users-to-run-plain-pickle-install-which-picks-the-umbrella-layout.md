@@ -4,6 +4,7 @@ title: README and the brine skill tell single-repo users to run plain pickle ins
 project: pickle
 depends-on: []
 spawned-by: []
+process: regular
 impact: medium
 complexity: low
 cost: S
@@ -14,9 +15,9 @@ cost: S
 ## Outcome
 
 After this ships, a new user with one repository who follows the README gets the in-tree layout
-with their project registered, and so does a user who asks their coding agent to install brine.
-Today both can end up with an umbrella install and no child, which takes
-`pickle uninstall --purge` to undo.
+with their project registered, instead of an umbrella install with no child that takes
+`pickle uninstall --purge` to undo. An agent that has the brine skill and is asked to install
+brine gives the right command for the project, or asks which case applies.
 
 ## Description
 
@@ -160,8 +161,8 @@ nothing. Add to `CHANGELOG.md` under `[Unreleased]`, in a new `### Fixed` sectio
 
 ```
 - The README and the brine skill no longer give plain `pickle install` as the command for every project. For
-  one repository they give `pickle install --in-tree`, and an agent asked to install brine asks which case
-  applies if you haven't said (T-159).
+  one repository they give `pickle install --in-tree`, and the skill tells the agent to ask which case applies
+  if you haven't said (T-159).
 ```
 
 ### Finish (mandatory)
@@ -191,3 +192,5 @@ nothing. Add to `CHANGELOG.md` under `[Unreleased]`, in a new `### Fixed` sectio
 - 2026-12-29 — created (TO DO). source: chat: found while exploring an interactive installer; the README's own first command leads single-repo users to the wrong layout
 - 2026-12-30 — description updated from T-160's impact sweep: the installation page half is already done (da7c051), and T-160 adds its own `-i` line in both places
 - 2026-12-30 — TO DO → READY: plan complete; user chose to correct the skill too, with the agent asking when the layout is unclear
+- 2026-12-30 — plan amended inline: Outcome and changelog wording narrowed, since the skill only reaches an agent once brine is installed somewhere it can read (applicability gate, non-blocking); its second finding, that only umbrella → in-tree is refused outright, noted and closed because neither direction switches
+- 2026-12-30 — READY → IN DEVELOPMENT: picked up; applicability gate found nothing blocking
