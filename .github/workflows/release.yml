@@ -25,11 +25,11 @@ jobs:
   goreleaser:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0   # goreleaser needs full history + tags for the version
           ref: ${{ inputs.tag || github.ref }}   # dispatch: the requested tag; push: the pushed tag
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
           cache: true
@@ -49,10 +49,11 @@ jobs:
       - name: Build user manual (PDF + EPUB)
         continue-on-error: true
         run: .github/scripts/build-manual.sh . "$RUNNER_TEMP/manual"
-      - uses: goreleaser/goreleaser-action@v7
+      - uses: goreleaser/goreleaser-action@v7.3.0
         with:
           distribution: goreleaser
-          version: '~> v2'
+          # Dependabot does not track this; RELEASING.md says how to bump it.
+          version: 'v2.20.7'
           args: release --clean
         env:
           # Publishes the GitHub release in this repo.
