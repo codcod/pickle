@@ -342,6 +342,26 @@ Dispositions: 0 fixed inline, 1 noted (F8), 0 folded, 0 new tickets. F7 is block
 - Acceptance test gives `ok1` to `ok8`; build, test, lint and docs-check pass.
 - Commit ids above are again those after the rebase on `main`.
 
+### Scoped re-review — round 2 (2026-12-30)
+
+**Verdict: clean, no blocking findings.** F7 is closed: all three reproduced cases exit 0 and leave the
+user's path alone. F1 and F2 still hold.
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F9 | non-blocking | correctness | noted | `pickle upgrade` still writes through a `.claude/skills` that links outside the project when a parked copy is left over. It did so before this branch | Reproduced: `upgrade` creates `brine` in the outside directory. Same condition in `Upgrade` on `origin/main` | `claudeRefreshKilled(root)` in `Upgrade` if it is ever touched |
+| F10 | non-blocking | correctness | noted | Install over a `pickle.toml` that is a symlink to a file outside the project now edits that file's `payload_version` line | Reproduced. Follows T-161 decision 1; `upgrade` does the same, and following the link is deliberate (`TestSetPayloadVersionInPlaceFollowsSymlink`) | none needed |
+
+Dispositions over all rounds: 3 fixed inline (F3, F4, F5), 4 noted (F6, F8, F9, F10), 0 folded, 0 new tickets. F1, F2 and F7 were blocking and are fixed.
+cost: estimated S, actual M — two rework rounds over the Claude copy case added at pickup
+
+- [x] Reviewer independence: delegated to a fresh sub-agent with the fixed prompt, because this session wrote the fix. Both findings were checked by hand and kept (F9, F10), none discarded
+- [x] Fix diff read for new defects: host code-review tool at level low over the fix commit, no important findings; angle 7 by the delegated reviewer
+- [x] `pickle doctor` clean; build, test, lint, docs-check and the acceptance test pass
+- [x] Docs-readability pass: not repeated, the fix changed no `.adoc` or `.md` file
+- [x] Impact sweep (step 8): no ticket in `1-to-do/` or `2-ready/` mentions `pickle install` or `payload_version`, and none depends on T-161
+- [ ] Commit message and pull request presented for approval (step 9). The branch's five commits were then folded into one with the same tree, so the commit ids in this section no longer resolve on the branch
+
 ## History
 
 - 2026-12-29 — created (TO DO). source: chat: exploring whether to version the skill files; testing that idea showed the existing stamp can be wrong and unchecked
@@ -353,3 +373,4 @@ Dispositions: 0 fixed inline, 1 noted (F8), 0 folded, 0 new tickets. F7 is block
 - 2026-12-30 — REWORK → IN REVIEW: findings fixed
 - 2026-12-30 — IN REVIEW → REWORK: 1 blocking finding: F7 the parked-copy check acts on a view that is not pickle's
 - 2026-12-30 — REWORK → IN REVIEW: finding F7 fixed
+- 2026-12-30 — IN REVIEW → DONE: clean re-review; 3 fixed inline, 4 noted, 0 folded, 0 new tickets; publish pending approval
