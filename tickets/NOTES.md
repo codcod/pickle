@@ -1442,6 +1442,8 @@ T-151 (shell completion). Two were declined, without filing:
   T-148 makes that recoverable, and T-149 and T-150 make the flags visible and complete, so the
   wizard's remaining value is small. Reconsider once those ship, and only if the regret still
   shows up in field use. If it is built, it prompts only on a TTY with no flags given.
+  *Follow-up 2026-12-30:* overridden by human direction in T-160. It is an explicit flag,
+  `pickle install -i`, with no TTY check; T-160's Description says why.
 
 ## Matt Pocock's skills exploration (2026-11-09) — explored, nothing filed
 
