@@ -20,11 +20,10 @@ Last updated: 2026-12-30
 
 ## IN REVIEW
 
-### pickle (1/1)
+### pickle (0/1)
 
 | id | title | depends-on |
 |---|---|---|
-| T-168 | build with Go 1.26.12 so releases get the standard library security fixes | [] |
 
 ## REWORK
 
@@ -190,6 +189,7 @@ Last updated: 2026-12-30
 | T-165 | the skill says an in-tree project has one child, but further nested children are allowed | yes — merged to main (5a7318c, https://github.com/codcod/pickle/commit/5a7318c) |
 | T-166 | point the docs and release workflow at the renamed Cloudsmith apt repository codcod/pickle | yes — merged to main (PR #125, 69d5f37, https://github.com/codcod/pickle/commit/69d5f37) |
 | T-167 | delay dependency updates by a week and stop CI and release tools upgrading without a PR | yes — merged to main (PR #127, 5242b62, https://github.com/codcod/pickle/commit/5242b62) |
+| T-168 | build with Go 1.26.12 so releases get the standard library security fixes | no — publish-gated |
 
 ## DROPPED
 

@@ -232,7 +232,31 @@ Scan results depend on the day: if step 2 reports something published after 2026
 
 ## Review
 
-<!-- empty until IN REVIEW -->
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F1 | non-blocking | docs-gap | fixed inline | The manual and the changelog said an older Go downloads the exact version pickle needs. `go install` picks the newest patch instead | Go 1.24.3 with `GOTOOLCHAIN=auto`, installing a module that requires 1.26.0: `switching to go1.26.12` | say "a new enough one" |
+| F2 | non-blocking | docs-gap | noted | `RELEASING.md` does not say that GitHub disables schedules in a public repository after 60 days without activity | GitHub platform behaviour, not reproduced; same as audit A3 | add a sentence if the repository goes quiet |
+| F3 | non-blocking | correctness | noted | The weekly scan runs as Linux, so it cannot see calls made only from Windows-only files | reproduced in a scratch module: a vulnerable call in a `_windows.go` file gives exit 0 with `GOOS=linux` and exit 3 with `GOOS=windows`. In pickle that is `lock_windows.go` and `group_windows.go`. All six released platforms scan clean with 1.26.12, and Dependabot alerts cover `golang.org/x/sys` | install the scanner and run it once per `GOOS` if Windows-only code grows; this changes decision 3 |
+| F4 | non-blocking | test-gap | noted | `TestCertify` can fail on a race with git's own maintenance. It was there before this branch | failed once under parallel load: `git clone` could not copy `.git/objects/maintenance.lock`, which had just been removed. Passed in the full `just test` | turn off automatic git maintenance in the test repositories if it fails again |
+
+Dispositions: 1 fixed inline (F1), 3 noted (F2, F3, F4).
+cost: estimated S, actual S
+
+Verdict: no blocking findings.
+
+**Pending.** The user's approval to push. After the merge: start `vulnerability-check` by hand once, then the 1.6.3 release
+(decision 5).
+
+- [x] Reviewer independence (step 0): audits delegated to a fresh sub-agent, because the orchestrator wrote the branch. Its F1 was reproduced again by hand. No delegated finding discarded
+- [x] Stale-branch check (step 0a): `pickle doctor`, 0 errors and 0 warnings
+- [x] Implementation audit: tasks 1-4 met, decisions 1-4 honoured, decision 5 follows the merge; acceptance test re-run by the reviewer. After the F1 wording fix, `just docs-check` and `just lint` re-run
+- [x] Correctness hunt: host code-review tool, run by the top-level session; angle 7 run separately by the delegated reviewer, no findings. The tool's one finding was half right: its claim that a Linux scan skips vulnerabilities listed as Windows-only was disproved (GO-2025-3750 is reported with `GOOS=linux`) and discarded; the rest is F3
+- [x] Consistency audit: no stale Go version left outside tickets
+- [x] Documentation audit: `just docs-check` green; coverage in the manual, `RELEASING.md` and the changelog
+- [x] Docs-readability pass: a fresh sub-agent; 4 suggestions, 0 fabricated, 0 outside the diff; one is covered by the F1 fix, three await the user
+- [x] Findings recorded with severity, class and disposition
+- [x] Other references: no governing document made false
+- [x] Impact sweep: no open ticket depends on or refers to this one
 
 ## History
 
@@ -241,3 +265,4 @@ Scan results depend on the day: if step 2 reports something published after 2026
 - 2026-12-30 — plan amended inline: acceptance step 3 now checks the scan's own output, because `go run` exits 1 for any failure (applicability audit A1). A2 noted: push `main` before the feature branch. A3 noted: GitHub disables schedules in a public repository after 60 days without activity
 - 2026-12-30 — READY → IN DEVELOPMENT: picked up, branch feat/T-168-build-with-go-1-26-12; applicability audit: 0 blocking, 1 fixed inline, 2 noted
 - 2026-12-30 — IN DEVELOPMENT → IN REVIEW: acceptance green with Go 1.26.12, full test suite included
+- 2026-12-30 — IN REVIEW → DONE: review clean; 4 non-blocking (1 fixed inline, 3 noted); not yet pushed
