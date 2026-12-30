@@ -145,11 +145,11 @@ In step 7, every problem gets the prefix `on origin/<base>:`, not only the first
    no error, `runCommand` with the command `:`, which proves that the sandbox can read `{trusted}`, write `{work}` and start
    `sh`. Only when that passes, `probe`, whose warnings must reach stdout as `warning:` lines and count. Print a
    `not checked:` line for what was skipped.
-6. **Project commands.** Only without an error so far: print that they run and how long each may take, then
+6. **Project commands.** Only without an error so far: print on stderr that they run and how long each may take, then
    `tryCommands(ctx, l.head, commandsOf(child))` for each child in `l.cfg.Projects`, up to the first failure: the configuration
    may have no child, or several at `.`. A failure names the command, the reason and the `tail` of its output.
-7. **What is pushed.** Only when step 1 found no error. Report the error kept from `prepare`, or else run `checkSkill` on the
-   trusted clone with the configuration of the remote. Then compare the two `pickle.toml` files, ignoring `\r`. Each
+7. **What is pushed.** Only when step 1 found no error. Report the error kept from `prepare`, and run `checkSkill` on the
+   trusted clone for the local configuration's agent. Then compare the two `pickle.toml` files, ignoring `\r`. Each
    difference is an error that ends in "commit and push it, or pull", because the checkout may be the older one.
 8. **What it cannot check.** Always two `not checked:` lines: the agent's sign-in in the sandbox, with `pickle run --max-tickets 1`
    as the way to try it, and whether branch protection on GitHub allows a direct push to the base branch.
@@ -251,3 +251,5 @@ Only the user can try it against a real Docker image and GitHub. Without that, t
 - 2026-12-30 — TO DO → READY: plan complete
 - 2026-12-30 — plan amended inline: the applicability gate found nothing blocking; its 9 non-blocking findings corrected the sandbox and child handling, error splitting, `foreignLock`, tests, docs list and pre-push check
 - 2026-12-30 — READY → IN DEVELOPMENT: picked up, branch feat/T-170-run-check
+- 2026-12-30 — plan amended inline: the remote's skill is checked for the local agent, so it is also reported beside a broken remote configuration; the progress note goes to stderr, because it is none of the four kinds of line
+- 2026-12-30 — IN DEVELOPMENT → IN REVIEW: acceptance green
