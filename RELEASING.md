@@ -115,8 +115,15 @@ and npm packages each time.
   action's repository is not the one locked before; find out why before merging.
 - **goreleaser.** Dependabot does not track it. By hand, bump `version:` to the same release, at least 7
   days old, in both [`ci.yml`](.github/workflows/ci.yml) and
-  [`release.yml`](.github/workflows/release.yml). `actionlint` in `ci.yml` and `cloudsmith-cli` in
-  `release.yml` are pinned and bumped by hand in the same way.
+  [`release.yml`](.github/workflows/release.yml). `actionlint` in `ci.yml`, `cloudsmith-cli` in
+  `release.yml` and `govulncheck` in `vulnerability-check.yml` are pinned and bumped by hand in the same
+  way.
+- **Go.** Dependabot does not track the `go` line in [`go.mod`](go.mod), which sets the Go version for CI and
+  releases. The [`vulnerability-check`](.github/workflows/vulnerability-check.yml) workflow scans `main` every
+  week and fails when pickle calls code with a known vulnerability. If the problem is in the standard
+  library, raise the `go` line to the patch release that fixes it, then cut a release, because users get
+  the fix only from new binaries. Do not wait the usual 7 days. If the problem is in a module, update that
+  module instead.
 
 ## Validating locally (no publish)
 

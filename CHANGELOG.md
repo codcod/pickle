@@ -13,6 +13,12 @@ may change in any release.
 
 ## [Unreleased]
 
+### Security
+
+- Release binaries are built with Go 1.26.12 instead of 1.26.0, which brings the security fixes made to Go's
+  standard library since February 2026. Installing with `go install` or building from source now needs
+  that version; an older Go downloads a new enough one by default (T-168).
+
 ## [1.6.2] - 2026-12-30
 
 ### Changed
