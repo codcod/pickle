@@ -185,7 +185,28 @@ nothing. Add to `CHANGELOG.md` under `[Unreleased]`, in a new `### Fixed` sectio
 
 ## Review
 
-<!-- empty until IN REVIEW -->
+Reviewed 2026-12-30 at 5f051b8. **Verdict: clean, no blocking findings.**
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F1 | non-blocking | spec-unclear | fixed inline | The README opening said "because `install` laid down…", but task 1 had removed the `pickle install` it referred to | `README.md:9-13` at 5f051b8; raised by the delegated reviewer and the readability pass | done: "`pickle install` laid down" |
+| F2 | non-blocking | spec-unclear | fixed inline | The README's "Or run `pickle install -i`" no longer followed the commands it is an alternative to; the new "refuses to switch" sentence stood between them | `README.md` § "Install" at 5f051b8; raised by the readability pass | done: that sentence now comes after the `-i` paragraph, whose text is unchanged (decision 4) |
+
+Dispositions: 2 fixed inline (F1, F2), 0 noted, 0 folded, 0 new tickets.
+cost: estimated S, actual S
+
+- [x] Reviewer independence (step 0): delegated to a fresh sub-agent with the fixed prompt, because this session wrote the branch. Its one finding was checked by hand and kept (F1); none discarded
+- [x] In-tree stale-branch check (step 0a): branch rebased on `main`, then `pickle doctor` gave 0 errors, 0 warnings
+- [x] Implementation audit: tasks 1 and 2 done, decisions 1 to 4 honoured. Acceptance test, `just build`, `just test`, `just lint` and `just docs-check` pass, by the reviewer. After the inline fixes, the text checks and all four commands were run again and pass
+- [x] Correctness hunt (step 3): host code-review tool at level low, run by the top-level session, no findings, none discarded. Angle 7 run separately by the delegated reviewer, no findings
+- [x] Consistency audit (step 4): the new text agrees with the skill's § "Install & register", rules §0 and the manual
+- [x] Documentation audit (step 4a): README, skill and changelog are the change; the manual already shows both cases; docs build passes
+- [x] Docs-readability pass (step 4b): fresh sub-agent, worktree clean and HEAD unmoved after it. 6 suggestions, all quotes found in the files. 4 applied as wording; 2 lay outside the diff but were caused by it, and became F1 and F2
+- [x] Findings recorded with severity, class and disposition (step 5)
+- [x] Ticket moved to `6-done/` (step 6)
+- [x] Governing documents (step 7): none made false by this branch. `DESIGN.md` was already behind on plain install; closed in the Description
+- [x] Impact sweep (step 8): no open ticket names T-159 or relies on the replaced text
+- [ ] Commit message and pull request approval (step 9): presented to the user
 
 ## History
 
@@ -195,3 +216,4 @@ nothing. Add to `CHANGELOG.md` under `[Unreleased]`, in a new `### Fixed` sectio
 - 2026-12-30 — plan amended inline: Outcome and changelog wording narrowed, since the skill only reaches an agent once brine is installed somewhere it can read (applicability gate, non-blocking); its second finding, that only umbrella → in-tree is refused outright, noted and closed because neither direction switches
 - 2026-12-30 — READY → IN DEVELOPMENT: picked up; applicability gate found nothing blocking
 - 2026-12-30 — IN DEVELOPMENT → IN REVIEW: acceptance green
+- 2026-12-30 — IN REVIEW → DONE: review clean; 2 fixed inline, 0 new tickets
