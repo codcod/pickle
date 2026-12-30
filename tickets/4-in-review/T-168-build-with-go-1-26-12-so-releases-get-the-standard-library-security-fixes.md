@@ -240,3 +240,4 @@ Scan results depend on the day: if step 2 reports something published after 2026
 - 2026-12-30 — TO DO → READY: plan complete; user chose a weekly govulncheck workflow and a 1.6.3 release after the merge
 - 2026-12-30 — plan amended inline: acceptance step 3 now checks the scan's own output, because `go run` exits 1 for any failure (applicability audit A1). A2 noted: push `main` before the feature branch. A3 noted: GitHub disables schedules in a public repository after 60 days without activity
 - 2026-12-30 — READY → IN DEVELOPMENT: picked up, branch feat/T-168-build-with-go-1-26-12; applicability audit: 0 blocking, 1 fixed inline, 2 noted
+- 2026-12-30 — IN DEVELOPMENT → IN REVIEW: acceptance green with Go 1.26.12, full test suite included
