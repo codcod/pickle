@@ -18,6 +18,12 @@ may change in any release.
 - `pickle install -i` (or `--interactive`) asks for the layout and settings, shows the resulting commands
   and runs them once you confirm. Without `-i`, `pickle install` still never asks anything (T-160).
 
+### Fixed
+
+- The README and the brine skill no longer give plain `pickle install` as the command for every project. For
+  a project in one repository they now give `pickle install --in-tree`, and the skill tells the agent to ask
+  which case applies if you haven't said (T-159).
+
 ## [1.6.3] - 2026-12-30
 
 ### Security

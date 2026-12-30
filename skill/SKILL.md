@@ -42,8 +42,10 @@ hand-written planning prose lives in `tickets/NOTES.md` (created by `pickle inst
 
 ## When to use
 
-- **"Install / scaffold brine"** → run `pickle install` (then `pickle project add`
-  for further children); see *Install & register*.
+- **"Install / scaffold brine"** → for one repository, run `pickle install --in-tree`; for
+  several, run `pickle install` in the directory that will hold the board, then
+  `pickle project add <name> <path>` for each repository. If the user has not said which, ask
+  before installing: a later install refuses to switch the layout. See *Install & register*.
 - **"Make it a ticket" / "file a ticket"** → *Procedure: make it a ticket*.
 - **"Refine ticket T-NNN" / "make it ready"** → *Procedure: refine a ticket*.
 - **"Implement ticket T-NNN"** → *Procedure: implement a ticket*.
