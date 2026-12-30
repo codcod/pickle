@@ -198,3 +198,4 @@ section in Task 4. Deliberately no `CHANGELOG.md` entry, as for T-088.
 - 2026-12-30 — TO DO → READY: plan complete; lockfile and repository-setting enforcement confirmed by the user
 - 2026-12-30 — plan amended inline: `ci` runs on the PR, not on a branch push, and RELEASING.md states that security updates depend on a repository setting (both from the pickup applicability audit)
 - 2026-12-30 — READY → IN DEVELOPMENT: picked up, branch feat/T-167-delay-dependency-updates
+- 2026-12-30 — IN DEVELOPMENT → IN REVIEW: acceptance green
