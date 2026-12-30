@@ -266,3 +266,6 @@ Verdict: no blocking findings.
 - 2026-12-30 — READY → IN DEVELOPMENT: picked up, branch feat/T-168-build-with-go-1-26-12; applicability audit: 0 blocking, 1 fixed inline, 2 noted
 - 2026-12-30 — IN DEVELOPMENT → IN REVIEW: acceptance green with Go 1.26.12, full test suite included
 - 2026-12-30 — IN REVIEW → DONE: review clean; 4 non-blocking (1 fixed inline, 3 noted); not yet pushed
+- 2026-12-30 — review follow-up: the user approved the three remaining readability suggestions; applied before the push, `just docs-check` green, all five PR checks passed
+- 2026-12-30 — merged to main (PR #128, 3e45315, https://github.com/codcod/pickle/commit/3e45315)
+- 2026-12-30 — first `vulnerability-check` run on `main`, started by hand: passed with Go 1.26.12, no vulnerabilities (https://github.com/codcod/pickle/actions/runs/52759439659). Still open: the 1.6.3 release (decision 5)
