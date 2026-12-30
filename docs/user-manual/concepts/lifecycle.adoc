@@ -242,7 +242,8 @@ next, and which tickets wait for you (<<cmd-run>>).
 A trigger without the word takes an unattended ticket over: the agent first sets
 it to `regular`.
 
-To have `pickle` run the phases for you, see <<running-the-loop>>.
+To have `pickle` run the phases for you, see <<running-the-loop>>. <<switch-to-unattended>> has the
+steps for a project that already uses pickle.
 
 [#holds]
 === Holds
