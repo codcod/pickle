@@ -104,7 +104,12 @@ anything.
 
 === Re-running install
 
-`pickle install` never rewrites an existing `pickle.toml`. Re-running it with no
+In an existing `pickle.toml`, `pickle install` changes only the `payload_version`
+line, so that it names the payload just installed. If it cannot edit that line
+safely (see <<configuration>>), it exits `1` before writing anything and tells
+you to set the version by hand.
+
+Re-running `pickle install` with no
 layout or child flags re-attaches to the config as it stands, refreshing the
 payload and marker blocks, and notes the layout and child count it kept. A flag
 the existing config contradicts is refused instead of silently dropped:
@@ -185,7 +190,10 @@ is unchanged. Only a host that can do neither records a conscious skip.
 *Per-project* (never writes to `~/` or outside the root), *idempotent, and
 safe to re-run*: the marker block is refreshed in place, `{skill-dir}/` is
 replaced wholesale (see <<skill-dir-labels>> below), and instance data
-(`BOARD.md`, `NOTES.md`, tickets, `pickle.toml`) is preserved once present.
+(`BOARD.md`, `NOTES.md`, tickets, `pickle.toml`) is preserved once present,
+apart from the `payload_version` line in `pickle.toml`. If `.claude/skills/brine`
+is a copy pickle made, a re-run refreshes it even when `--agent` leaves out
+`claude`.
 After installing, a post-install `board audit` self-check must
 pass. An existing `{skill-dir}` *symlink* (a dev/self-host
 link) is left untouched.
@@ -416,11 +424,15 @@ Verifies install integrity and exits non-zero on any error. It checks that:
 
 * `pickle.toml` parses;
 * the skill directory `{skill-dir}/` resolves to a directory
-  that contains `SKILL.md` and `resources/tickets-README.md`. `doctor` does not
-  check the other payload files;
+  that contains `SKILL.md` and `resources/tickets-README.md`. When
+  `payload_version` equals the binary's version, the whole directory is also
+  compared with the copy in the binary. If they differ, one *warning* names
+  every changed, missing or extra file and points at `pickle upgrade`. A self-host symlink is
+  not compared;
 * the `.claude/skills/brine` view (when present) is a symlink that is not
   broken, or pickle's own copy, marked by a `.pickle-copy` file (written
-  where symlinks are unavailable). Any other directory there is an error, and
+  where symlinks are unavailable). `doctor` does not compare the files in that
+  copy. Any other directory there is an error, and
   pickle never deletes it. A plain file holding the link's target, which git writes for a
   committed symlink under `core.symlinks=false`, is an error that names
   `pickle upgrade`; the same placeholder at `CLAUDE.md` is a warning;
@@ -483,7 +495,9 @@ Verifies install integrity and exits non-zero on any error. It checks that:
   warning points at `pickle upgrade`; if `upgrade` would refuse (see
   <<configuration>>), the warning gives that reason and tells you to edit
   `payload_version` by hand instead — it never sends you to a command that
-  cannot succeed. When `{skill-dir}` is a self-host symlink
+  cannot succeed. Either way, the warning adds that you can update pickle
+  instead. Do that when this binary is the older one, because `upgrade` would
+  then replace the skill with an older version. When `{skill-dir}` is a self-host symlink
   (a dev checkout pointing straight at the payload source, not an installed
   copy), this comparison is skipped entirely — there is nothing to
   compare — and the skip is reported as a passed line under `--verbose`,

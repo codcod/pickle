@@ -31,8 +31,11 @@ Existing files are rewritten only in the cases below:
   one it is. The `layout` back-fill is narrower — it only ever inserts the
   line, never rewrites an existing one — and confirms the insert by re-reading
   the file afterward rather than refusing beforehand.
-* *`install`* writes `pickle.toml` only when it does not yet exist; on an
-  existing file it reports `= pickle.toml (exists)` and leaves it alone.
+* *`install`* writes `pickle.toml` when it does not yet exist. In an existing
+  file it changes only the `payload_version` line, with the same edit as
+  `upgrade`. It checks that the edit is possible before it writes anything
+  else. When the version already matches, it reports `= pickle.toml (exists)`
+  and leaves the file alone.
 
 Hand-edits are always preserved on load.
 

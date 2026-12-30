@@ -23,6 +23,12 @@ may change in any release.
 - The README and the brine skill no longer give plain `pickle install` as the command for every project. For
   a project in one repository they now give `pickle install --in-tree`, and the skill tells the agent to ask
   which case applies if you haven't said (T-159).
+- Re-running `pickle install` over an existing `pickle.toml` now updates its `payload_version` line to match
+  the skill files it installs; before, the old version stayed. Nothing else in the file changes, and if
+  install cannot edit that line it stops before writing anything (T-161).
+- `pickle doctor` now compares the installed skill files with the ones in the binary when the versions match,
+  and names each changed, missing or extra file. When the versions differ, it also suggests updating pickle,
+  in case your copy is the older one (T-161).
 
 ## [1.6.3] - 2026-12-30
 

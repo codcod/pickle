@@ -5,7 +5,8 @@
 // outside root), idempotent, and safe to re-run: the marker blocks are
 // refreshed in place, the skill payload is replaced wholesale (T-120 — see
 // copyPayload), and instance data (BOARD.md, tickets, pickle.toml) is
-// preserved once present.
+// preserved once present, apart from pickle.toml's payload_version line, which
+// always names the payload just written (T-161).
 package install
 
 import (
@@ -221,7 +222,8 @@ func (r *Result) removed(f string) { r.Removed = append(r.Removed, f) }
 func (r *Result) note(n string)    { r.Notes = append(r.Notes, n) }
 
 // Run performs the install into root using the embedded payload FS (rooted at
-// the binary's "skill" tree) and payloadVersion (stamped into pickle.toml).
+// the binary's "skill" tree) and payloadVersion (stamped into pickle.toml, an
+// existing one included).
 func Run(payload fs.FS, root, payloadVersion string, opts Options) (Result, error) {
 	var res Result
 	// A project name is only required when a child is actually being
@@ -234,7 +236,7 @@ func Run(payload fs.FS, root, payloadVersion string, opts Options) (Result, erro
 	}
 	// Before anything is written (T-148 decision 3): a refused install leaves
 	// the tree byte-identical.
-	if err := checkExistingConfig(root, opts, &res); err != nil {
+	if err := checkExistingConfig(root, payloadVersion, opts, &res); err != nil {
 		return res, err
 	}
 	// A bad --ticket-prefix is refused here too, not in writeConfig after the
@@ -296,6 +298,11 @@ func Run(payload fs.FS, root, payloadVersion string, opts Options) (Result, erro
 				return res, err
 			}
 		}
+	} else if IsClaudeViewCopy(root) || claudeRefreshKilled(root) {
+		// Not asked for, but a stale copy must not outlive the stamp below.
+		if err := ensureClaudeView(root, &res); err != nil {
+			return res, err
+		}
 	}
 	if opts.Agents.Opencode {
 		if err := installOpencode(payload, root, &res); err != nil {
@@ -307,26 +314,41 @@ func Run(payload fs.FS, root, payloadVersion string, opts Options) (Result, erro
 			return res, err
 		}
 	}
+	// Last, as in Upgrade: a run that fails halfway keeps the old version on
+	// record, so doctor still warns.
+	if cfg.PayloadVersion != payloadVersion {
+		if err := stampVersion(cfg.Path(), payloadVersion, config.SetPayloadVersionInPlace, &res); err != nil {
+			return res, err
+		}
+	}
 	return res, nil
 }
 
 // ErrConfigMismatch is returned by Run when an existing pickle.toml contradicts
-// what the install flags state (T-148). Install never rewrites an existing
-// config, so silently keeping it would drop the flags.
+// what the install flags state (T-148). Install changes nothing but the
+// payload_version line of an existing config, so silently keeping the rest
+// would drop the flags.
 var ErrConfigMismatch = errors.New("existing pickle.toml contradicts the install flags")
 
 // checkExistingConfig refuses an install whose flags state something an
 // existing pickle.toml contradicts (T-148 decision 2): --in-tree over a
 // non-in-tree layout, a child not registered at the given path, or a child
 // command differing from the registered one. Flags that state nothing never
-// mismatch; with no layout/child flag at all, it only notes what is kept.
-func checkExistingConfig(root string, opts Options, res *Result) error {
+// mismatch; with no layout/child flag at all, it only notes what is kept. It
+// also refuses, as upgrade does, a payload_version line Run could not stamp at
+// the end (T-161 decision 3).
+func checkExistingConfig(root, payloadVersion string, opts Options, res *Result) error {
 	cfg, err := config.Load(filepath.Join(root, config.FileName))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		return err
+	}
+	if cfg.PayloadVersion != payloadVersion {
+		if err := config.PayloadVersionStampable(cfg.Path(), payloadVersion); err != nil {
+			return err
+		}
 	}
 	if !opts.InTree && opts.ProjectPath == "" {
 		res.note(fmt.Sprintf("%s exists: keeping layout %q with %d registered child(ren); install flags never change an existing config",
@@ -372,7 +394,7 @@ func checkExistingConfig(root string, opts Options, res *Result) error {
 	if len(bad) == 0 {
 		return nil
 	}
-	return fmt.Errorf("%w:\n  - %s\ninstall never rewrites an existing %s. To start over: pickle uninstall --purge, then re-run install; to register a further child: pickle project add",
+	return fmt.Errorf("%w:\n  - %s\ninstall never changes these settings in an existing %s. To start over: pickle uninstall --purge, then re-run install; to register a further child: pickle project add",
 		ErrConfigMismatch, strings.Join(bad, "\n  - "), config.FileName)
 }
 
@@ -526,9 +548,9 @@ func sweepLegacySkill(root string, dryRun bool, res *Result) (legacySweep, error
 // payload_version with the real config.SetPayloadVersionInPlace everywhere;
 // StampPayloadVersion exists only so a test can substitute a write that
 // reports success without actually changing the file, exercising the
-// verifyStampedVersion re-read Upgrade performs immediately after (T-013
+// verifyStampedVersion re-read stampVersion performs immediately after (T-013
 // item 8, R9 finding 1: that re-read was 100% unit-tested but 0% bound —
-// deleting its call site inside Upgrade failed no test before this seam
+// deleting its call site failed no test before this seam
 // existed). Production code never sets this field.
 type UpgradeOptions struct {
 	StampPayloadVersion func(path, want string) error
@@ -671,19 +693,27 @@ func Upgrade(payload fs.FS, root, payloadVersion string, opts ...UpgradeOptions)
 		}
 		return res, nil
 	}
-	// Edit the one line rather than re-rendering: pickle.toml is the user's
-	// file, and upgrade has no business touching their comments.
-	if err := stampWrite(cfg.Path(), payloadVersion); err != nil {
+	if err := stampVersion(cfg.Path(), payloadVersion, stampWrite, &res); err != nil {
 		return res, err
+	}
+	return res, nil
+}
+
+// stampVersion records version in the pickle.toml at path, using write. It
+// edits the one line rather than re-rendering: pickle.toml is the user's file,
+// and neither install nor upgrade has any business touching their comments.
+func stampVersion(path, version string, write func(path, version string) error, res *Result) error {
+	if err := write(path, version); err != nil {
+		return err
 	}
 	// Report the stamp only once it is confirmed on disk. A successful write is
 	// not the same as an achieved effect, and a version this command claims to
 	// have set but did not would stay wrong on every later run.
-	if err := verifyStampedVersion(cfg.Path(), payloadVersion); err != nil {
-		return res, err
+	if err := verifyStampedVersion(path, version); err != nil {
+		return err
 	}
-	res.created(config.FileName + " (payload_version -> " + payloadVersion + ")")
-	return res, nil
+	res.created(config.FileName + " (payload_version -> " + version + ")")
+	return nil
 }
 
 // verifyStampedVersion re-reads the config and confirms it now carries want.
@@ -1080,86 +1110,88 @@ func uninstallMarkerFile(path string, opts UninstallOptions, res *Result) error 
 	return stripMarker(path, res)
 }
 
-// skillPayloadDiffers reports whether dst already exists and, if so, whether
-// replacing it wholesale — the wipe-then-recopy every caller performs
-// unconditionally — would change anything observable on disk (T-120 decision
-// 1): file contents, but also entry *type* (a payload file swapped for a
-// symlink, or a file sitting where a payload directory belongs, or vice
-// versa) and directory presence, since a stale directory the payload does not
-// ship is exactly what the wipe removes. It performs no writes, which is what
-// lets Upgrade call it before its wipe-then-copy sweep (T-013 item 8's
-// mechanism constraint): a presence check made *after* that sweep would
-// always see an absent dst and report every upgrade as a fresh create,
-// masking a byte-identical no-op upgrade as if it had changed the tree.
+// SkillDrift lists where an installed skill directory differs from the payload,
+// as slash-separated paths relative to it; a directory ends in "/". A missing or
+// extra directory is listed once, without its contents.
+type SkillDrift struct{ Changed, Missing, Extra []string }
+
+// Any reports whether there is any difference at all.
+func (d SkillDrift) Any() bool {
+	return len(d.Changed)+len(d.Missing)+len(d.Extra) > 0
+}
+
+// CompareSkill reports whether root's skill directory exists and, if so, what
+// replacing it wholesale — the wipe-then-recopy install and upgrade perform
+// unconditionally — would change on disk (T-120 decision 1): file contents,
+// but also entry *type* (a payload file swapped for a symlink, or a file where
+// a payload directory belongs, or vice versa) and directory presence. It
+// writes nothing. copyPayload picks its label from the answer and doctor names
+// the paths (T-161), so doctor warns exactly when upgrade would change
+// something.
 //
 // Two things are deliberately not compared. Permission bits: writeSkillPayload
 // creates every entry at 0o644/0o755 *before* umask, so there is no stable
 // mode to compare against — asserting one would report a difference forever
-// on a machine with a stricter umask. Mtimes: both callers wipe and rewrite
-// unconditionally regardless of what this reports, so a run labelled
-// "current" still changes them; that is the one documented exception to what
-// "current" means (see the user manual).
-func skillPayloadDiffers(payload fs.FS, dst string) (existed, changed bool, err error) {
+// on a machine with a stricter umask. Mtimes: the wipe and rewrite happen
+// whatever this reports, so a run labelled "current" still changes them; that
+// is the one documented exception to what "current" means (see the user
+// manual).
+//
+// An entry on disk that cannot be read is Changed, never an error (T-013
+// review, B4): this runs before the wipe, so an error escaping here would
+// abort the whole upgrade over an entry the wipe is about to remove. err is
+// only ever a problem with the embedded payload.
+func CompareSkill(payload fs.FS, root string) (existed bool, drift SkillDrift, err error) {
+	dst := filepath.Join(root, filepath.FromSlash(SkillDir))
 	info, statErr := os.Lstat(dst)
-	switch {
-	case statErr == nil:
-		if !info.IsDir() {
-			// A non-dir at dst (broken entry, foreign file) isn't comparable;
-			// treat it like something that will change once overwritten.
-			return true, true, nil
-		}
-	case os.IsNotExist(statErr):
-		return false, true, nil
-	default:
-		// Same rule as the walks below (B4): an advisory probe must not decide
-		// the command's fate. Treat an unreadable dst as present-and-differing
-		// so the caller wipes and re-copies as usual — if the tree really is
-		// unusable, the failure then surfaces from RemoveAll, which reports it
-		// against the operation the user asked for.
-		return true, true, nil
+	if os.IsNotExist(statErr) {
+		return false, drift, nil
+	}
+	if statErr != nil || !info.IsDir() {
+		// Unreadable, or not a directory: nothing to compare inside it. If the
+		// tree really is unusable, RemoveAll reports that against the operation
+		// the user asked for.
+		drift.Changed = append(drift.Changed, "./")
+		return true, drift, nil
 	}
 
 	sub, err := fs.Sub(payload, "skill")
 	if err != nil {
-		return true, false, fmt.Errorf("locate embedded skill: %w", err)
+		return true, drift, fmt.Errorf("locate embedded skill: %w", err)
 	}
 
-	// seen is keyed by the slash-separated path relative to the payload root,
-	// exactly as fs.WalkDir names it — including "." itself, the root entry,
-	// so the disk walk below never reports dst as stale against its own
-	// payload counterpart. Every entry (files *and* directories) is recorded,
-	// which is what lets the disk walk see a stale directory (finding 3).
-	seen := map[string]bool{}
+	// shipped holds every payload entry, "." included, and whether it is a
+	// directory, so the disk walk below can tell what does not belong.
+	shipped := map[string]bool{}
 	err = fs.WalkDir(sub, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		seen[p] = true
-		if changed {
-			// A difference is already established and the caller returns on it
-			// before seen is ever consulted, so there is nothing left to learn.
-			return fs.SkipAll
+		shipped[p] = d.IsDir()
+		if p == "." {
+			return nil // dst itself — already confirmed to be a directory
 		}
 		target := filepath.Join(dst, filepath.FromSlash(p))
+		// Lstat, so entry type comes before contents: a symlink is a change
+		// whatever the bytes behind it read back as.
+		ti, statErr := os.Lstat(target)
 		if d.IsDir() {
-			if p == "." {
-				// dst itself — already confirmed to be a real directory above.
+			switch {
+			case os.IsNotExist(statErr):
+				drift.Missing = append(drift.Missing, p+"/")
+			case statErr != nil || !ti.IsDir():
+				drift.Changed = append(drift.Changed, p+"/")
+			default:
 				return nil
 			}
-			// Missing, or a file/symlink sitting where a payload directory
-			// belongs, is a change the wipe would repair (finding 3).
-			ti, statErr := os.Lstat(target)
-			if statErr != nil || !ti.IsDir() {
-				changed = true
-			}
+			return fs.SkipDir
+		}
+		if os.IsNotExist(statErr) {
+			drift.Missing = append(drift.Missing, p)
 			return nil
 		}
-		// Entry type before contents (decision 5): anything other than a
-		// regular file — missing, a symlink, a directory — is a change,
-		// whatever bytes following the link might read back as.
-		ti, statErr := os.Lstat(target)
 		if statErr != nil || !ti.Mode().IsRegular() {
-			changed = true
+			drift.Changed = append(drift.Changed, p)
 			return nil
 		}
 		data, err := fs.ReadFile(sub, p)
@@ -1168,57 +1200,45 @@ func skillPayloadDiffers(payload fs.FS, dst string) (existed, changed bool, err 
 		}
 		cur, readErr := os.ReadFile(target)
 		if readErr != nil || !bytes.Equal(cur, data) {
-			changed = true
+			drift.Changed = append(drift.Changed, p)
 		}
 		return nil
 	})
 	if err != nil {
-		return true, false, err
-	}
-	if changed {
-		return true, true, nil
+		return true, drift, err
 	}
 
-	// An entry present on disk but absent from the new payload is also a
-	// change: it's stale, dropped from (or never part of) the upstream skill
-	// tree — directories included, which is finding (3): a stale directory
-	// used to be invisible here because this walk skipped directories
-	// entirely, so it never recorded one as stale.
-	//
-	// Every failure below degrades to changed = true rather than propagating.
-	// This comparison is **advisory** — it chooses a label and nothing else —
-	// and it runs before the wipe, so an error escaping here aborts the whole
-	// upgrade: markers, scaffolds, hooks and the payload_version stamp would
-	// all be skipped because a directory could not be read. An unreadable
-	// entry is exactly what the wipe-and-recopy that follows is for, and it
-	// removed such a directory fine before this comparison existed. The first
-	// walk above already degrades an unreadable *file* the same way; this is
-	// the sibling case it was inconsistent with (T-013 review, B4).
-	if walkErr := filepath.WalkDir(dst, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			changed = true
-			return fs.SkipAll
+	// The callback never returns a real error, so neither does the walk.
+	_ = filepath.WalkDir(dst, func(p string, d fs.DirEntry, err error) error {
+		rel, _ := filepath.Rel(dst, p) // p is always under dst
+		rel = filepath.ToSlash(rel)
+		if err != nil { // a shipped directory that cannot be listed
+			drift.Changed = append(drift.Changed, rel+"/")
+			return nil
 		}
-		rel, relErr := filepath.Rel(dst, p)
-		if relErr != nil {
-			changed = true
-			return fs.SkipAll
+		shippedDir, ok := shipped[rel]
+		if !d.IsDir() {
+			if !ok {
+				drift.Extra = append(drift.Extra, rel)
+			}
+			return nil
 		}
-		if !seen[filepath.ToSlash(rel)] {
-			changed = true
+		if !ok {
+			drift.Extra = append(drift.Extra, rel+"/")
+		}
+		if !shippedDir { // extra, or already Changed: a file belongs here
+			return fs.SkipDir
 		}
 		return nil
-	}); walkErr != nil {
-		changed = true
-	}
-	return true, changed, nil
+	})
+	return true, drift, nil
 }
 
 // writeSkillPayload copies the embedded skill tree into dst, creating
 // directories as needed. It performs no comparison against what (if
 // anything) is already there — callers determine the created/refreshed/
-// current label via skillPayloadDiffers themselves, calling it before any
-// mutation of dst.
+// current label via CompareSkill themselves, calling it before any mutation
+// of dst.
 func writeSkillPayload(payload fs.FS, dst string) error {
 	sub, err := fs.Sub(payload, "skill")
 	if err != nil {
@@ -1257,9 +1277,9 @@ func writeSkillPayload(payload fs.FS, dst string) error {
 // not an optimisation to skip when the bytes happen to match, it is what
 // removes files the new payload dropped and repairs a tampered tree — a
 // stale directory, a payload entry swapped for a symlink, a file left where a
-// directory belongs. skillPayloadDiffers now sees all of that (T-120), but
+// directory belongs. CompareSkill now sees all of that (T-120), but
 // the wipe would still run unconditionally even if it did not: the captured
-// (existed, changed) decides the label only, never whether the write
+// (existed, drift) decides the label only, never whether the write
 // happens. Both Run and Upgrade call this one function for the real-directory
 // case, so the two commands cannot drift in either the wording or the
 // behaviour (decision 4, T-013 review N6) — Upgrade's symlink branches call
@@ -1273,7 +1293,7 @@ func copyPayload(payload fs.FS, root string, res *Result) error {
 		res.skipped(SkillDir + " (existing symlink)")
 		return nil
 	}
-	existed, changed, err := skillPayloadDiffers(payload, dst)
+	existed, drift, err := CompareSkill(payload, root)
 	if err != nil {
 		return err
 	}
@@ -1283,7 +1303,7 @@ func copyPayload(payload fs.FS, root string, res *Result) error {
 	if err := writeSkillPayload(payload, dst); err != nil {
 		return fmt.Errorf("copy payload: %w", err)
 	}
-	res.labelSkillDir(existed, changed)
+	res.labelSkillDir(existed, drift.Any())
 	return nil
 }
 
@@ -1372,12 +1392,16 @@ func writeTicketsReadme(root string, res *Result) error {
 
 // writeConfig writes pickle.toml with the first child registered — only if absent.
 // It returns a config to render the marker block from (loaded from disk when the
-// file already existed).
+// file already existed). An existing file at another version is left for Run to
+// stamp and report.
 func writeConfig(root, payloadVersion string, opts Options, res *Result) (*config.Config, error) {
 	dst := filepath.Join(root, config.FileName)
 	if _, err := os.Stat(dst); err == nil {
-		res.skipped(config.FileName + " (exists)")
-		return config.Load(dst)
+		cfg, err := config.Load(dst)
+		if err == nil && cfg.PayloadVersion == payloadVersion {
+			res.skipped(config.FileName + " (exists)")
+		}
+		return cfg, err
 	}
 	layout := config.LayoutUmbrella
 	if opts.InTree {
@@ -1537,6 +1561,15 @@ func writeClaudeViewCopy(root, link string) error {
 // leftover from a killed run is never picked up as a second skill.
 func claudeViewScratch(root, kind string) string {
 	return filepath.Join(root, ".claude", ".brine.pickle-"+kind)
+}
+
+// claudeRefreshKilled reports whether a refresh of pickle's copy stopped
+// between moving the old one aside and landing the new one. Anything now at the
+// view path, or a parent that leads outside root, is not pickle's to touch.
+func claudeRefreshKilled(root string) bool {
+	return exists(claudeViewScratch(root, "old")) &&
+		!exists(filepath.Join(root, filepath.FromSlash(ClaudeSkillLink))) &&
+		claudeViewParentInRoot(root)
 }
 
 func exists(path string) bool {
