@@ -289,9 +289,9 @@ Reviewed 2026-12-30 at e15a9e4. **Verdict: rework, two blocking findings (F1, F2
 |---|---|---|---|---|---|---|
 | F1 | blocking | correctness | — | The new `doctor` warning prints names of extra skill entries raw, so a file name from a cloned repository can forge an output line or send escape codes to the terminal | Reproduced: `touch "$K/$(printf 'a\nERROR: forged\033[31mred')"`, then `doctor` prints a line starting `ERROR: forged` and a raw escape code | `checkSkillDrift` in `internal/doctor/doctor.go`: quote a name that holds unprintable characters |
 | F2 | blocking | correctness | — | If install is killed while it swaps the Claude copy, the next install without `claude` in `--agent` finds no view, skips the refresh and stamps the new version. The view stays missing and `doctor` reports nothing | Reproduced: with the copy parked at `.claude/.brine.pickle-old` and no view, `install --in-tree --agent opencode` leaves both as they are; `doctor` gives 0 errors, 0 warnings. `Upgrade` checks for the parked copy, `Run` does not | `Run` in `internal/install/install.go`: use the same check as `Upgrade` |
-| F3 | non-blocking | design | fixed inline | `return res, stampVersion(…, &res)` relied on an evaluation order the Go spec leaves open | `Run` and `Upgrade` at e15a9e4; no wrong output seen | done in 601cb91: two statements |
-| F4 | non-blocking | test-gap | fixed inline | No test covered decision 2, that the stamp is written last | Moving the stamp earlier in `Run` failed no test | done in 601cb91: `TestRunStampsLast` |
-| F5 | non-blocking | stale-xref | fixed inline | The `config.go` package comment still said install only ever writes `pickle.toml` when it does not exist | `internal/config/config.go:12-14` at e15a9e4 | done in 601cb91 |
+| F3 | non-blocking | design | fixed inline | `return res, stampVersion(…, &res)` relied on an evaluation order the Go spec leaves open | `Run` and `Upgrade` at e15a9e4; no wrong output seen | done in c43aac7: two statements |
+| F4 | non-blocking | test-gap | fixed inline | No test covered decision 2, that the stamp is written last | Moving the stamp earlier in `Run` failed no test | done in c43aac7: `TestRunStampsLast` |
+| F5 | non-blocking | stale-xref | fixed inline | The `config.go` package comment still said install only ever writes `pickle.toml` when it does not exist | `internal/config/config.go:12-14` at e15a9e4 | done in c43aac7 |
 | F6 | non-blocking | correctness | noted | With `core.autocrlf=true`, `doctor` lists every skill text file as changed, and the warning can return when git checks those files out again | Follows T-161 decision 5, settled at refinement: four such warnings exist today, and one `pickle upgrade` clears them all | none needed; a shipped `.gitattributes` would fix all five |
 
 Dispositions: 3 fixed inline (F3, F4, F5), 1 noted (F6), 0 folded, 0 new tickets. F1 and F2 are blocking and take none.
@@ -308,6 +308,15 @@ cost: estimated S, actual S
 - [x] Ticket moved to `5-rework/` (step 6)
 - [x] Governing documents (step 7): `DESIGN.md` § 9 updated by the branch
 - [ ] Impact sweep (step 8) and approval of the commit messages and pull request (step 9): wait for a clean re-review
+
+### Rework fix record — round 1 (commit 44abca1)
+
+- F1: `checkSkillDrift` quotes a name that holds unprintable characters. New case "unprintable name" in
+  `TestCheckSkillDrift`.
+- F2: `Run` also refreshes the view when only the parked copy is left, the check `Upgrade` uses.
+  `TestRunWithoutClaudeRefreshesExistingCopy` now covers it.
+- Acceptance test gives `ok1` to `ok8`; build, test, lint and docs-check pass.
+- Commit ids here are those after the branch was rebased on `main` for this re-review.
 
 ## History
 
