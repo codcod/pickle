@@ -38,6 +38,7 @@ Last updated: 2026-12-30
 
 | id | title | impact | complexity | cost | depends-on | family |
 |---|---|---|---|---|---|---|
+| T-170 | pickle run --check reports everything that still keeps the loop from starting | high | medium | M | [] |  |
 
 ## TO DO (impact order, per child)
 
@@ -49,7 +50,6 @@ Last updated: 2026-12-30
 | T-078 | draft rick Revise feedback in the browser for pasting into the agent TUI | medium | low | S | [T-077] | T-075 |
 | T-079 | amend rick artifacts in pickle serve: digest-CAS, atomic write, and a lifecycle-field guard | medium | high | L | [T-077] | T-075 |
 | T-171 | switch this project to unattended: a skill trigger that does the setup, and a manual that starts without the sandbox | medium-high | low-medium | S-M | [T-170] |  |
-| T-170 | pickle run --check reports everything that still keeps the loop from starting | medium-high | medium | M | [] |  |
 | T-156 | pickle run merges certified low-complexity tickets itself | medium-high | medium | M-L | [T-158] |  |
 | T-169 | trust only the snowball formula in the manual build, before Homebrew drops the trust bypass | low | low | S | [] |  |
 

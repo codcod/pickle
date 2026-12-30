@@ -1,0 +1,242 @@
+---
+id: T-170
+title: pickle run --check reports everything that still keeps the loop from starting
+project: pickle
+depends-on: []
+spawned-by: []
+impact: high
+complexity: medium
+cost: M
+---
+
+# T-170 — pickle run --check reports everything that still keeps the loop from starting
+
+## Outcome
+
+After this ships, `pickle run --check` lists everything that still keeps `pickle run` from working in a
+project, each with how to fix it, before anything is pushed or an agent session is paid for. It changes nothing in the
+repository.
+
+## Description
+
+Setting a project up for `pickle run` is trial and error, because no command says what is still missing.
+
+**What happens today (read in the code on 2026-12-30, not run).**
+
+- `pickle run` returns at the first problem, so each attempt shows one. `Run` in `internal/run/loop.go` checks
+  GitHub access, the configuration on the base branch, the skill and the sandbox's tools one after another.
+- It checks the sandbox only after it has taken the lock on the remote (`lockRemote`, then `checkTools`).
+- `pickle run --dry-run` checks the local `pickle.toml` (`run.Supported`) and the board. It does not look at `gh`, the
+  sandbox, the skill or what is pushed. The comment on `runRun` in `internal/cli/run.go` still says that "a project that
+  passes the preview is set up".
+- An outdated skill is not noticed. `Run` checks that the skill's `SKILL.md` exists on the base branch, not that the
+  skill has `resources/unattended.md`. The manual admits this ("`pickle run` does not check that").
+- Empty `build`, `test`, `lint` or `docs` commands are skipped silently, although certification relies on them.
+- The project's commands first run in the sandbox when a ticket is certified (`certify` in `internal/run/certify.go`). By
+  then, up to three agent sessions for that ticket were paid for. An image that lacks a tool is noticed only then.
+
+**Expected behaviour.**
+
+- `pickle run --check` runs every check it can and prints all results in one run, each failure with its fix. A check
+  that depends on a failed one is shown as not checked, not as passed.
+- It judges the files in the checkout first, so a setup can be fixed before anything is pushed. At the end, it makes the
+  same checks on the remote's base branch, which is what the loop reads, and says what still has to be pushed.
+- It covers what `pickle run` refuses today: the configuration, the board audit, GitHub access, the locks, the skill, and the
+  sandbox's tools and versions. It also covers push access to the base branch, and a sandbox that cannot use the two clones.
+- It warns about empty project commands, `rick = true`, `sandbox = ["env"]` and what `probe` finds.
+- Once those checks pass, it runs the project's commands in the sandbox, on the base branch as pushed.
+- It names what it cannot check: the agent's sign-in, and whether branch protection allows a direct push.
+- It exits with 1 when something would stop the loop, and with 0 when only warnings are left.
+- It starts no agent session, takes no lock on the remote and pushes nothing.
+- `pickle run` itself also refuses a skill without `resources/unattended.md`.
+- The error for a missing `sandbox` no longer offers `sandbox = ["env"]`, which means no isolation, as the way out.
+- The comment on `runRun` no longer claims that the preview proves the setup.
+
+**Impact is high** because the setup is what stands between a project and the loop, the main feature of the last releases.
+
+**Considered and rejected.** Extending `pickle doctor`: it works offline, on the installed files, while most of these
+checks need the network and the sandbox. Extending `--dry-run`: it is a quick look at the board. Checking only the
+remote, as the loop does: every attempt at a sandbox setting would have to be pushed first. A flag for the project's
+commands: it would be easy to miss, and the late failure is the expensive one.
+
+Related: T-171 (its trigger uses this command to tell when the setup is finished), T-155 (`--dry-run` and
+`Supported`), T-157 (the sandbox checks), T-158 (the GitHub checks), T-161 (`pickle doctor` compares the skill files).
+
+## Implementation Plan
+
+### 0. Feature branch (mandatory)
+
+```
+git checkout main && git pull --ff-only
+git checkout -b feat/T-170-run-check
+```
+
+Commit locally as you go. Do not push and do not open a merge request without the user's approval. Before pushing, run
+`git fetch origin main && git diff --name-only origin/main...HEAD | grep '^tickets/'`, which must print nothing.
+
+### Prerequisite gate (hard)
+
+None. The working tree is clean and `go test ./internal/run ./internal/cli` passes on `main`. No Docker, GitHub sign-in or
+token is needed: the tests use the stand-ins that `internal/run` already has.
+
+### Confirmed design decisions (do not deviate without asking)
+
+1. **It is a flag of `pickle run`, not a command of its own.** `--check` accepts `--timeout` and no other flag. Together
+   with any other flag it is a usage error, like `--dry-run`.
+2. **It checks the local files first and the remote last.** (user, 2026-12-30) The local `pickle.toml` decides which agent,
+   sandbox and commands are tried. The remote check answers only one question: what still has to be pushed.
+3. **The project's commands run last, without a flag of their own.** (user, 2026-12-30) They run only when nothing before
+   them failed. Something that only has to be pushed does not count as a failure here, because the remote check comes after
+   the commands. `--timeout` limits each command, 2 hours by default as for the loop.
+4. **It calls the loop's own functions.** `Run` and `--check` share `Supported`, `auditErr`, `open`, `checkGitHub`,
+   `lockLocal`, `identity`, `prepare`, `checkSkill`, `foreignLock`, `freshWork`, `checkTools`, `probe` and `tryCommands`. No
+   check is written twice. There is no table of checks that both walk through, because the order and the reaction differ. A
+   comment in `Run` says that a new startup check also belongs in `CheckSetup`.
+5. **`Supported` and `checkTools` report all their problems at once,** joined with `errors.Join`. `pickle run` and `--dry-run`
+   gain from this too.
+6. **It may create the loop's clones below `~/.pickle/run/`,** as `pickle run` would. It holds the local lock while it uses them.
+   When a loop is running on this machine, that is an error, and everything that needs the clones is not checked.
+7. **It takes no lock on the remote and pushes nothing.** Push access is tried with `git push --dry-run`. A lock that another loop holds
+   is an error, because `pickle run` would refuse to start.
+8. **There are four kinds of line, all on stdout:** `ok:`, `warning:`, `error:` and `not checked:`. The last line counts errors
+   and warnings. The exit code is 1 with at least one error and 0 otherwise.
+9. **An empty command is a warning, never an error.** Many projects have no `docs` command.
+10. **A skill without `resources/unattended.md` stops `pickle run`.** Its sessions would get a trigger that the skill does not
+    know. This is a new refusal, but such a project could not work before either.
+11. **It does not check the version of Git,** as `pickle run` does not either.
+
+### Tasks
+
+#### Task 1 — make the loop's startup checks reusable
+
+- `internal/run/run.go`, `Supported`: collect the problems and return `errors.Join(...)`. Without an `[unattended]` section, still
+  check the layout and the children, and skip the sandbox check. Shorten the message about a missing sandbox so that it
+  asks for the command that isolates the sessions and no longer mentions `sandbox = ["env"]`.
+- `internal/run/loop.go`: move the check for the skill out of `Run` into
+  `func checkSkill(root string, cfg *config.Config) error`. It looks for the agent's `SKILL.md` (fix: the agent's
+  `install` command) and then for `resources/unattended.md` beside it (fix: `pickle upgrade`). `Run` calls it for
+  `l.trusted` and keeps the prefix `on origin/<base>` and the advice to push. Add the comment of decision 4.
+- `internal/run/clone.go`: move the first half of `lockRemote`, up to the refusal, into
+  `func (l *loop) foreignLock() (id string, err error)`, which only reads. `lockRemote` calls it. `TakeOver` works as before.
+- `internal/run/session.go`, `checkTools`: try all three tools and join the errors. When a tool fails for exactly the same
+  reason as the one before, leave it out: with Docker stopped, one line is enough. Return at once when `ctx` is done.
+- `internal/run/certify.go`: split `func commandsOf(child config.Project) []string` out of `projectCommands`.
+
+#### Task 2 — `CheckSetup` in a new file `internal/run/setup.go`
+
+`func CheckSetup(ctx context.Context, o Options) (ok bool, err error)` prints each line to `o.Out` as soon as it is known,
+because the commands can take long. `err` is only for an interruption. A joined error becomes one `error:` line per problem.
+Every text goes through `OneLine`. The order:
+
+1. **Local files.** Load `pickle.toml` from `o.Root` (`config.ErrNoDirectory` becomes `errNestedChild`, as in `prepare`). Then
+   `Supported`, `auditErr` under `lock.WithShared`, and `checkSkill`. Without an `[unattended]` section, use an empty
+   `config.Unattended` from here on, so that the default agent applies and nothing dereferences nil. Warn about
+   empty commands in one line that names them, about `rick = true` (every ticket of that child would wait), and about a
+   sandbox that is exactly `["env"]`.
+2. **GitHub.** `open`, then `checkGitHub`. When `open` fails, everything from step 3 on is not checked.
+3. **Clones.** `lockLocal`, `identity`, `prepare`. Keep an error of `prepare` for step 7, unless it is a `gitError`: then
+   the clone is not current and everything after it is not checked. Afterwards set `l.cfg` to the local configuration.
+4. **Remote.** `foreignLock`, then `git push --dry-run origin HEAD:refs/heads/<base>` in the trusted clone.
+5. **Sandbox.** Only with a local configuration that names a sandbox: `freshWork(nil)`, `checkTools`, then `runCommand` with the
+   command `:`, which proves that the sandbox can read `{trusted}`, write `{work}` and start `sh`. Then `probe`, whose
+   warnings must reach stdout as `warning:` lines and count.
+6. **Project commands.** Only without an error so far: print that they run and how long each may take, then
+   `tryCommands(ctx, l.head, commandsOf(child))`. A failure names the command, the reason and the `tail` of its output.
+7. **What is pushed.** Only when step 1 found no error. Report the error kept from `prepare`, or else run `checkSkill` on the
+   trusted clone with the configuration of the remote. Then compare the two `pickle.toml` files, ignoring `\r`. Each
+   difference is an error that ends in "commit and push it".
+8. **What it cannot check.** Always two `not checked:` lines: the agent's sign-in in the sandbox, with `pickle run --max-tickets 1`
+   as the way to try it, and whether branch protection on GitHub allows a direct push to the base branch.
+
+#### Task 3 — the flag
+
+- `internal/cli/run.go`: add `--check`, the usage line and the usage error of decision 1. Use `projectRoot`, not `loadConfig`,
+  so that a broken `pickle.toml` is a finding and not the end. Share the `signal.NotifyContext` code with the loop. Correct the
+  comment on `runRun`: the preview shares only the refusals about the configuration and the board.
+- `internal/cli/cli.go`: add `run --check` to the help.
+- `internal/cli/completion.go`: add `--check` to the flags of `run`. `completion_test.go` fails without it.
+
+#### Task 4 — tests
+
+- The fixtures need the new file: `newProject` in `internal/run/loop_test.go` and `setUp` in `copilot_test.go` write
+  `resources/unattended.md` next to `SKILL.md`. Look for other places that write a `SKILL.md`.
+- New `internal/run/setup_test.go`, with `isolate` and `newProject`. After each case, `p.unlocked()` holds, the origin's `main`
+  has not moved, and no session has started. Cases:
+  - A complete setup: no `error:` line, `ok` is true, and the warning about `["env"]` is there.
+  - No `[unattended]` section and an outdated skill, both only local: both errors in one run, and the sandbox is not checked.
+  - `claude` missing and another version of `pickle` in the sandbox: both errors in one run.
+  - A sandbox command that always fails with the same message: one error, not three.
+  - A sandbox that cannot write to the work clone: an error from the `:` command. Use a wrapper script as the sandbox.
+  - A test command that fails on the base: an error with its name and output. With an earlier error, it does not run.
+  - A change of `sandbox` that is only local: the commands run, and the only error says to commit and push.
+  - A lock of another loop on the remote, and a held local lock: an error each. The lock on the remote is unchanged.
+  - `permission` set to `READ`: the error of `checkGitHub`, and the later checks still run.
+- `internal/run/loop_test.go`: `Run` refuses a skill without `resources/unattended.md` and names `pickle upgrade`.
+- `internal/cli/run_test.go`: `--check` with `--dry-run` and with `--budget` is a usage error. In a test of its own, because
+  `TestRunRefusals` wants an empty stdout: without an origin, the exit code is 1 and stdout has both the missing section
+  and the missing origin.
+
+### Acceptance test
+
+1. The project's commands pass. They are independent, so run them at the same time. `just test` needs about 3 minutes,
+   almost all of it in `internal/run`:
+
+   ```
+   just build
+   just test
+   just lint
+   just docs-check
+   ```
+
+2. The new tests pass on their own:
+
+   ```
+   go test ./internal/run -run 'TestCheckSetup' -v
+   go test ./internal/cli -run 'TestRunRefusals|TestCompletion' -v
+   ```
+
+3. The real binary, in a throwaway directory without a remote:
+
+   ```
+   just build
+   D=$(mktemp -d) && cp pickle "$D/pickle-test" && cd "$D" && git init -q
+   ./pickle-test install --in-tree
+   ./pickle-test run --check; echo "exit $?"
+   ./pickle-test run --check --dry-run; echo "exit $?"
+   ```
+
+   The first check prints an `error:` line for the missing `[unattended]` section and another for the missing origin, a
+   `warning:` line for the empty commands, `not checked:` lines for the rest, and `exit 1`. The second prints the usage
+   and `exit 2`. `ls ~/.pickle/run` shows no new directory, because there is no origin to clone.
+
+Only the user can try it against a real Docker image and GitHub. Without that, the review records it as not verified.
+
+### Docs update (mandatory when user-facing)
+
+- `docs/user-manual/cli-run.adoc`: the synopsis, the option, and a section `[#run-check]` after the one on `--dry-run`, with an
+  example of the output, what it runs in the sandbox, and what it cannot check.
+- `docs/user-manual/cli-reference.adoc`: a row in the table of commands.
+- `docs/user-manual/concepts/running-the-loop.adoc`: the sentence that `pickle run` does not check the skill is no longer
+  true. Add `pickle run --check` before the first run. Leave the order of the guide alone: that is T-171.
+- `CHANGELOG.md`, under `[Unreleased]`: *Added* for `--check`. *Changed* for the refusal of an outdated skill and for reporting
+  several problems at once.
+
+### Finish (mandatory)
+
+1. The acceptance test is green and the docs are updated.
+2. Run `graphify update .`.
+3. Summarise what was done, the files touched and anything deferred.
+4. Tidy the WIP commits into a few atomic ones. Suggested subjects, without any attribution trailer:
+   - `refactor(run): make the startup checks reusable (T-170)`
+   - `feat(cli): add pickle run --check, which reports what a setup still lacks (T-170)`
+   - `docs(manual): document pickle run --check (T-170)`
+5. Move the ticket to `4-in-review/` from the base branch. Push nothing without approval.
+
+## Review
+
+<!-- empty until IN REVIEW -->
+
+## History
+
+- 2026-12-30 — created (TO DO). source: chat: the user found the change from regular to unattended not obvious; comparing ways to ease it showed that no command says what is still missing
+- 2026-12-30 — TO DO → READY: plan complete
