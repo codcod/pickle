@@ -78,7 +78,7 @@ brew install codcod/tap/pickle
 ```
 
 On Debian or Ubuntu, `sudo apt install pickle` after adding the Cloudsmith repository
-`codcod/pickle-cli`. The [user manual](docs/user-manual/installation.adoc#debian-and-ubuntu-apt)
+`codcod/pickle`. The [user manual](docs/user-manual/installation.adoc#debian-and-ubuntu-apt)
 has the one-line setup and the hand-written source line.
 
 On Windows, download `pickle_<version>_windows_amd64.zip` (or `_arm64`) from the
