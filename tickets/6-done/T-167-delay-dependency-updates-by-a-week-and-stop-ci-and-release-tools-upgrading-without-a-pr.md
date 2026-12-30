@@ -190,7 +190,31 @@ section in Task 4. Deliberately no `CHANGELOG.md` entry, as for T-088.
 
 ## Review
 
-<!-- empty until IN REVIEW -->
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F1 | non-blocking | docs-gap | fixed inline | The new `RELEASING.md` section said every new version waits a week. The user-manual build does not, and two other hand-bumped pins were not mentioned | `.github/scripts/build-manual.sh` runs `brew update`, `brew install codcod/tap/snowball` and `snowball setup` without versions; `actionlint@v1.7.12` in `ci.yml`, `cloudsmith-cli==1.30.0` in `release.yml` | limit the claim, name the manual build as not covered, add the two pins |
+| F2 | non-blocking | docs-gap | fixed inline | The steps for changing a `uses:` by hand did not mention the 7-day minimum | `gh actions-lock --help`, "REF NARROWING": a partial tag is locked to the highest matching version, whatever its age | say "an exact version at least 7 days old" |
+| F3 | non-blocking | stale-xref | noted | A comment in `release.yml` says "cask" and `homebrew-taps`; the project publishes a formula to `homebrew-tap`. It was there before this branch | `release.yml`, the comment above `HOMEBREW_TAP_GITHUB_TOKEN` | correct it when that step is next edited |
+
+Dispositions: 2 fixed inline (F1, F2), 1 noted (F3).
+cost: estimated S, actual S
+
+Verdict: no blocking findings.
+
+**Pending.** Task 5's three repository settings are not changed; each needs the user's go-ahead (decision
+7), and `sha_pinning_required` waits for the merge. `manual-smoke` and `ci` have not yet run on the pushed
+branch.
+
+- [x] Reviewer independence (step 0): audits delegated to a fresh sub-agent, because the orchestrator wrote the branch. No delegated finding discarded; F1 and F2 re-verified by hand
+- [x] Stale-branch check (step 0a): `pickle doctor`, 0 errors and 0 warnings
+- [x] Implementation audit: tasks 1-4 met, decisions 1-7 honoured, locked commits and repository ids match the GitHub API; acceptance test re-run by the reviewer, and again after the inline fixes
+- [x] Correctness hunt: angle hunt, one pass over all eight angles by the delegated reviewer, no further sub-agents; no correctness findings. `gh actions-lock --verify` was shown to fail on a mismatched `uses:` and on an altered commit
+- [x] Consistency audit: no `@v7` or `~> v2` left outside tickets
+- [x] Documentation audit: `just docs-check` green; no user-facing surface
+- [x] Docs-readability pass: a fresh sub-agent on `RELEASING.md`; 4 suggestions applied with the user's approval, 0 fabricated, 2 outside the diff discarded
+- [x] Findings recorded with severity, class and disposition
+- [x] Other references: no governing document made false
+- [x] Impact sweep: no open ticket depends on or refers to this one
 
 ## History
 
@@ -199,3 +223,4 @@ section in Task 4. Deliberately no `CHANGELOG.md` entry, as for T-088.
 - 2026-12-30 — plan amended inline: `ci` runs on the PR, not on a branch push, and RELEASING.md states that security updates depend on a repository setting (both from the pickup applicability audit)
 - 2026-12-30 — READY → IN DEVELOPMENT: picked up, branch feat/T-167-delay-dependency-updates
 - 2026-12-30 — IN DEVELOPMENT → IN REVIEW: acceptance green
+- 2026-12-30 — IN REVIEW → DONE: review clean; 3 non-blocking, all dispositioned (2 fixed inline, 1 noted)
