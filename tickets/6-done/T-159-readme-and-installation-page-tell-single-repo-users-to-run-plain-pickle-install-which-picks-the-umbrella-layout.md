@@ -217,3 +217,4 @@ cost: estimated S, actual S
 - 2026-12-30 — READY → IN DEVELOPMENT: picked up; applicability gate found nothing blocking
 - 2026-12-30 — IN DEVELOPMENT → IN REVIEW: acceptance green
 - 2026-12-30 — IN REVIEW → DONE: review clean; 2 fixed inline, 0 new tickets
+- 2026-12-30 — merged to main (PR #130, ca797ef, https://github.com/codcod/pickle/commit/ca797ef)
