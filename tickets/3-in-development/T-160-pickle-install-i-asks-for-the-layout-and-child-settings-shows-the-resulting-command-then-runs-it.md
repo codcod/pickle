@@ -4,6 +4,7 @@ title: pickle install -i asks for the layout and child settings, shows the resul
 project: pickle
 depends-on: []
 spawned-by: []
+process: regular
 impact: low
 complexity: low
 cost: S
@@ -88,16 +89,18 @@ None. T-159 is a soft coupling only.
 4. **The answers become argument lists, and those lists are what runs.** Each command is a
    `[]string` such as `{"project", "add", "api", "api"}`. The same value is printed (shell-quoted,
    prefixed with `pickle `) and passed to `Run(Payload, Version, args)`, which reaches `runInstall`
-   and `runProjectAdd`. `-i` never calls `internal/install` itself.
+   and `runProjectAdd`. `-i` never calls `install.Run` itself.
 5. **An answer equal to the default adds no flag.** The printed command stays as short as one a
    person would type: accepting every default in one repository prints `pickle install --in-tree`.
 6. **The layout question has no default.** An empty answer asks again. T-108 decision 1 says the
    layout is always the one the caller stated.
 7. **A bad answer is asked again, using the checks that already exist.** `install.ParseAgents` for
    agents; `AddProject` on a scratch `config.Config` for names and prefixes (as `install.Run` does
-   before writing). For a child path: it must be an existing directory under the root, and not the
-   root itself (`vcs.IsRepoRoot`), because `project add` accepts `.` under the umbrella layout but
-   `doctor` then reports an error. A child name or path starting with `-` is also asked again, since
+   before writing). For a child path: resolved the way `project add` resolves it
+   (`filepath.Join(root, path)`), it must be an existing directory and not the root itself. Compare
+   the joined path, not `vcs.IsRepoRoot`, which misses `/`: `project add` accepts `.` under the
+   umbrella layout but `doctor` then reports an error. Anything else `project add` accepts, such as
+   `../sibling`, is accepted here too. A child name or path starting with `-` is also asked again, since
    `project add` rejects it.
 8. **An existing `pickle.toml` in the current directory exits `2` before the first question.** The
    message points at plain `pickle install` (re-attach), `pickle project add` (another child) and
@@ -206,8 +209,8 @@ the questions read clearly.
   project"): one line each, saying that `pickle install -i` asks and shows the command. Leave the
   rest of the README block to T-159.
 - `DESIGN.md` §13.4: the default stays flags-only and non-interactive; `-i` is an opt-in that only
-  builds a command line (T-160). Match the two sentences that say there is no prompt (§5, "there is
-  no interactive prompt", and the paragraph saying the registration wizard "was never built").
+  builds a command line (T-160). Match the three sentences that say there is no prompt (§5, "there is
+  no interactive prompt"; §6, "non-interactively"; and the paragraph saying the registration wizard "was never built").
 - `CHANGELOG.md` `[Unreleased]`, *Added*: `pickle install -i` asks for the layout and settings, shows
   the resulting commands and runs them once you confirm (T-160).
 
@@ -232,3 +235,5 @@ the questions read clearly.
 - 2026-12-29 — created (TO DO). source: chat: user asked for an installer that asks questions and then runs the matching pickle command; overrides the 2026-11-07 decline in NOTES.md
 - 2026-12-30 — refined: user chose to refuse other flags with `-i`, to offer `--interactive` too, and to collect every child before writing; coupling to T-159 updated, since da7c051 already corrected the installation page
 - 2026-12-30 — TO DO → READY: plan complete
+- 2026-12-30 — plan amended inline: applicability gate (independent sub-agent, no blocking findings): the child-path check compares the joined path, so `/` is caught too and `../sibling` stays legal as in `project add`; decision 4 names `install.Run`, not the whole package; DESIGN.md §6 added to the docs list. Noted, no change: `pickle install extra -i` never reaches `-i`, since Go's flag parsing stops at the first positional; NOTES.md still records the 2026-11-07 decline, which this ticket's Description already says it overrides
+- 2026-12-30 — READY → IN DEVELOPMENT: picked up
