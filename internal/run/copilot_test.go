@@ -127,7 +127,7 @@ func TestRunWithCopilot(t *testing.T) {
 
 	setUp := func(t *testing.T, session string) *project {
 		p := newProject(t, session, readyTicket())
-		p.byHand(`sed -i.bak 's/^sandbox.*/&\nagent = "copilot"/' pickle.toml; rm pickle.toml.bak; rm -r .claude; mkdir -p .agents/skills/brine; echo x > .agents/skills/brine/SKILL.md`)
+		p.byHand(`sed -i.bak 's/^sandbox.*/&\nagent = "copilot"/' pickle.toml; rm pickle.toml.bak; rm -r .claude; mkdir -p .agents/skills/brine/resources; echo x > .agents/skills/brine/SKILL.md; echo x > .agents/skills/brine/resources/unattended.md`)
 		return p
 	}
 	// refused checks that no session started and nothing was recorded.

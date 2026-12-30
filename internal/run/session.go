@@ -298,20 +298,30 @@ func (l *loop) ask(ctx context.Context, limit time.Duration, args ...string) (st
 	return strings.TrimSpace(stdout.String()), err
 }
 
-// checkTools refuses a sandbox that lacks what a session needs. The pickle in
-// there writes what the one out here judges, so the versions must be equal.
+// checkTools refuses a sandbox that lacks what a session needs, and names
+// everything it lacks. The pickle in there writes what the one out here judges,
+// so the versions must be equal.
 func (l *loop) checkTools(ctx context.Context) error {
+	var errs []error
+	last := ""
 	for _, args := range [][]string{{l.agent().command, "--version"}, {"git", "--version"}, {"pickle", "version"}} {
 		// The first command may have to fetch an image.
 		out, err := l.ask(ctx, gitTimeout, args...)
+		if ctx.Err() != nil {
+			return errInterrupted
+		}
 		if err != nil {
-			return fmt.Errorf("the sandbox cannot run %s: %w", args[0], err)
+			if err.Error() != last { // or the sandbox itself fails, once for every tool
+				errs = append(errs, fmt.Errorf("the sandbox cannot run %s: %w", args[0], err))
+			}
+			last = err.Error()
+			continue
 		}
 		if want := "pickle " + l.Version; args[0] == "pickle" && out != want {
-			return fmt.Errorf("the sandbox has %q, but this is %q — both must be the same version", OneLine(out), want)
+			errs = append(errs, fmt.Errorf("the sandbox has %q, but this is %q — both must be the same version", OneLine(out), want))
 		}
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
 // probe warns about what the sandbox lets a session do that only the loop

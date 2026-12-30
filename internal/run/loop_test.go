@@ -94,6 +94,7 @@ func newProject(t *testing.T, session string, files map[string]string) *project 
 	write(t, filepath.Join(p.dir, "session.sh"), session)
 	write(t, filepath.Join(checkout, "pickle.toml"), "layout = \"in-tree\"\n\n[unattended]\nsandbox = [\"env\"]\n\n[[project]]\nname = \"demo\"\npath = \".\"\n")
 	write(t, filepath.Join(checkout, ".claude/skills/brine/SKILL.md"), "x\n")
+	write(t, filepath.Join(checkout, ".claude/skills/brine/resources/unattended.md"), "x\n")
 	for _, st := range flow.Default().States() {
 		write(t, filepath.Join(checkout, "tickets", st.Dir, ".gitkeep"), "")
 	}
@@ -394,6 +395,15 @@ implement; save; end done ;; *) end clean ;; esac`, readyTicket())
 			}
 			if _, err := p.run(nil); err != nil {
 				t.Error(err)
+			}
+			p.unlocked()
+		},
+		"a skill that is too old": func(t *testing.T) {
+			p := newProject(t, `end done`, readyTicket())
+			p.byHand(`rm .claude/skills/brine/resources/unattended.md`)
+			if _, err := p.run(nil); err == nil || !strings.Contains(err.Error(), "unattended.md is missing") ||
+				!strings.Contains(err.Error(), "run pickle upgrade and push it") {
+				t.Errorf("err = %v", err)
 			}
 			p.unlocked()
 		},
