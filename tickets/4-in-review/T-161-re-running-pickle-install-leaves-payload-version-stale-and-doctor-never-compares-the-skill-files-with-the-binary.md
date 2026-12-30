@@ -289,9 +289,9 @@ Reviewed 2026-12-30 at e15a9e4. **Verdict: rework, two blocking findings (F1, F2
 |---|---|---|---|---|---|---|
 | F1 | blocking | correctness | — | The new `doctor` warning prints names of extra skill entries raw, so a file name from a cloned repository can forge an output line or send escape codes to the terminal | Reproduced: `touch "$K/$(printf 'a\nERROR: forged\033[31mred')"`, then `doctor` prints a line starting `ERROR: forged` and a raw escape code | `checkSkillDrift` in `internal/doctor/doctor.go`: quote a name that holds unprintable characters |
 | F2 | blocking | correctness | — | If install is killed while it swaps the Claude copy, the next install without `claude` in `--agent` finds no view, skips the refresh and stamps the new version. The view stays missing and `doctor` reports nothing | Reproduced: with the copy parked at `.claude/.brine.pickle-old` and no view, `install --in-tree --agent opencode` leaves both as they are; `doctor` gives 0 errors, 0 warnings. `Upgrade` checks for the parked copy, `Run` does not | `Run` in `internal/install/install.go`: use the same check as `Upgrade` |
-| F3 | non-blocking | design | fixed inline | `return res, stampVersion(…, &res)` relied on an evaluation order the Go spec leaves open | `Run` and `Upgrade` at e15a9e4; no wrong output seen | done in c43aac7: two statements |
-| F4 | non-blocking | test-gap | fixed inline | No test covered decision 2, that the stamp is written last | Moving the stamp earlier in `Run` failed no test | done in c43aac7: `TestRunStampsLast` |
-| F5 | non-blocking | stale-xref | fixed inline | The `config.go` package comment still said install only ever writes `pickle.toml` when it does not exist | `internal/config/config.go:12-14` at e15a9e4 | done in c43aac7 |
+| F3 | non-blocking | design | fixed inline | `return res, stampVersion(…, &res)` relied on an evaluation order the Go spec leaves open | `Run` and `Upgrade` at e15a9e4; no wrong output seen | done in cd045b8: two statements |
+| F4 | non-blocking | test-gap | fixed inline | No test covered decision 2, that the stamp is written last | Moving the stamp earlier in `Run` failed no test | done in cd045b8: `TestRunStampsLast` |
+| F5 | non-blocking | stale-xref | fixed inline | The `config.go` package comment still said install only ever writes `pickle.toml` when it does not exist | `internal/config/config.go:12-14` at e15a9e4 | done in cd045b8 |
 | F6 | non-blocking | correctness | noted | With `core.autocrlf=true`, `doctor` lists every skill text file as changed, and the warning can return when git checks those files out again | Follows T-161 decision 5, settled at refinement: four such warnings exist today, and one `pickle upgrade` clears them all | none needed; a shipped `.gitattributes` would fix all five |
 
 Dispositions: 3 fixed inline (F3, F4, F5), 1 noted (F6), 0 folded, 0 new tickets. F1 and F2 are blocking and take none.
@@ -309,7 +309,7 @@ cost: estimated S, actual S
 - [x] Governing documents (step 7): `DESIGN.md` § 9 updated by the branch
 - [ ] Impact sweep (step 8) and approval of the commit messages and pull request (step 9): wait for a clean re-review
 
-### Rework fix record — round 1 (commit 44abca1)
+### Rework fix record — round 1 (commit 3187fbe)
 
 - F1: `checkSkillDrift` quotes a name that holds unprintable characters. New case "unprintable name" in
   `TestCheckSkillDrift`.
@@ -324,7 +324,7 @@ cost: estimated S, actual S
 
 | id | severity | class | disposition | description | evidence | suggestion |
 |---|---|---|---|---|---|---|
-| F7 | blocking | correctness | — | A leftover parked copy makes an install without `claude` in `--agent` act on whatever is at the view path. It fails partway on a user's own directory, replaces a user's own symlink, and writes through a `.claude/skills` that links outside the project | Reproduced for all three at 44abca1: exit 1 with "exists and is not a symlink; refusing to replace"; the link points at pickle's skill afterwards; a `brine` link appears in the outside directory. At 2880d2c install left all three alone | `Run` in `internal/install/install.go`: act on the parked copy only when the view is missing and its parent is inside the project |
+| F7 | blocking | correctness | — | A leftover parked copy makes an install without `claude` in `--agent` act on whatever is at the view path. It fails partway on a user's own directory, replaces a user's own symlink, and writes through a `.claude/skills` that links outside the project | Reproduced for all three at 3187fbe: exit 1 with "exists and is not a symlink; refusing to replace"; the link points at pickle's skill afterwards; a `brine` link appears in the outside directory. At f30f162 install left all three alone | `Run` in `internal/install/install.go`: act on the parked copy only when the view is missing and its parent is inside the project |
 | F8 | non-blocking | correctness | noted | An extra file with a printable name can still imitate the warning's own wording within that line | Reproduced with a file named ``x) — run `other` (now`` | none needed: it cannot start a line or send an escape code |
 
 Dispositions: 0 fixed inline, 1 noted (F8), 0 folded, 0 new tickets. F7 is blocking and takes none.
@@ -333,6 +333,14 @@ Dispositions: 0 fixed inline, 1 noted (F8), 0 folded, 0 new tickets. F7 is block
 - [x] Fix diff read for new defects: host code-review tool at level low over the fix commit, one finding, the same as F7; angle 7 by the delegated reviewer
 - [x] `pickle doctor` clean; build, test, lint, docs-check and the acceptance test pass
 - [x] Docs-readability pass: not repeated, the fix changed no `.adoc` or `.md` file
+
+### Rework fix record — round 2 (commit 66a34ce)
+
+- F7: install without `claude` in `--agent` acts on the parked copy only when nothing is at the view path
+  and `.claude/skills` is inside the project (`claudeRefreshKilled`).
+  `TestRunWithoutClaudeLeavesForeignViewAlone` covers the three reproduced cases.
+- Acceptance test gives `ok1` to `ok8`; build, test, lint and docs-check pass.
+- Commit ids above are again those after the rebase on `main`.
 
 ## History
 
