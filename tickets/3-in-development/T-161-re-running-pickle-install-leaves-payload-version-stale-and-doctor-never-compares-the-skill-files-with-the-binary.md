@@ -4,6 +4,7 @@ title: re-running pickle install leaves payload_version stale, and doctor never 
 project: pickle
 depends-on: []
 spawned-by: []
+process: regular
 impact: medium
 complexity: low
 cost: S
@@ -120,7 +121,9 @@ None. `depends-on` is empty; the only precondition is a clean worktree on `main`
 7. **The version warning covers both directions without comparing versions.** It adds "or update pickle
    if this binary is the older one".
 8. **The Claude view's copy is not compared.** On systems without symlinks `.claude/skills/brine` is a
-   copy; `doctor` keeps checking only that it is present.
+   copy; `doctor` keeps checking only that it is present. So that the stamp stays true for it too, install
+   refreshes an existing copy pickle made (`IsClaudeViewCopy`) even when `--agent` leaves out `claude`,
+   as `upgrade` does. It creates no view and does not touch `CLAUDE.md` in that case.
 
 ### Tasks
 
@@ -137,6 +140,9 @@ func (d SkillDrift) Any() bool
 
 func CompareSkill(payload fs.FS, root string) (existed bool, drift SkillDrift, err error)
 ```
+
+- `root` is the project root, as in `SkillLinked`; the function joins `SkillDir` itself. When the skill
+  directory is not a directory or cannot be read, `./` goes in `Changed`.
 
 - Payload walk: drop the early `fs.SkipAll`, since every path is now wanted. An entry that does not
   exist is `Missing`; one of the wrong kind, with other bytes or unreadable is `Changed`. When a payload
@@ -163,6 +169,9 @@ func CompareSkill(payload fs.FS, root string) (existed bool, drift SkillDrift, e
 - Correct the wording that is no longer exact: the package comment, the `ErrConfigMismatch` comment, and
   the refusal text "install never rewrites an existing pickle.toml", which becomes "install never changes
   these settings in an existing pickle.toml".
+- `internal/config/config.go`: the package comment, the header `Render` writes into `pickle.toml`, and the
+  comments on the in-place stamp name only `upgrade`; they now name `install` too.
+- When `claude` is not in `--agent`, refresh an existing Claude copy (decision 8).
 
 #### Task 3 — `doctor` checks the files (`internal/doctor/doctor.go`)
 
@@ -178,7 +187,10 @@ func CompareSkill(payload fs.FS, root string) (existed bool, drift SkillDrift, e
 - `checkVersion`: change the ending of both warnings per decision 7: "run `pickle upgrade`, or update
   pickle if this binary is the older one", and "edit payload_version by hand, or update pickle if this
   binary is the older one".
-- Update the `Check` comment, which says the payload is used only for the agent scaffolds.
+- An `err` from `CompareSkill` is an unreadable embedded payload: report it as an error, as
+  `checkAgentScaffolds` does.
+- Update the `Check` comment, which says the payload is used only for the agent scaffolds, and the comment
+  at the top of `internal/cli/cli.go`, which says `doctor` never inspects the payload.
 
 #### Task 4 — tests
 
@@ -189,6 +201,8 @@ func CompareSkill(payload fs.FS, root string) (existed bool, drift SkillDrift, e
 - `CompareSkill`: one table test covering changed bytes, a missing file, a missing directory, an extra
   file, an extra directory with contents, a symlink in place of a file, and a directory in place of a
   file.
+- A Claude copy is refreshed by an install without `claude` in `--agent`, and no view appears where there
+  was none.
 - `internal/doctor/doctor_test.go`: drift at equal versions gives one warning with the exact text; drift
   at different versions gives only the version warning; a self-host link and a `nil` payload give no
   drift warning.
@@ -275,3 +289,5 @@ repository must report 0 errors and 0 warnings (it only reads, and the skill her
 
 - 2026-12-29 — created (TO DO). source: chat: exploring whether to version the skill files; testing that idea showed the existing stamp can be wrong and unchecked
 - 2026-12-30 — TO DO → READY: plan complete; user decision 2026-12-30: install updates the payload_version line of an existing pickle.toml (narrows T-148 decision 1)
+- 2026-12-30 — plan amended inline: applicability gate, no blocking findings. Install also refreshes an existing Claude copy without `claude` in `--agent` (else the new stamp would hide a stale copy); the wording in `config.go` and `cli.go` added; three `CompareSkill` details pinned. Noted, no change: a version line install cannot edit is reported before any flag mismatch; a `.DS_Store` in the skill directory counts as extra
+- 2026-12-30 — READY → IN DEVELOPMENT: picked up

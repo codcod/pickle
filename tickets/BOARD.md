@@ -13,10 +13,11 @@ Last updated: 2026-12-30
 
 ## IN DEVELOPMENT
 
-### pickle (0/1)
+### pickle (1/1)
 
 | id | title | depends-on |
 |---|---|---|
+| T-161 | re-running pickle install leaves payload_version stale, and doctor never compares the skill files with the binary | [] |
 
 ## IN REVIEW
 
@@ -38,7 +39,6 @@ Last updated: 2026-12-30
 
 | id | title | impact | complexity | cost | depends-on | family |
 |---|---|---|---|---|---|---|
-| T-161 | re-running pickle install leaves payload_version stale, and doctor never compares the skill files with the binary | medium | low | S | [] |  |
 
 ## TO DO (impact order, per child)
 
