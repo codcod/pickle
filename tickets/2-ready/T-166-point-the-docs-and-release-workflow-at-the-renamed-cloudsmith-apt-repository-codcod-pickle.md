@@ -113,3 +113,4 @@ Summarise, and tidy the branch into two commits, no push:
 ## History
 
 - 2026-12-30 — created (TO DO). source: chat: the user renamed the Cloudsmith repository from pickle-cli to pickle and asked what the project needs; the old URLs return 404
+- 2026-12-30 — TO DO → READY: plan complete
