@@ -38,6 +38,7 @@ Last updated: 2026-12-30
 
 | id | title | impact | complexity | cost | depends-on | family |
 |---|---|---|---|---|---|---|
+| T-159 | README and the brine skill tell single-repo users to run plain pickle install, which picks the umbrella layout | medium | low | S | [] |  |
 
 ## TO DO (impact order, per child)
 
@@ -49,7 +50,6 @@ Last updated: 2026-12-30
 | T-078 | draft rick Revise feedback in the browser for pasting into the agent TUI | medium | low | S | [T-077] | T-075 |
 | T-079 | amend rick artifacts in pickle serve: digest-CAS, atomic write, and a lifecycle-field guard | medium | high | L | [T-077] | T-075 |
 | T-156 | pickle run merges certified low-complexity tickets itself | medium-high | medium | M-L | [T-158] |  |
-| T-159 | README and installation page tell single-repo users to run plain pickle install, which picks the umbrella layout | medium | low | S | [] |  |
 | T-161 | re-running pickle install leaves payload_version stale, and doctor never compares the skill files with the binary | medium | low | S-M | [] |  |
 | T-169 | trust only the snowball formula in the manual build, before Homebrew drops the trust bypass | low | low | S | [] |  |
 
