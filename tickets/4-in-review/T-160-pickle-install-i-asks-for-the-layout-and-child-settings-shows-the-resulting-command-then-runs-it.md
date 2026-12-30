@@ -237,3 +237,4 @@ the questions read clearly.
 - 2026-12-30 — TO DO → READY: plan complete
 - 2026-12-30 — plan amended inline: applicability gate (independent sub-agent, no blocking findings): the child-path check compares the joined path, so `/` is caught too and `../sibling` stays legal as in `project add`; decision 4 names `install.Run`, not the whole package; DESIGN.md §6 added to the docs list. Noted, no change: `pickle install extra -i` never reaches `-i`, since Go's flag parsing stops at the first positional; NOTES.md still records the 2026-11-07 decline, which this ticket's Description already says it overrides
 - 2026-12-30 — READY → IN DEVELOPMENT: picked up
+- 2026-12-30 — IN DEVELOPMENT → IN REVIEW: acceptance green
