@@ -119,3 +119,4 @@ Summarise, and tidy the branch into two commits, no push:
 - 2026-12-30 — TO DO → READY: plan complete
 - 2026-12-30 — plan amended inline: applicability check, no blocking findings; G1 (acceptance step 2 lacked its container prerequisites) and G2 (it tested only one of the two old source files) fixed inline; G3 (Cloudsmith's own metadata and key user id still say pickle-cli), G4 (the 1.6.1 PDF and EPUB keep the old commands until the next release) and G5 (T-159 edits other parts of the same two files) noted
 - 2026-12-30 — READY → IN DEVELOPMENT: picked up
+- 2026-12-30 — IN DEVELOPMENT → IN REVIEW: acceptance green
