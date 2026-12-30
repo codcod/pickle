@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/codcod/pickle/internal/config"
@@ -46,8 +47,9 @@ func (r *Result) ok(msg string) { r.Passed = append(r.Passed, msg) }
 // holds pickle.toml). version is used for a payload-drift warning, unless the
 // skill directory is a self-host link (install.SkillLinked), in which case the
 // payload is that linked source by construction and the comparison is skipped.
-// payload is the binary's embedded payload, used only to drift-check the
-// pickle-owned agent scaffolds. Filesystem checks run even when pickle.toml
+// payload is the binary's embedded payload, used to drift-check the
+// pickle-owned agent scaffolds and, when payload_version equals version, the
+// installed skill files. Filesystem checks run even when pickle.toml
 // fails to parse; per-child checks run only when it loaded.
 func Check(root, version string, payload fs.FS) Result {
 	var r Result
@@ -56,7 +58,7 @@ func Check(root, version string, payload fs.FS) Result {
 
 	checkLegacyPaths(root, &r)
 	cfg := checkConfig(root, &r)
-	checkSkill(root, selfHost, &r)
+	skillOK := checkSkill(root, selfHost, &r)
 	checkClaudeView(root, &r)
 	checkMarkers(root, cfg, &r)
 	checkAgentScaffolds(root, payload, &r)
@@ -64,6 +66,11 @@ func Check(root, version string, payload fs.FS) Result {
 	if cfg != nil {
 		checkChildren(root, cfg, &r)
 		checkVersion(cfg, version, selfHost, &r)
+		// At different versions most files may differ legitimately, and
+		// checkVersion's warning says enough (T-161 decision 4).
+		if skillOK && !selfHost && payload != nil && cfg.PayloadVersion == version {
+			checkSkillDrift(root, payload, &r)
+		}
 		checkRickInterop(root, cfg, &r)
 	}
 
@@ -113,18 +120,19 @@ func checkConfig(root string, r *Result) *config.Config {
 // symlink) to a directory carrying SKILL.md and resources/tickets-README.md.
 // When selfHost is true, the passed line names the link and its target instead
 // of the generic "skill payload present" text, since there is no installed
-// copy to speak of — the payload *is* the linked source.
-func checkSkill(root string, selfHost bool, r *Result) {
+// copy to speak of — the payload *is* the linked source. It reports whether
+// the payload resolved.
+func checkSkill(root string, selfHost bool, r *Result) bool {
 	dir := filepath.Join(root, filepath.FromSlash(install.SkillDir))
 	fi, err := os.Stat(dir) // follows symlinks
 	if err != nil || !fi.IsDir() {
 		r.errf("skill: %s does not resolve to a directory", install.SkillDir)
-		return
+		return false
 	}
 	for _, f := range []string{"SKILL.md", filepath.FromSlash("resources/tickets-README.md")} {
 		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
 			r.errf("skill: %s missing %s", install.SkillDir, filepath.ToSlash(f))
-			return
+			return false
 		}
 	}
 	if selfHost {
@@ -137,9 +145,45 @@ func checkSkill(root string, selfHost bool, r *Result) {
 			target = "?"
 		}
 		r.ok(fmt.Sprintf("skill payload present (%s -> %s, self-host link)", install.SkillDir, target))
-		return
+		return true
 	}
 	r.ok(fmt.Sprintf("skill payload present (%s)", install.SkillDir))
+	return true
+}
+
+// checkSkillDrift compares the installed skill directory with this binary's
+// embedded copy and names every changed, missing or extra entry (T-161). A
+// warning, never an error: the next `pickle upgrade` replaces the directory.
+func checkSkillDrift(root string, payload fs.FS, r *Result) {
+	_, drift, err := install.CompareSkill(payload, root)
+	if err != nil {
+		r.errf("skill: embedded payload unreadable: %v", err)
+		return
+	}
+	if !drift.Any() {
+		r.ok("skill payload current")
+		return
+	}
+	var groups []string
+	for _, g := range []struct {
+		name  string
+		paths []string
+	}{{"changed", drift.Changed}, {"missing", drift.Missing}, {"extra", drift.Extra}} {
+		var names []string
+		for _, p := range g.paths {
+			// Extra names come from the working tree: quote one that holds a
+			// newline or an escape code, so it cannot forge output.
+			if q := strconv.Quote(p); q != `"`+p+`"` {
+				p = q
+			}
+			names = append(names, p)
+		}
+		if len(names) > 0 {
+			groups = append(groups, g.name+": "+strings.Join(names, ", "))
+		}
+	}
+	r.warnf("skill: %s differs from this binary's copy (%s) — run `pickle upgrade`, which replaces the whole directory; keep your own files outside it",
+		install.SkillDir, strings.Join(groups, "; "))
 }
 
 // checkClaudeView verifies the Claude view. The Claude artifacts are optional
@@ -562,11 +606,11 @@ func checkVersion(cfg *config.Config, version string, selfHost bool, r *Result) 
 		return
 	}
 	if err := config.PayloadVersionStampable(cfg.Path(), version); err != nil {
-		r.warnf("payload version %q differs from binary %q, and `pickle upgrade` cannot fix it automatically (%s) — edit payload_version by hand",
+		r.warnf("payload version %q differs from binary %q, and `pickle upgrade` cannot fix it automatically (%s) — edit payload_version by hand, or update pickle if this binary is the older one",
 			cfg.PayloadVersion, version, err)
 		return
 	}
-	r.warnf("payload version %q differs from binary %q — run `pickle upgrade`", cfg.PayloadVersion, version)
+	r.warnf("payload version %q differs from binary %q — run `pickle upgrade`, or update pickle if this binary is the older one", cfg.PayloadVersion, version)
 }
 
 // checkRickInterop reports each rick-enabled child's artifact-state query

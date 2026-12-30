@@ -9,11 +9,12 @@
 //
 //   - Render/Save produce the canonical layout, discarding comments and any
 //     hand-tuned spacing. Used by `pickle project add|remove`, which change the
-//     file's structure, and by `pickle install`, which only ever writes the file
-//     when it does not yet exist.
+//     file's structure, and by `pickle install` when the file does not yet
+//     exist.
 //   - SetPayloadVersionInPlace rewrites a single line and leaves every other
-//     byte alone. Used by `pickle upgrade`, so refreshing the payload never
-//     costs a user their comments.
+//     byte alone. Used by `pickle upgrade`, and by `pickle install` over an
+//     existing file, so refreshing the payload never costs a user their
+//     comments.
 package config
 
 import (
@@ -548,9 +549,9 @@ func tomlQuote(s string) string {
 func (c *Config) Render() string {
 	var b strings.Builder
 	b.WriteString("# pickle configuration for this overarching project.\n")
-	b.WriteString("# Hand-edits are preserved on load. `pickle upgrade` rewrites only the\n")
-	b.WriteString("# payload_version line: comments and every other line survive, while that one\n")
-	b.WriteString("# line comes back as payload_version = \"value\" (any inline comment kept), so\n")
+	b.WriteString("# Hand-edits are preserved on load. `pickle install` and `pickle upgrade` rewrite\n")
+	b.WriteString("# only the payload_version line: comments and every other line survive, while that\n")
+	b.WriteString("# one line comes back as payload_version = \"value\" (any inline comment kept), so\n")
 	b.WriteString("# its own alignment and quoting style do not. `pickle project add|remove`\n")
 	b.WriteString("# re-render this file to the canonical layout below and drop comments entirely.\n\n")
 	fmt.Fprintf(&b, "payload_version = %s\n", tomlQuote(c.PayloadVersion))
@@ -645,8 +646,9 @@ const bom = "\ufeff"
 // value, the file is left untouched and an error is returned. So the failure
 // mode is a loud refusal, never a silent loss of hand-written content.
 //
-// This is the counterpart to Save for `pickle upgrade`, whose only job is to
-// stamp a new version onto a file the user owns.
+// This is the counterpart to Save for `pickle upgrade`, and for `pickle install`
+// over an existing file, whose only job is to stamp a new version onto a file
+// the user owns.
 func SetPayloadVersionInPlace(path, version string) error {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -665,7 +667,8 @@ func SetPayloadVersionInPlace(path, version string) error {
 // PayloadVersionStampable reports whether SetPayloadVersionInPlace(path,
 // version) would succeed, without writing anything. `pickle doctor` uses it
 // to decide what to tell the user: a plain "run `pickle upgrade`" is only
-// useful advice when upgrade could actually succeed. err, when non-nil, is
+// useful advice when upgrade could actually succeed. `pickle install` uses it
+// to refuse before it writes anything. err, when non-nil, is
 // the same refusal SetPayloadVersionInPlace would return.
 func PayloadVersionStampable(path, version string) error {
 	data, err := os.ReadFile(path)

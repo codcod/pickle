@@ -1,11 +1,15 @@
 package doctor
 
 import (
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/codcod/pickle/internal/config"
 	"github.com/codcod/pickle/internal/install"
@@ -368,6 +372,74 @@ func TestCheckVersionDriftWarns(t *testing.T) {
 	if !strings.Contains(strings.Join(res.Warnings, "\n"), "pickle upgrade") {
 		t.Errorf("warning should suggest upgrade, got: %v", res.Warnings)
 	}
+}
+
+// T-161: at equal versions doctor names every changed, missing and extra skill
+// entry in one warning; at different versions the version warning stands alone.
+func TestCheckSkillDrift(t *testing.T) {
+	payload := os.DirFS(payloadRoot())
+	tamper := func(t *testing.T, root string) {
+		t.Helper()
+		skill := filepath.Join(root, filepath.FromSlash(install.SkillDir))
+		if err := os.WriteFile(filepath.Join(skill, "SKILL.md"), []byte("mine"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(filepath.Join(skill, "resources", "TEMPLATE.md")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Join(skill, "mine", "sub"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	root := installFixture(t)
+	if res := Check(root, "test-ver", payload); !hasPassedContaining(res.Passed, "skill payload current") {
+		t.Errorf("untouched install: want the passed line, got %v", res.Passed)
+	}
+	tamper(t, root)
+
+	drift := "skill: .agents/skills/brine differs from this binary's copy (changed: SKILL.md; missing: resources/TEMPLATE.md; extra: mine/) — run `pickle upgrade`, which replaces the whole directory; keep your own files outside it"
+	version := `payload version "test-ver" differs from binary "v9.9.9" — run ` + "`pickle upgrade`, or update pickle if this binary is the older one"
+	for _, tc := range []struct {
+		name, version string
+		payload       fs.FS
+		want          []string
+	}{
+		{"equal versions", "test-ver", payload, []string{drift}},
+		{"different versions", "v9.9.9", payload, []string{version}},
+		{"nil payload", "test-ver", nil, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			res := Check(root, tc.version, tc.payload)
+			if len(res.Errors) != 0 || !slices.Equal(res.Warnings, tc.want) {
+				t.Errorf("errors %v, warnings %q; want none, %q", res.Errors, res.Warnings, tc.want)
+			}
+		})
+	}
+
+	t.Run("unprintable name", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("Windows refuses such file names")
+		}
+		root := installFixture(t)
+		name := filepath.Join(root, filepath.FromSlash(install.SkillDir), "a\nERROR: forged\x1b[31m")
+		if err := os.WriteFile(name, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		res := Check(root, "test-ver", payload)
+		if len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], `(extra: "a\nERROR: forged\x1b[31m")`) {
+			t.Errorf("want the name quoted, got %q", res.Warnings)
+		}
+	})
+
+	t.Run("self-host link", func(t *testing.T) {
+		// A payload that differs from the linked tree, so only the exemption
+		// can keep doctor quiet.
+		other := fstest.MapFS{"skill/SKILL.md": {Data: []byte("other")}}
+		res := Check(selfHostFixture(t), "test-ver", other)
+		if len(res.Warnings) != 0 || hasPassedContaining(res.Passed, "skill payload current") {
+			t.Errorf("a self-host link must not be compared: warnings %v, passed %v", res.Warnings, res.Passed)
+		}
+	})
 }
 
 // T-026: doctor must not send the user to a command that is going to fail.

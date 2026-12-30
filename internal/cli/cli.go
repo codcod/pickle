@@ -14,8 +14,7 @@ import (
 
 // Payload is the embedded skill payload (the resources/ tree), injected by main.
 // install and upgrade both read from it to (re-)write the on-disk skill copy;
-// doctor and uninstall only ever inspect/modify the on-disk install, never the
-// embedded payload.
+// doctor and uninstall only compare on-disk files against it.
 var Payload fs.FS
 
 // Version is the build version, injected by main.

@@ -4,8 +4,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/codcod/pickle/internal/audit"
 	"github.com/codcod/pickle/internal/board"
@@ -144,20 +146,275 @@ func TestRunIsIdempotent(t *testing.T) {
 	if b, _ := os.ReadFile(ticketPath); string(b) != "keep me" {
 		t.Error("re-run clobbered an existing ticket")
 	}
-	// pickle.toml preserved (still v1, not re-stamped to v2 — that's upgrade's job).
+	// The stamp follows the payload that was just written (T-161).
 	cfg, _ := config.Load(filepath.Join(root, "pickle.toml"))
-	if cfg.PayloadVersion != "v1" {
-		t.Errorf("re-run changed pickle.toml payload_version to %q", cfg.PayloadVersion)
+	if cfg.PayloadVersion != "v2" {
+		t.Errorf("payload_version = %q after a v2 re-run, want v2", cfg.PayloadVersion)
 	}
-	// Second run should report skips, not creations, for the preserved files.
-	var skippedConfig bool
-	for _, s := range res.Skipped {
-		if strings.Contains(s, config.FileName) {
-			skippedConfig = true
+	if !hasEntry(res.Created, "pickle.toml (payload_version -> v2)") || hasEntry(res.Skipped, "pickle.toml (exists)") {
+		t.Errorf("want only the stamp reported for pickle.toml: created=%v skipped=%v", res.Created, res.Skipped)
+	}
+
+	// At the same version there is nothing to stamp.
+	res, err = Run(payload, root, "v2", opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasEntry(res.Skipped, "pickle.toml (exists)") {
+		t.Errorf("expected pickle.toml to be skipped at the same version, got %v", res.Skipped)
+	}
+}
+
+// T-161 decision 1: the stamp is the only thing a re-run changes in a
+// pickle.toml the user owns.
+func TestRunStampsOnlyThePayloadVersionLine(t *testing.T) {
+	payload := os.DirFS(payloadRoot())
+	root := t.TempDir()
+	opts := Options{ProjectName: "demo", ProjectPath: ".", InTree: true}
+	if _, err := Run(payload, root, "v1", opts); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, config.FileName)
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := "# mine\n" + strings.Replace(string(b), `"v1"`, `"v1" # pinned`, 1) + "\n#   tail\n"
+	if err := os.WriteFile(path, []byte(before), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(payload, root, "v2", opts); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := os.ReadFile(path)
+	if want := strings.Replace(before, `"v1"`, `"v2"`, 1); string(after) != want {
+		t.Errorf("pickle.toml = %q\nwant %q", after, want)
+	}
+}
+
+// T-161 decision 3: a version line install could not stamp at the end is
+// refused at the start, with or without layout flags.
+func TestRunRefusesUnstampableVersionBeforeWriting(t *testing.T) {
+	payload := os.DirFS(payloadRoot())
+	root := t.TempDir()
+	opts := Options{ProjectName: "demo", ProjectPath: ".", InTree: true}
+	if _, err := Run(payload, root, "v1", opts); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, config.FileName)
+	b, _ := os.ReadFile(path)
+	wedged := strings.Replace(string(b), `"v1"`, `"""v1"""`, 1)
+	if err := os.WriteFile(path, []byte(wedged), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Something a run that got past the check would repair.
+	skillMD := filepath.Join(root, filepath.FromSlash(SkillDir), "SKILL.md")
+	if err := os.WriteFile(skillMD, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	before := snapshotTree(t, root)
+	for _, o := range []Options{opts, {}} {
+		_, err := Run(payload, root, "v2", o)
+		if err == nil || errors.Is(err, ErrConfigMismatch) || !strings.Contains(err.Error(), "by hand") {
+			t.Errorf("err = %v, want the stamp refusal and not ErrConfigMismatch", err)
 		}
+		assertSameTree(t, before, snapshotTree(t, root))
 	}
-	if !skippedConfig {
-		t.Error("expected pickle.toml to be skipped on re-run")
+	if _, err := Run(payload, root, "v1", opts); err != nil {
+		t.Errorf("at the same version there is nothing to stamp, got %v", err)
+	}
+}
+
+// A leftover parked copy gives an install without claude no claim on a view
+// that is not pickle's (T-161 review, F7).
+func TestRunWithoutClaudeLeavesForeignViewAlone(t *testing.T) {
+	payload := os.DirFS(payloadRoot())
+	opts := Options{ProjectName: "demo", ProjectPath: ".", InTree: true}
+	outside := t.TempDir()
+	for name, setup := range map[string]func(skills string) error{
+		"own directory": func(skills string) error { return os.MkdirAll(filepath.Join(skills, "brine", "x"), 0o755) },
+		"own symlink": func(skills string) error {
+			if err := os.MkdirAll(skills, 0o755); err != nil {
+				return err
+			}
+			return os.Symlink("../../own", filepath.Join(skills, "brine"))
+		},
+		"parent outside the project": func(skills string) error { return os.Symlink(outside, skills) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			if _, err := Run(payload, root, "v1", opts); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.MkdirAll(claudeViewScratch(root, "old"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := setup(filepath.Join(root, ".claude", "skills")); err != nil {
+				t.Fatal(err)
+			}
+			before := snapshotTree(t, root)
+			if _, err := Run(payload, root, "v1", opts); err != nil {
+				t.Fatal(err)
+			}
+			assertSameTree(t, before, snapshotTree(t, root))
+			if left, _ := os.ReadDir(outside); len(left) != 0 {
+				t.Errorf("install wrote outside the project: %v", left)
+			}
+		})
+	}
+}
+
+// T-161 decision 2: the stamp comes last, so a run that fails halfway leaves
+// the old version on record and doctor still warns.
+func TestRunStampsLast(t *testing.T) {
+	payload := os.DirFS(payloadRoot())
+	root := t.TempDir()
+	opts := Options{ProjectName: "demo", ProjectPath: ".", InTree: true}
+	if _, err := Run(payload, root, "v1", opts); err != nil {
+		t.Fatal(err)
+	}
+	// A file where the pi scaffolds' directory belongs fails the last step
+	// before the stamp.
+	if err := os.WriteFile(filepath.Join(root, ".pi"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	opts.Agents.Pi = true
+	if _, err := Run(payload, root, "v2", opts); err == nil {
+		t.Fatal("want the pi scaffold step to fail")
+	}
+	if cfg, err := config.Load(filepath.Join(root, config.FileName)); err != nil || cfg.PayloadVersion != "v1" {
+		t.Errorf("payload_version = %q (err %v) after a failed run, want v1", cfg.PayloadVersion, err)
+	}
+}
+
+func TestCompareSkill(t *testing.T) {
+	payload := fstest.MapFS{
+		"skill/SKILL.md":      {Data: []byte("skill")},
+		"skill/res/a.md":      {Data: []byte("a")},
+		"skill/res/deep/b.md": {Data: []byte("b")},
+	}
+	cases := []struct {
+		name   string
+		tamper func(p func(string) string) error // p maps a payload path to its installed one
+		want   SkillDrift
+	}{
+		{"identical", func(p func(string) string) error { return nil }, SkillDrift{}},
+		{"changed bytes", func(p func(string) string) error {
+			return os.WriteFile(p("res/a.md"), []byte("A"), 0o644)
+		}, SkillDrift{Changed: []string{"res/a.md"}}},
+		{"missing file", func(p func(string) string) error { return os.Remove(p("SKILL.md")) },
+			SkillDrift{Missing: []string{"SKILL.md"}}},
+		{"missing directory", func(p func(string) string) error { return os.RemoveAll(p("res")) },
+			SkillDrift{Missing: []string{"res/"}}},
+		{"extra file", func(p func(string) string) error {
+			return os.WriteFile(p("res/mine.md"), nil, 0o644)
+		}, SkillDrift{Extra: []string{"res/mine.md"}}},
+		{"extra directory with contents", func(p func(string) string) error {
+			if err := os.MkdirAll(p("mine/sub"), 0o755); err != nil {
+				return err
+			}
+			return os.WriteFile(p("mine/sub/x"), nil, 0o644)
+		}, SkillDrift{Extra: []string{"mine/"}}},
+		{"symlink in place of a file", func(p func(string) string) error {
+			if err := os.Rename(p("SKILL.md"), p("../real.md")); err != nil {
+				return err
+			}
+			return os.Symlink("../real.md", p("SKILL.md"))
+		}, SkillDrift{Changed: []string{"SKILL.md"}}},
+		{"directory in place of a file", func(p func(string) string) error {
+			if err := os.Remove(p("SKILL.md")); err != nil {
+				return err
+			}
+			return os.MkdirAll(p("SKILL.md/sub"), 0o755)
+		}, SkillDrift{Changed: []string{"SKILL.md"}}},
+		{"file in place of a directory", func(p func(string) string) error {
+			if err := os.RemoveAll(p("res")); err != nil {
+				return err
+			}
+			return os.WriteFile(p("res"), nil, 0o644)
+		}, SkillDrift{Changed: []string{"res/"}}},
+		{"file in place of the skill directory", func(p func(string) string) error {
+			if err := os.RemoveAll(p("")); err != nil {
+				return err
+			}
+			return os.WriteFile(p(""), nil, 0o644)
+		}, SkillDrift{Changed: []string{"./"}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			dst := filepath.Join(root, filepath.FromSlash(SkillDir))
+			if err := writeSkillPayload(payload, dst); err != nil {
+				t.Fatal(err)
+			}
+			if err := tc.tamper(func(rel string) string { return filepath.Join(dst, filepath.FromSlash(rel)) }); err != nil {
+				t.Fatal(err)
+			}
+			existed, drift, err := CompareSkill(payload, root)
+			if err != nil || !existed || !reflect.DeepEqual(drift, tc.want) {
+				t.Errorf("CompareSkill = %v, %+v, %v; want true, %+v, nil", existed, drift, err, tc.want)
+			}
+		})
+	}
+	if existed, drift, err := CompareSkill(payload, t.TempDir()); existed || drift.Any() || err != nil {
+		t.Errorf("no skill directory: got %v, %+v, %v", existed, drift, err)
+	}
+}
+
+// T-161 decision 8: the new stamp must not hide a stale Claude copy, so an
+// install that leaves claude out still refreshes one pickle made — and creates
+// no view where there was none.
+func TestRunWithoutClaudeRefreshesExistingCopy(t *testing.T) {
+	refuse := func(string, string) error { return errors.New("no symlinks here") }
+	old := symlink
+	symlink = refuse
+	t.Cleanup(func() { symlink = old })
+
+	payload := os.DirFS(payloadRoot())
+	opts := Options{ProjectName: "demo", ProjectPath: ".", InTree: true}
+	root := t.TempDir()
+	if _, err := Run(payload, root, "v1", opts); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(payload, root, "v2", opts); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(root, ".claude")); !os.IsNotExist(err) {
+		t.Errorf("install without claude created a view: %v", err)
+	}
+
+	withClaude := opts
+	withClaude.Agents.Claude = true
+	if _, err := Run(payload, root, "v2", withClaude); err != nil {
+		t.Fatal(err)
+	}
+	copied := filepath.Join(root, filepath.FromSlash(ClaudeSkillLink), "SKILL.md")
+	if err := os.WriteFile(copied, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(root, "CLAUDE.md")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(payload, root, "v3", opts); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(copied); err != nil || string(b) == "old" {
+		t.Errorf("the Claude copy is still stale (err %v)", err)
+	}
+	if _, err := os.Lstat(filepath.Join(root, "CLAUDE.md")); !os.IsNotExist(err) {
+		t.Errorf("install without claude wrote CLAUDE.md: %v", err)
+	}
+
+	// A refresh killed mid-swap leaves only the parked copy.
+	view := filepath.Join(root, filepath.FromSlash(ClaudeSkillLink))
+	if err := os.Rename(view, claudeViewScratch(root, "old")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(payload, root, "v4", opts); err != nil {
+		t.Fatal(err)
+	}
+	if !IsClaudeViewCopy(root) || exists(claudeViewScratch(root, "old")) {
+		t.Error("a killed refresh was not finished")
 	}
 }
 
@@ -805,7 +1062,7 @@ func TestScaffoldTicketsLabelsSecondRun(t *testing.T) {
 //
 // The skill directory is pickle-owned and documented as "replaced wholesale";
 // upgrade's wipe-and-recopy is what makes that true. An earlier revision of
-// this ticket gated that wipe on skillPayloadDiffers — which compares file
+// this ticket gated that wipe on the skill comparison — which compared file
 // *contents* — and so silently stopped repairing three kinds of tampering it
 // cannot see. Each assertion below failed on that revision and passes on
 // stock main.
@@ -1007,7 +1264,7 @@ func TestSkillDirLabelParity(t *testing.T) {
 }
 
 // TestUpgradeSurvivesAnUnreadableSkillEntry is the T-013 review's B4
-// regression: skillPayloadDiffers is advisory — it picks a label and nothing
+// regression: CompareSkill is advisory there — it picks a label and nothing
 // else — but it runs before the wipe, so an error escaping it aborted the
 // entire upgrade. An unreadable directory in the skill tree made
 // `pickle upgrade` exit 1 without refreshing markers, scaffolds, hooks or the
