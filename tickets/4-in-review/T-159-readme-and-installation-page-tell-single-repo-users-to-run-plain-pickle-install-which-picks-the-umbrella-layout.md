@@ -194,3 +194,4 @@ nothing. Add to `CHANGELOG.md` under `[Unreleased]`, in a new `### Fixed` sectio
 - 2026-12-30 — TO DO → READY: plan complete; user chose to correct the skill too, with the agent asking when the layout is unclear
 - 2026-12-30 — plan amended inline: Outcome and changelog wording narrowed, since the skill only reaches an agent once brine is installed somewhere it can read (applicability gate, non-blocking); its second finding, that only umbrella → in-tree is refused outright, noted and closed because neither direction switches
 - 2026-12-30 — READY → IN DEVELOPMENT: picked up; applicability gate found nothing blocking
+- 2026-12-30 — IN DEVELOPMENT → IN REVIEW: acceptance green
