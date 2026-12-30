@@ -113,6 +113,33 @@ Summarise, and tidy the branch into two commits, no push:
 
 ## Review
 
+Review 1 (2026-12-30), branch `feat/T-166-cloudsmith-repo-rename` at `2c374b3`; F1 fixed in `abbf727`.
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F1 | non-blocking | spec-unclear | fixed inline | The migration paragraph announced two steps, remove and add, but the block after it held only the remove command | `docs/user-manual/installation.adoc:53-61` at `2c374b3` | End the sentence at the remove step, and put "Then add the repository as above." after the block |
+
+Dispositions: 1 fixed inline (F1); 0 folded, 0 new tickets, 0 noted.
+cost: estimated S, actual S
+
+Verdict: no blocking findings.
+
+- [x] Reviewer independence (step 0): the session wrote the branch, so the audits were delegated to a fresh sub-agent. Discarded: `just dist-check` fails on the deprecated `brews` key (it exits 0; the recipe accepts that exit code). The reviewer's note on a stale agent-memory line was also wrong, and is outside the repository
+- [x] In-tree stale-branch check (step 0a): `pickle doctor`, 0 errors, 0 warnings
+- [x] Implementation audit: tasks 1 to 4 and decisions 1 to 4 met. Acceptance re-run by the reviewer: migration and by-hand install both give pickle 1.6.1 in `ubuntu:24.04` (arm64); build, test, lint and docs-check pass
+- [x] Correctness hunt (step 3): host tool path (`/code-review low`, run by the top-level session), 0 findings, 0 discarded; angle 7 run separately by the delegated reviewer, 0 findings
+- [x] Consistency audit (step 4): the old name remains only in the migration note, two changelog entries and archived tickets and retros
+- [x] Documentation audit (step 4a): manual, README, RELEASING and CHANGELOG covered; docs-check passes, also after F1
+- [x] Docs-readability pass (step 4b): skipped, a conscious skip for about ten changed lines of prose
+- [x] Findings recorded (step 5)
+- [x] Ticket moved to `tickets/6-done/` (step 6)
+- [x] Governing documents (step 7): `DESIGN.md` names no repository slug and stays correct; T-147 is an archive and is not edited
+- [x] Impact sweep (step 8): T-159 edits other sections of `README.md` and `installation.adoc`; no assumption changed
+- [x] Commits and pull request attributes presented for approval (step 9)
+
+Not tested: the push to Cloudsmith (it needs a release, and the secret's write access to
+`codcod/pickle` is a human check), and installs on amd64 or Debian.
+
 ## History
 
 - 2026-12-30 — created (TO DO). source: chat: the user renamed the Cloudsmith repository from pickle-cli to pickle and asked what the project needs; the old URLs return 404
@@ -120,3 +147,4 @@ Summarise, and tidy the branch into two commits, no push:
 - 2026-12-30 — plan amended inline: applicability check, no blocking findings; G1 (acceptance step 2 lacked its container prerequisites) and G2 (it tested only one of the two old source files) fixed inline; G3 (Cloudsmith's own metadata and key user id still say pickle-cli), G4 (the 1.6.1 PDF and EPUB keep the old commands until the next release) and G5 (T-159 edits other parts of the same two files) noted
 - 2026-12-30 — READY → IN DEVELOPMENT: picked up
 - 2026-12-30 — IN DEVELOPMENT → IN REVIEW: acceptance green
+- 2026-12-30 — IN REVIEW → DONE: no blocking findings; 1 fixed inline (F1)

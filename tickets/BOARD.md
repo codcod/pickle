@@ -20,11 +20,10 @@ Last updated: 2026-12-30
 
 ## IN REVIEW
 
-### pickle (1/1)
+### pickle (0/1)
 
 | id | title | depends-on |
 |---|---|---|
-| T-166 | point the docs and release workflow at the renamed Cloudsmith apt repository codcod/pickle | [] |
 
 ## REWORK
 
@@ -188,6 +187,7 @@ Last updated: 2026-12-30
 | T-163 | Brine rules agree with each other and pickup stops only on a blocking finding | yes — merged to main (c0e0ba0, https://github.com/codcod/pickle/commit/c0e0ba0) |
 | T-164 | pickle ticket commands accept lowercase ticket ids | yes — merged to main (e5447fb, https://github.com/codcod/pickle/commit/e5447fb) |
 | T-165 | the skill says an in-tree project has one child, but further nested children are allowed | yes — merged to main (5a7318c, https://github.com/codcod/pickle/commit/5a7318c) |
+| T-166 | point the docs and release workflow at the renamed Cloudsmith apt repository codcod/pickle | no — publish-gated |
 
 ## DROPPED
 
