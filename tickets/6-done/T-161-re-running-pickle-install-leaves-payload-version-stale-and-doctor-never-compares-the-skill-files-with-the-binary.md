@@ -374,3 +374,4 @@ cost: estimated S, actual M — two rework rounds over the Claude copy case adde
 - 2026-12-30 — IN REVIEW → REWORK: 1 blocking finding: F7 the parked-copy check acts on a view that is not pickle's
 - 2026-12-30 — REWORK → IN REVIEW: finding F7 fixed
 - 2026-12-30 — IN REVIEW → DONE: clean re-review; 3 fixed inline, 4 noted, 0 folded, 0 new tickets; publish pending approval
+- 2026-12-30 — merged to main (PR #131, 27916b1, https://github.com/codcod/pickle/commit/27916b1)
