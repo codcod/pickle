@@ -294,3 +294,4 @@ cost: estimated S, actual S
 - 2026-12-30 — IN REVIEW → REWORK: F1 blocking: control characters in an answer make the shown command differ from the one that runs
 - 2026-12-30 — REWORK → IN REVIEW: findings fixed
 - 2026-12-30 — IN REVIEW → DONE: re-review clean; 3 fixed inline, 4 noted, 0 new tickets
+- 2026-12-30 — merged to main (PR #129, 2860e95, https://github.com/codcod/pickle/commit/2860e95)

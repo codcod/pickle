@@ -183,7 +183,7 @@ Last updated: 2026-12-30
 | T-155 | pickle run --dry-run: show the next unattended action and why the other tickets wait | yes — merged to main (9784f5f, https://github.com/codcod/pickle/commit/9784f5f) |
 | T-157 | pickle run: work through unattended tickets in sandboxed sessions up to a clean local review | yes — merged to main (2fbbba5, https://github.com/codcod/pickle/commit/2fbbba5) |
 | T-158 | pickle run: publish reviewed tickets as pull requests and certify the exact commit | yes — merged to main (fbf05aa, https://github.com/codcod/pickle/commit/fbf05aa) |
-| T-160 | pickle install -i asks for the layout and child settings, shows the resulting command, then runs it | no — publish-gated |
+| T-160 | pickle install -i asks for the layout and child settings, shows the resulting command, then runs it | yes — merged to main (PR #129, 2860e95, https://github.com/codcod/pickle/commit/2860e95) |
 | T-162 | pickle run can use GitHub Copilot CLI for its sessions instead of Claude Code | yes — merged to main (9117711, https://github.com/codcod/pickle/commit/9117711) |
 | T-163 | Brine rules agree with each other and pickup stops only on a blocking finding | yes — merged to main (c0e0ba0, https://github.com/codcod/pickle/commit/c0e0ba0) |
 | T-164 | pickle ticket commands accept lowercase ticket ids | yes — merged to main (e5447fb, https://github.com/codcod/pickle/commit/e5447fb) |
