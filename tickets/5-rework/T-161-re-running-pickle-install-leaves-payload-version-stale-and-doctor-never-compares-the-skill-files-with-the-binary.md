@@ -283,7 +283,31 @@ repository must report 0 errors and 0 warnings (it only reads, and the skill her
 
 ## Review
 
-<!-- empty until IN REVIEW -->
+Reviewed 2026-12-30 at e15a9e4. **Verdict: rework, two blocking findings (F1, F2).**
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F1 | blocking | correctness | — | The new `doctor` warning prints names of extra skill entries raw, so a file name from a cloned repository can forge an output line or send escape codes to the terminal | Reproduced: `touch "$K/$(printf 'a\nERROR: forged\033[31mred')"`, then `doctor` prints a line starting `ERROR: forged` and a raw escape code | `checkSkillDrift` in `internal/doctor/doctor.go`: quote a name that holds unprintable characters |
+| F2 | blocking | correctness | — | If install is killed while it swaps the Claude copy, the next install without `claude` in `--agent` finds no view, skips the refresh and stamps the new version. The view stays missing and `doctor` reports nothing | Reproduced: with the copy parked at `.claude/.brine.pickle-old` and no view, `install --in-tree --agent opencode` leaves both as they are; `doctor` gives 0 errors, 0 warnings. `Upgrade` checks for the parked copy, `Run` does not | `Run` in `internal/install/install.go`: use the same check as `Upgrade` |
+| F3 | non-blocking | design | fixed inline | `return res, stampVersion(…, &res)` relied on an evaluation order the Go spec leaves open | `Run` and `Upgrade` at e15a9e4; no wrong output seen | done in 601cb91: two statements |
+| F4 | non-blocking | test-gap | fixed inline | No test covered decision 2, that the stamp is written last | Moving the stamp earlier in `Run` failed no test | done in 601cb91: `TestRunStampsLast` |
+| F5 | non-blocking | stale-xref | fixed inline | The `config.go` package comment still said install only ever writes `pickle.toml` when it does not exist | `internal/config/config.go:12-14` at e15a9e4 | done in 601cb91 |
+| F6 | non-blocking | correctness | noted | With `core.autocrlf=true`, `doctor` lists every skill text file as changed, and the warning can return when git checks those files out again | Follows T-161 decision 5, settled at refinement: four such warnings exist today, and one `pickle upgrade` clears them all | none needed; a shipped `.gitattributes` would fix all five |
+
+Dispositions: 3 fixed inline (F3, F4, F5), 1 noted (F6), 0 folded, 0 new tickets. F1 and F2 are blocking and take none.
+cost: estimated S, actual S
+
+- [x] Reviewer independence (step 0): delegated to a fresh sub-agent with the fixed prompt, because this session wrote the branch. Its four findings were checked by hand and kept (F1, F3, F4, F5), none discarded. It rated F1 non-blocking; raised to blocking here
+- [x] In-tree stale-branch check (step 0a): branch rebased on `main`, then `pickle doctor` gave 0 errors, 0 warnings
+- [x] Implementation audit: tasks 1 to 4 done in the files they name, decisions 1 to 8 honoured. Acceptance test gives `ok1` to `ok8`; `just build`, `just test`, `just lint` and `just docs-check` pass
+- [x] Correctness hunt (step 3): host code-review tool at level low, run by the top-level session, two findings (F2, F6), none discarded. Angle 7 run separately by the delegated reviewer (F1)
+- [x] Consistency audit (step 4): F5
+- [x] Documentation audit (step 4a): manual, `DESIGN.md` and changelog cover the change; docs build passes
+- [x] Docs-readability pass (step 4b): fresh sub-agent, worktree clean and HEAD unmoved after it. 6 suggestions, all quotes found and inside the diff, all applied
+- [x] Findings recorded with severity, class and disposition (step 5)
+- [x] Ticket moved to `5-rework/` (step 6)
+- [x] Governing documents (step 7): `DESIGN.md` § 9 updated by the branch
+- [ ] Impact sweep (step 8) and approval of the commit messages and pull request (step 9): wait for a clean re-review
 
 ## History
 
@@ -292,3 +316,4 @@ repository must report 0 errors and 0 warnings (it only reads, and the skill her
 - 2026-12-30 — plan amended inline: applicability gate, no blocking findings. Install also refreshes an existing Claude copy without `claude` in `--agent` (else the new stamp would hide a stale copy); the wording in `config.go` and `cli.go` added; three `CompareSkill` details pinned. Noted, no change: a version line install cannot edit is reported before any flag mismatch; a `.DS_Store` in the skill directory counts as extra
 - 2026-12-30 — READY → IN DEVELOPMENT: picked up
 - 2026-12-30 — IN DEVELOPMENT → IN REVIEW: acceptance green
+- 2026-12-30 — IN REVIEW → REWORK: 2 blocking findings: F1 raw file names in the doctor warning, F2 parked Claude copy missed

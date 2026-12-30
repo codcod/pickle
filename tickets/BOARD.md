@@ -20,11 +20,10 @@ Last updated: 2026-12-30
 
 ## IN REVIEW
 
-### pickle (1/1)
+### pickle (0/1)
 
 | id | title | depends-on |
 |---|---|---|
-| T-161 | re-running pickle install leaves payload_version stale, and doctor never compares the skill files with the binary | [] |
 
 ## REWORK
 
@@ -32,6 +31,7 @@ Last updated: 2026-12-30
 
 | id | title | open findings |
 |---|---|---|
+| T-161 | re-running pickle install leaves payload_version stale, and doctor never compares the skill files with the binary | 2 blocking findings: F1 raw file names in the doctor warning, F2 parked Claude copy missed |
 
 ## READY (impact order, per child)
 
