@@ -243,7 +243,20 @@ Only the user can try it against a real Docker image and GitHub. Without that, t
 
 ## Review
 
-<!-- empty until IN REVIEW -->
+First review, 2026-12-30, on `feat/T-170-run-check` at c891f8a.
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F1 | blocking | correctness | — | After Ctrl-C, a sandbox that had to be killed is no longer reported, in `--check` and in `pickle run`. The user does not learn that a container may still run. The branch introduced it. | Reproduced: with a sandbox that ignores every signal and a cancelled context, `CheckSetup` returns only "the check was interrupted". `checkTools` returns `errInterrupted` before it looks at `errKilled` | Let `errKilled` through, as `session` and `runCommand` do |
+| F2 | blocking | correctness | — | A sandbox that hangs is tried three times, so the refusal takes three times as long, and each try can leave a container. The branch introduced it. | Reproduced: with `gitTimeout` at 2 seconds, the hanging sandbox starts 3 times. Before, `checkTools` returned at the first failure. The real limit is 5 minutes per try | Stop at a timeout or `errKilled`. Collect only ordinary failures |
+| F3 | blocking | correctness | — | Without a git identity, `--check` finds no error, but `pickle run` cannot start | Reproduced: with `user.useConfigOnly` and no name or email, `ok` is true, and `Run` fails with "git commit-tree: … Please tell me who you are" | Check `git var GIT_AUTHOR_IDENT` and `GIT_COMMITTER_IDENT` |
+| F4 | blocking | correctness | — | `checkTools` hides a tool that fails with the same text as an earlier one, also when a tool in between worked. T-170 decision 5 wants all problems at once | Reproduced by the delegated reviewer: a sandbox that prints "command not found in image" for `claude` and `pickle` but runs `git` reports only `claude` | Forget the last error when a tool runs |
+| F5 | non-blocking | spec-unclear | fixed inline | When `pickle.toml` does not load, the output says that it names no sandbox, although it may | `sandbox` in `setup.go` uses one message for both cases | Word it so that it is true for both |
+| F6 | non-blocking | docs-gap | fixed inline | The configuration page says that `pickle run` never reads `[unattended]` from the checkout, which `--check` does. The manual does not say that this runs the checkout's sandbox command on your machine | `configuration.adoc`, end of the `[unattended]` entry; `cli-run.adoc`, `[#run-check]` | Say both |
+| F7 | non-blocking | docs-gap | fixed inline | Step 5 of `[#run-check]` says "commit and push", but the checkout may be the older one | The error itself says "commit and push it, or pull" | Add "or pull" |
+
+Dispositions: 3 fixed inline (F5, F6, F7). 4 blocking, to rework.
+cost: estimated M, actual M
 
 ## History
 
@@ -253,3 +266,4 @@ Only the user can try it against a real Docker image and GitHub. Without that, t
 - 2026-12-30 — READY → IN DEVELOPMENT: picked up, branch feat/T-170-run-check
 - 2026-12-30 — plan amended inline: the remote's skill is checked for the local agent, so it is also reported beside a broken remote configuration; the progress note goes to stderr, because it is none of the four kinds of line
 - 2026-12-30 — IN DEVELOPMENT → IN REVIEW: acceptance green
+- 2026-12-30 — IN REVIEW → REWORK: 4 blocking findings: F1 to F4
