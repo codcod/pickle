@@ -4,6 +4,7 @@ title: build with Go 1.26.12 so releases get the standard library security fixes
 project: pickle
 depends-on: []
 spawned-by: []
+process: regular
 impact: high
 complexity: low
 cost: S
@@ -174,7 +175,8 @@ git diff --stat main -- go.sum                                    # prints nothi
 # 2. The scan passes with 1.26.12: "No vulnerabilities found.", exit 0
 GOTOOLCHAIN=go1.26.12 go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
-# 3. The same scan fails on the old version, so the weekly check can catch a problem: exit 1
+# 3. The same scan fails on the old version, so the weekly check can catch a problem. It must print "Your code is
+#    affected by 32 vulnerabilities" (or more) and "exit status 3"; exit 1 alone can also mean the scan did not run
 O=$(mktemp -d) && git archive 90caba1 | tar -x -C "$O" && (cd "$O" && \
   GOTOOLCHAIN=go1.26.0 go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...); echo "exit $?"
 
@@ -236,3 +238,5 @@ Scan results depend on the day: if step 2 reports something published after 2026
 
 - 2026-12-30 — created (TO DO). source: chat: refining T-167 showed that releases are built with Go 1.26.0; a scan found 32 reachable standard library vulnerabilities, none with 1.26.12
 - 2026-12-30 — TO DO → READY: plan complete; user chose a weekly govulncheck workflow and a 1.6.3 release after the merge
+- 2026-12-30 — plan amended inline: acceptance step 3 now checks the scan's own output, because `go run` exits 1 for any failure (applicability audit A1). A2 noted: push `main` before the feature branch. A3 noted: GitHub disables schedules in a public repository after 60 days without activity
+- 2026-12-30 — READY → IN DEVELOPMENT: picked up, branch feat/T-168-build-with-go-1-26-12; applicability audit: 0 blocking, 1 fixed inline, 2 noted

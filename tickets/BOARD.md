@@ -13,10 +13,11 @@ Last updated: 2026-12-30
 
 ## IN DEVELOPMENT
 
-### pickle (0/1)
+### pickle (1/1)
 
 | id | title | depends-on |
 |---|---|---|
+| T-168 | build with Go 1.26.12 so releases get the standard library security fixes | [] |
 
 ## IN REVIEW
 
@@ -38,7 +39,6 @@ Last updated: 2026-12-30
 
 | id | title | impact | complexity | cost | depends-on | family |
 |---|---|---|---|---|---|---|
-| T-168 | build with Go 1.26.12 so releases get the standard library security fixes | high | low | S | [] |  |
 
 ## TO DO (impact order, per child)
 
