@@ -13,10 +13,11 @@ Last updated: 2026-12-30
 
 ## IN DEVELOPMENT
 
-### pickle (0/1)
+### pickle (1/1)
 
 | id | title | depends-on |
 |---|---|---|
+| T-170 | pickle run --check reports everything that still keeps the loop from starting | [] |
 
 ## IN REVIEW
 
@@ -38,7 +39,6 @@ Last updated: 2026-12-30
 
 | id | title | impact | complexity | cost | depends-on | family |
 |---|---|---|---|---|---|---|
-| T-170 | pickle run --check reports everything that still keeps the loop from starting | high | medium | M | [] |  |
 
 ## TO DO (impact order, per child)
 

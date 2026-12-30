@@ -4,6 +4,7 @@ title: pickle run --check reports everything that still keeps the loop from star
 project: pickle
 depends-on: []
 spawned-by: []
+process: regular
 impact: high
 complexity: medium
 cost: M
@@ -73,6 +74,7 @@ git checkout -b feat/T-170-run-check
 
 Commit locally as you go. Do not push and do not open a merge request without the user's approval. Before pushing, run
 `git fetch origin main && git diff --name-only origin/main...HEAD | grep '^tickets/'`, which must print nothing.
+The bookkeeping commits on `main` must be pushed first, with the user's approval, or the check lists them.
 
 ### Prerequisite gate (hard)
 
@@ -117,7 +119,8 @@ token is needed: the tests use the stand-ins that `internal/run` already has.
   `install` command) and then for `resources/unattended.md` beside it (fix: `pickle upgrade`). `Run` calls it for
   `l.trusted` and keeps the prefix `on origin/<base>` and the advice to push. Add the comment of decision 4.
 - `internal/run/clone.go`: move the first half of `lockRemote`, up to the refusal, into
-  `func (l *loop) foreignLock() (id string, err error)`, which only reads. `lockRemote` calls it. `TakeOver` works as before.
+  `func (l *loop) foreignLock() (id string, err error)`, which only reads. It returns the id and, unless `l.TakeOver`, the
+  refusal. `lockRemote` calls it, and sets `old = ""` when `!l.owns(id)`, so `TakeOver` works as before.
 - `internal/run/session.go`, `checkTools`: try all three tools and join the errors. When a tool fails for exactly the same
   reason as the one before, leave it out: with Docker stopped, one line is enough. Return at once when `ctx` is done.
 - `internal/run/certify.go`: split `func commandsOf(child config.Project) []string` out of `projectCommands`.
@@ -125,26 +128,29 @@ token is needed: the tests use the stand-ins that `internal/run` already has.
 #### Task 2 — `CheckSetup` in a new file `internal/run/setup.go`
 
 `func CheckSetup(ctx context.Context, o Options) (ok bool, err error)` prints each line to `o.Out` as soon as it is known,
-because the commands can take long. `err` is only for an interruption. A joined error becomes one `error:` line per problem.
-Every text goes through `OneLine`. The order:
+because the commands can take long. `err` is only for an interruption. A joined error becomes one `error:` line per problem:
+split `err.Error()` at newlines before `OneLine`, because `prepare` wraps the joined error and a type assertion then fails.
+In step 7, every problem gets the prefix `on origin/<base>:`, not only the first. The order:
 
 1. **Local files.** Load `pickle.toml` from `o.Root` (`config.ErrNoDirectory` becomes `errNestedChild`, as in `prepare`). Then
    `Supported`, `auditErr` under `lock.WithShared`, and `checkSkill`. Without an `[unattended]` section, use an empty
    `config.Unattended` from here on, so that the default agent applies and nothing dereferences nil. Warn about
-   empty commands in one line that names them, about `rick = true` (every ticket of that child would wait), and about a
+   empty commands in one line per child that names both, about `rick = true` (every ticket of that child would wait), and about a
    sandbox that is exactly `["env"]`.
 2. **GitHub.** `open`, then `checkGitHub`. When `open` fails, everything from step 3 on is not checked.
 3. **Clones.** `lockLocal`, `identity`, `prepare`. Keep an error of `prepare` for step 7, unless it is a `gitError`: then
    the clone is not current and everything after it is not checked. Afterwards set `l.cfg` to the local configuration.
 4. **Remote.** `foreignLock`, then `git push --dry-run origin HEAD:refs/heads/<base>` in the trusted clone.
-5. **Sandbox.** Only with a local configuration that names a sandbox: `freshWork(nil)`, `checkTools`, then `runCommand` with the
-   command `:`, which proves that the sandbox can read `{trusted}`, write `{work}` and start `sh`. Then `probe`, whose
-   warnings must reach stdout as `warning:` lines and count.
+5. **Sandbox.** Only with a local configuration that names a sandbox: `freshWork(nil)`, then `checkTools`. Only when that found
+   no error, `runCommand` with the command `:`, which proves that the sandbox can read `{trusted}`, write `{work}` and start
+   `sh`. Only when that passes, `probe`, whose warnings must reach stdout as `warning:` lines and count. Print a
+   `not checked:` line for what was skipped.
 6. **Project commands.** Only without an error so far: print that they run and how long each may take, then
-   `tryCommands(ctx, l.head, commandsOf(child))`. A failure names the command, the reason and the `tail` of its output.
+   `tryCommands(ctx, l.head, commandsOf(child))` for each child in `l.cfg.Projects`, up to the first failure: the configuration
+   may have no child, or several at `.`. A failure names the command, the reason and the `tail` of its output.
 7. **What is pushed.** Only when step 1 found no error. Report the error kept from `prepare`, or else run `checkSkill` on the
    trusted clone with the configuration of the remote. Then compare the two `pickle.toml` files, ignoring `\r`. Each
-   difference is an error that ends in "commit and push it".
+   difference is an error that ends in "commit and push it, or pull", because the checkout may be the older one.
 8. **What it cannot check.** Always two `not checked:` lines: the agent's sign-in in the sandbox, with `pickle run --max-tickets 1`
    as the way to try it, and whether branch protection on GitHub allows a direct push to the base branch.
 
@@ -160,11 +166,12 @@ Every text goes through `OneLine`. The order:
 
 - The fixtures need the new file: `newProject` in `internal/run/loop_test.go` and `setUp` in `copilot_test.go` write
   `resources/unattended.md` next to `SKILL.md`. Look for other places that write a `SKILL.md`.
-- New `internal/run/setup_test.go`, with `isolate` and `newProject`. After each case, `p.unlocked()` holds, the origin's `main`
-  has not moved, and no session has started. Cases:
+- New `internal/run/setup_test.go`, with `isolate` and `newProject`. After each case, `p.unlocked()` holds (the
+  case with a foreign lock compares the id of its ref instead), the origin's `main` has not moved, and no session has started. Cases:
   - A complete setup: no `error:` line, `ok` is true, and the warning about `["env"]` is there.
   - No `[unattended]` section and an outdated skill, both only local: both errors in one run, and the sandbox is not checked.
-  - `claude` missing and another version of `pickle` in the sandbox: both errors in one run.
+  - `claude` missing and another version of `pickle` in the sandbox: both errors in one run. Overwrite the stand-in for
+    `claude` with one that exits with 1, in a test with its own `isolate`: a real one may be on `PATH`.
   - A sandbox command that always fails with the same message: one error, not three.
   - A sandbox that cannot write to the work clone: an error from the `:` command. Use a wrapper script as the sandbox.
   - A test command that fails on the base: an error with its name and output. With an earlier error, it does not run.
@@ -172,8 +179,8 @@ Every text goes through `OneLine`. The order:
   - A lock of another loop on the remote, and a held local lock: an error each. The lock on the remote is unchanged.
   - `permission` set to `READ`: the error of `checkGitHub`, and the later checks still run.
 - `internal/run/loop_test.go`: `Run` refuses a skill without `resources/unattended.md` and names `pickle upgrade`.
-- `internal/cli/run_test.go`: `--check` with `--dry-run` and with `--budget` is a usage error. In a test of its own, because
-  `TestRunRefusals` wants an empty stdout: without an origin, the exit code is 1 and stdout has both the missing section
+- `internal/cli/run_test.go`: `--check` with `--dry-run` and with `--budget` is a usage error. In a test of its own, `TestRunCheck`,
+  because `TestRunRefusals` wants an empty stdout: without an origin, the exit code is 1 and stdout has both the missing section
   and the missing origin.
 
 ### Acceptance test
@@ -192,7 +199,7 @@ Every text goes through `OneLine`. The order:
 
    ```
    go test ./internal/run -run 'TestCheckSetup' -v
-   go test ./internal/cli -run 'TestRunRefusals|TestCompletion' -v
+   go test ./internal/cli -run 'TestRunRefusals|TestRunCheck|TestCompletion' -v
    ```
 
 3. The real binary, in a throwaway directory without a remote:
@@ -214,8 +221,10 @@ Only the user can try it against a real Docker image and GitHub. Without that, t
 ### Docs update (mandatory when user-facing)
 
 - `docs/user-manual/cli-run.adoc`: the synopsis, the option, and a section `[#run-check]` after the one on `--dry-run`, with an
-  example of the output, what it runs in the sandbox, and what it cannot check.
-- `docs/user-manual/cli-reference.adoc`: a row in the table of commands.
+  example of the output, what it runs in the sandbox, and what it cannot check. Also correct the requirements in the
+  section on `--dry-run`, which does not check the skill either, and add `--check` to the exit codes and to what is written: it can
+  create both clones and replaces `work`.
+- `docs/user-manual/cli-reference.adoc`: a row in the table of commands, and the list of commands that take only the shared lock.
 - `docs/user-manual/concepts/running-the-loop.adoc`: the sentence that `pickle run` does not check the skill is no longer
   true. Add `pickle run --check` before the first run. Leave the order of the guide alone: that is T-171.
 - `CHANGELOG.md`, under `[Unreleased]`: *Added* for `--check`. *Changed* for the refusal of an outdated skill and for reporting
@@ -240,3 +249,5 @@ Only the user can try it against a real Docker image and GitHub. Without that, t
 
 - 2026-12-30 — created (TO DO). source: chat: the user found the change from regular to unattended not obvious; comparing ways to ease it showed that no command says what is still missing
 - 2026-12-30 — TO DO → READY: plan complete
+- 2026-12-30 — plan amended inline: the applicability gate found nothing blocking; its 9 non-blocking findings corrected the sandbox and child handling, error splitting, `foreignLock`, tests, docs list and pre-push check
+- 2026-12-30 — READY → IN DEVELOPMENT: picked up, branch feat/T-170-run-check
