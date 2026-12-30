@@ -13,10 +13,11 @@ Last updated: 2026-12-30
 
 ## IN DEVELOPMENT
 
-### pickle (0/1)
+### pickle (1/1)
 
 | id | title | depends-on |
 |---|---|---|
+| T-167 | delay dependency updates by a week and stop CI and release tools upgrading without a PR | [] |
 
 ## IN REVIEW
 
@@ -38,7 +39,6 @@ Last updated: 2026-12-30
 
 | id | title | impact | complexity | cost | depends-on | family |
 |---|---|---|---|---|---|---|
-| T-167 | delay dependency updates by a week and stop CI and release tools upgrading without a PR | medium | low | S | [] |  |
 
 ## TO DO (impact order, per child)
 

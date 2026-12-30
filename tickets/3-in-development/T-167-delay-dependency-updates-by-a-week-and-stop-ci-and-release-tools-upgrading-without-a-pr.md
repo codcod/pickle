@@ -4,6 +4,7 @@ title: delay dependency updates by a week and stop CI and release tools upgradin
 project: pickle
 depends-on: []
 spawned-by: []
+process: regular
 impact: medium
 complexity: low
 cost: S
@@ -112,7 +113,8 @@ commit all four files. In a trial on 2026-12-30 it changed only the `uses:` line
 In `RELEASING.md`, add a section `## Updating CI and release dependencies` before `## Validating locally
 (no publish)`. It says:
 
-- Dependabot proposes Go modules and actions once a version is 7 days old. Security updates do not wait.
+- Dependabot proposes Go modules and actions once a version is 7 days old. Security updates skip
+  the wait, when Dependabot security updates are enabled in the repository settings.
 - After adding or changing a `uses:` by hand, run `gh actions-lock` and commit the lockfile. Give the
   pinned install command from the prerequisite gate.
 - A changed `owner_id` or `repo_id` in a lockfile diff means the action's repository is not the one
@@ -153,8 +155,9 @@ cat .github/workflows/ci.yml .github/workflows/release.yml | grep -c "version: '
 grep -A1 'cooldown:' .github/dependabot.yml | grep -c 'default-days: 7'          # 2
 ```
 
-After the push, `ci` and `manual-smoke` are green on the branch. That is the only proof that GitHub
-accepts the lockfile and that the pinned GoReleaser installs. `release.yml` itself runs first at the next
+After the push, `manual-smoke` is green on the branch; once the PR is open, `ci` is green on it (it does
+not run on a branch push). That is the only proof that GitHub accepts the lockfile and that the pinned
+GoReleaser installs. `release.yml` itself runs first at the next
 tag.
 
 After each setting is changed:
@@ -193,3 +196,5 @@ section in Task 4. Deliberately no `CHANGELOG.md` entry, as for T-088.
 
 - 2026-12-30 — created (TO DO). source: chat: exploring a one-week delay on dependency upgrades showed that the riskiest ones never go through Dependabot
 - 2026-12-30 — TO DO → READY: plan complete; lockfile and repository-setting enforcement confirmed by the user
+- 2026-12-30 — plan amended inline: `ci` runs on the PR, not on a branch push, and RELEASING.md states that security updates depend on a repository setting (both from the pickup applicability audit)
+- 2026-12-30 — READY → IN DEVELOPMENT: picked up, branch feat/T-167-delay-dependency-updates
