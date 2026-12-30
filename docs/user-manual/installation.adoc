@@ -165,6 +165,10 @@ An install records the layout and refuses to switch it afterwards, so pick the
 right one first: <<install-layout>>. <<your-first-project>> continues from the
 one-repository case.
 
+If you would rather answer questions than choose flags, `pickle install -i` asks for
+the settings, shows the resulting commands and runs them once you confirm:
+<<install-interactive>>.
+
 == Guard ticket bookkeeping (optional)
 
 [source,sh]

@@ -161,7 +161,7 @@ Strategy:
 
 `pickle install` takes **flags** for which agents to wire (`--agent claude,pi,opencode`) or
 auto-detects from existing `.claude/`, `.pi/`, `AGENTS.md` — there is no interactive prompt
-(§13.4).
+unless you ask for one with `-i` (§13.4).
 
 **Install scope is per-project, not global.** `pickle` installs the skill, board, markers, and
 config into the overarching project's own tree (`.agents/skills/`, `tickets/`, `pickle.toml`,
@@ -173,8 +173,8 @@ own "promote to global" note: `pickle`'s unit is the project.)
 ## 6. Project configuration (captured at `install`, consumed by the skill)
 
 The skill is project-agnostic; the project plugs specifics into its `AGENTS.md` marker block.
-`pickle install` gathers these from `pickle.toml` / flags — non-interactively (§13.4) — and
-writes them.
+`pickle install` gathers these from `pickle.toml` / flags — non-interactively unless given
+`-i` (§13.4) — and writes them.
 
 **Overarching-project config** (one set):
 - **Commit policy** (mirrors `translator`'s, uniform across all children):
@@ -220,8 +220,8 @@ The live command surface — every command, every flag, its full contract — is
 `docs/user-manual/cli-reference.adoc` and the `cli-*.adoc` pages beside it; nothing here should
 describe it a second time, or the two will drift (as they did: this section's `ticket new` synopsis fell behind `--spawned-by`
 and `--family`; its `board sync` prose still described the hand-maintained board T-044
-overturned; and its `install` prose described an interactive registration wizard that was never
-built — §13.4). What survives is what the manual doesn't cover:
+overturned; and its `install` prose described an interactive registration wizard that did not
+exist yet — §13.4). What survives is what the manual doesn't cover:
 
 - **The pre-commit hint shipped as `pickle hooks` (T-057)** — an opt-in `pre-commit` guard that
   refuses staged `tickets/` paths while a feature branch is checked out, installed by
@@ -330,8 +330,10 @@ against the code on 2026-08-04.
    `install --claude-symlink` (`internal/cli/install.go:26`) makes `CLAUDE.md` a symlink to
    `AGENTS.md`; the default is a dual marker block. **This repo uses the symlink**
    (`CLAUDE.md -> AGENTS.md`).
-4. **How opinionated `install` is** — resolved as **flags only**, always writing `pickle.toml`.
-   The "optional wizard" half of the lean was never built: there is no interactive prompt
-   anywhere in `internal/install` or `internal/cli/install.go`. Non-interactive install is
-   what makes `install` scriptable and testable, so the absence is a feature, not a gap.
+4. **How opinionated `install` is** — resolved as **flags by default**, always writing `pickle.toml`.
+   Non-interactive install is what makes `install` scriptable and testable, so it stays the
+   default: without `-i`, `install` never prompts, with or without a terminal. The "optional wizard" half of the
+   lean is the opt-in `pickle install -i` (T-160, `internal/cli/interactive.go`): it only
+   builds ordinary `pickle` command lines, shows them, and runs them once confirmed.
+   `internal/install` has no prompt.
 

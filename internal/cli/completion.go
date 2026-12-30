@@ -31,7 +31,7 @@ func completionSpec() cmdSpec {
 		statuses = append(statuses, bare)
 	}
 	return cmdSpec{subs: []cmdSpec{
-		{name: "install", flags: []string{"--agent", "--build", "--claude-symlink", "--docs", "--hooks", "--in-tree", "--lint", "--no-claude", "--path", "--project", "--test", "--ticket-prefix"}},
+		{name: "install", flags: []string{"--agent", "--build", "--claude-symlink", "--docs", "--hooks", "--in-tree", "--interactive", "-i", "--lint", "--no-claude", "--path", "--project", "--test", "--ticket-prefix"}},
 		{name: "upgrade"},
 		{name: "doctor", flags: []string{"--verbose", "-v"}},
 		{name: "uninstall", flags: []string{"--dry-run", "-n", "--purge"}},

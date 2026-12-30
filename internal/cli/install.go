@@ -31,8 +31,19 @@ func runInstall(args []string) int {
 	claudeSymlink := fs.Bool("claude-symlink", false, "make CLAUDE.md a symlink to AGENTS.md instead of an @AGENTS.md import")
 	agentSpec := fs.String("agent", "", `comma-separated agents to wire up: claude, opencode, pi (default "claude")`)
 	hooks := fs.Bool("hooks", false, "also install the bookkeeping guard hooks (same as `pickle hooks install`)")
+	interactive := fs.Bool("interactive", false, "ask for the settings, show the resulting commands, then run them; takes no other flag")
+	fs.BoolVar(interactive, "i", false, "same as --interactive (shorthand)")
 	if err := fs.Parse(args); err != nil {
 		return exitUsage
+	}
+	if *interactive {
+		alone := fs.NArg() == 0
+		fs.Visit(func(f *flag.Flag) { alone = alone && (f.Name == "i" || f.Name == "interactive") })
+		if !alone {
+			fmt.Fprintln(os.Stderr, "pickle install: -i asks for the settings itself, so it takes no other flag or argument")
+			return exitUsage
+		}
+		return runInstallInteractive()
 	}
 
 	// The layout is never inferred (T-108 decision 1): --in-tree is the only

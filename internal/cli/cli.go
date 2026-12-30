@@ -109,6 +109,7 @@ Setup commands:
   install                 Scaffold tickets/, install the skill, inject the AGENTS.md
                           marker block (and CLAUDE.md's @AGENTS.md import for claude),
                           write pickle.toml, and register the first child-project.
+                          -i, --interactive  ask for the settings, then run the command
                           --in-tree          board inside the child registered at "."
                           --path <dir>       first child for the umbrella layout
                           --project <name>   the child's name (default: root dir name)

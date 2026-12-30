@@ -13,6 +13,11 @@ may change in any release.
 
 ## [Unreleased]
 
+### Added
+
+- `pickle install -i` (or `--interactive`) asks for the layout and settings, shows the resulting commands
+  and runs them once you confirm. Without `-i`, `pickle install` still never asks anything (T-160).
+
 ## [1.6.3] - 2026-12-30
 
 ### Security
