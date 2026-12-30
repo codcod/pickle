@@ -20,10 +20,11 @@ Last updated: 2026-12-30
 
 ## IN REVIEW
 
-### pickle (0/1)
+### pickle (1/1)
 
 | id | title | depends-on |
 |---|---|---|
+| T-161 | re-running pickle install leaves payload_version stale, and doctor never compares the skill files with the binary | [] |
 
 ## REWORK
 
@@ -31,7 +32,6 @@ Last updated: 2026-12-30
 
 | id | title | open findings |
 |---|---|---|
-| T-161 | re-running pickle install leaves payload_version stale, and doctor never compares the skill files with the binary | 1 blocking finding: F7 the parked-copy check acts on a view that is not pickle's |
 
 ## READY (impact order, per child)
 

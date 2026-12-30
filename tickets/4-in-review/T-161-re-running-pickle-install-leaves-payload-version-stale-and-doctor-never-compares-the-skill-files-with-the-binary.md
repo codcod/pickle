@@ -344,3 +344,4 @@ Dispositions: 0 fixed inline, 1 noted (F8), 0 folded, 0 new tickets. F7 is block
 - 2026-12-30 — IN REVIEW → REWORK: 2 blocking findings: F1 raw file names in the doctor warning, F2 parked Claude copy missed
 - 2026-12-30 — REWORK → IN REVIEW: findings fixed
 - 2026-12-30 — IN REVIEW → REWORK: 1 blocking finding: F7 the parked-copy check acts on a view that is not pickle's
+- 2026-12-30 — REWORK → IN REVIEW: finding F7 fixed
