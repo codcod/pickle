@@ -264,3 +264,4 @@ cost: estimated S, actual S
 - 2026-12-30 — READY → IN DEVELOPMENT: picked up
 - 2026-12-30 — IN DEVELOPMENT → IN REVIEW: acceptance green
 - 2026-12-30 — IN REVIEW → REWORK: F1 blocking: control characters in an answer make the shown command differ from the one that runs
+- 2026-12-30 — REWORK → IN REVIEW: findings fixed

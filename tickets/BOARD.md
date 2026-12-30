@@ -20,10 +20,11 @@ Last updated: 2026-12-30
 
 ## IN REVIEW
 
-### pickle (0/1)
+### pickle (1/1)
 
 | id | title | depends-on |
 |---|---|---|
+| T-160 | pickle install -i asks for the layout and child settings, shows the resulting command, then runs it | [] |
 
 ## REWORK
 
@@ -31,7 +32,6 @@ Last updated: 2026-12-30
 
 | id | title | open findings |
 |---|---|---|
-| T-160 | pickle install -i asks for the layout and child settings, shows the resulting command, then runs it | F1 blocking: control characters in an answer make the shown command differ from the one that runs |
 
 ## READY (impact order, per child)
 
