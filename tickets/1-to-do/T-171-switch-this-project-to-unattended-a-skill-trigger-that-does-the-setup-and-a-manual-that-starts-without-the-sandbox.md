@@ -2,7 +2,7 @@
 id: T-171
 title: switch this project to unattended: a skill trigger that does the setup, and a manual that starts without the sandbox
 project: pickle
-depends-on: []
+depends-on: [T-170]
 spawned-by: []
 impact: medium-high
 complexity: low-medium
@@ -71,9 +71,8 @@ with the requirements of the loop. A reader has to work through all of them by h
 - **A published base image** with pickle, git and the agent. It would help, but it has to be maintained with every
   release. Reconsider it if the sandbox is still where people get stuck.
 
-**Order.** Build T-170 first: without `pickle run --check`, the agent cannot tell when the setup is finished. This
-is not recorded as a `depends-on:`, because that needs the user's approval; decide it at refinement. The
-manual's new order does not need T-170.
+**Order.** This ticket depends on T-170, approved by the user on 2026-12-30: without `pickle run --check`, the agent
+cannot tell when the setup is finished.
 
 Related: T-170 (`pickle run --check`), T-153 (unattended mode in the skill), T-157 (the sandbox example), T-162 (GitHub
 Copilot), T-160 (`pickle install -i`).
