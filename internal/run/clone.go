@@ -350,12 +350,12 @@ func (l *loop) fetchCommand(t *ticket.Ticket) string {
 	if err != nil || len(names) == 0 {
 		return ""
 	}
-	return "git fetch " + shellQuote(l.trusted) + " " + shellQuote(names[0]+":"+names[0])
+	return "git fetch " + ShellQuote(l.trusted) + " " + ShellQuote(names[0]+":"+names[0])
 }
 
-// shellQuote quotes s where a shell would not take it literally. A session
+// ShellQuote quotes s where a shell would not take it literally. A session
 // chooses the branch name, and the user pastes the command.
-func shellQuote(s string) string {
+func ShellQuote(s string) string {
 	plain := func(c rune) bool {
 		return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.ContainsRune("/._-:", c)
 	}

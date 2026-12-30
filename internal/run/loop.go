@@ -138,11 +138,11 @@ func (l *loop) report(plan Plan, found map[string]*outside) (*Report, error) {
 		if err != nil {
 			return nil, err
 		}
-		r.Push[t.ID] = []string{l.fetchCommand(t), "git push origin " + shellQuote(names[0])}
+		r.Push[t.ID] = []string{l.fetchCommand(t), "git push origin " + ShellQuote(names[0])}
 		// Later, the user's own copy may be old, and the branch on origin rewritten.
 		if o := found[t.ID]; o.pushed != "" {
-			r.Push[t.ID] = []string{"git fetch " + shellQuote(l.trusted) + " " + shellQuote(names[0]),
-				"git push " + shellQuote("--force-with-lease="+names[0]+":"+o.pushed) + " origin " + shellQuote("FETCH_HEAD:refs/heads/"+names[0])}
+			r.Push[t.ID] = []string{"git fetch " + ShellQuote(l.trusted) + " " + ShellQuote(names[0]),
+				"git push " + ShellQuote("--force-with-lease="+names[0]+":"+o.pushed) + " origin " + ShellQuote("FETCH_HEAD:refs/heads/"+names[0])}
 		}
 	}
 	return r, nil
