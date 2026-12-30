@@ -317,3 +317,4 @@ cost: estimated S, actual S
 - 2026-12-30 — READY → IN DEVELOPMENT: picked up
 - 2026-12-30 — IN DEVELOPMENT → IN REVIEW: acceptance green
 - 2026-12-30 — IN REVIEW → REWORK: 2 blocking findings: F1 raw file names in the doctor warning, F2 parked Claude copy missed
+- 2026-12-30 — REWORK → IN REVIEW: findings fixed
