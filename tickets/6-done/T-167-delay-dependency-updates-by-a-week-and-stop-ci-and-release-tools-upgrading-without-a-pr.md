@@ -226,3 +226,4 @@ branch.
 - 2026-12-30 — IN REVIEW → DONE: review clean; 3 non-blocking, all dispositioned (2 fixed inline, 1 noted)
 - 2026-12-30 — repository settings: Dependabot alerts and security updates turned on with the user's go-ahead; `sha_pinning_required` still pending, after the merge
 - 2026-12-30 — merged to main (PR #127, 5242b62, https://github.com/codcod/pickle/commit/5242b62)
+- 2026-12-30 — repository settings: `sha_pinning_required` turned on after the merge with the user's go-ahead; `ci` was green on main first
