@@ -13,6 +13,8 @@ may change in any release.
 
 ## [Unreleased]
 
+## [1.6.3] - 2026-12-30
+
 ### Security
 
 - Release binaries are built with Go 1.26.12 instead of 1.26.0, which brings the security fixes made to Go's
@@ -1240,7 +1242,8 @@ self-hosting that very flow (see `tickets/`).
   `just docs-check` and rendered to PDF/EPUB with `just docs-build` (both via
   [snowball](https://github.com/codcod/snowball)).
 
-[Unreleased]: https://github.com/codcod/pickle/compare/v1.6.2...HEAD
+[Unreleased]: https://github.com/codcod/pickle/compare/v1.6.3...HEAD
+[1.6.3]: https://github.com/codcod/pickle/compare/v1.6.2...v1.6.3
 [1.6.2]: https://github.com/codcod/pickle/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/codcod/pickle/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/codcod/pickle/compare/v1.5.0...v1.6.0
