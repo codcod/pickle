@@ -257,23 +257,30 @@ func (l *loop) newLock(old string) (string, error) {
 	return id, err
 }
 
+// foreignLock returns the id of the remote's lock, or "". It refuses one that
+// another loop holds, unless --take-over is given.
+func (l *loop) foreignLock() (id string, err error) {
+	id, err = l.remoteLock()
+	if err != nil || id == "" || l.TakeOver || l.owns(id) {
+		return id, err
+	}
+	since := ""
+	if _, err := git(l.trusted, "fetch", "--quiet", "--no-tags", "origin", lockRef); err == nil {
+		if date, err := git(l.trusted, "log", "-1", "--format=%ci", "FETCH_HEAD"); err == nil {
+			since = ", last renewed " + OneLine(date)
+		}
+	}
+	return id, fmt.Errorf("another loop holds the lock on the remote%s — if it is not running any more, take the lock over with --take-over", since)
+}
+
 // lockRemote takes the lock on the remote, a foreign one only with --take-over.
 func (l *loop) lockRemote() error {
-	id, err := l.remoteLock()
+	id, err := l.foreignLock()
 	if err != nil {
 		return err
 	}
 	old := id
 	if id != "" && !l.owns(id) {
-		if !l.TakeOver {
-			since := ""
-			if _, err := git(l.trusted, "fetch", "--quiet", "--no-tags", "origin", lockRef); err == nil {
-				if date, err := git(l.trusted, "log", "-1", "--format=%ci", "FETCH_HEAD"); err == nil {
-					since = ", last renewed " + OneLine(date)
-				}
-			}
-			return fmt.Errorf("another loop holds the lock on the remote%s — if it is not running any more, take the lock over with --take-over", since)
-		}
 		old = "" // not in this clone, so it cannot be the parent
 	}
 	next, err := l.newLock(old)

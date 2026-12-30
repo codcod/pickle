@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -48,7 +49,8 @@ var errDropped = errors.New("the board changed meanwhile")
 
 // Run works through the unattended tickets until none can be selected, the
 // ticket limit is reached, or ctx is cancelled. Everything it knows between two
-// turns is in the repository, so running it again continues.
+// turns is in the repository, so running it again continues. A new check at the
+// start also belongs in CheckSetup.
 func Run(ctx context.Context, o Options) (*Report, error) {
 	l, err := open(o)
 	if err != nil {
@@ -69,8 +71,8 @@ func Run(ctx context.Context, o Options) (*Report, error) {
 		return nil, err
 	}
 	a := l.agent()
-	if _, err := os.Stat(filepath.Join(l.trusted, a.skill)); err != nil {
-		return nil, fmt.Errorf("origin/%s has no %s, so a session would not know the flow — run %s and push it", l.base, a.skill, a.install)
+	if err := checkSkill(l.trusted, l.cfg); err != nil {
+		return nil, fmt.Errorf("on origin/%s: %w and push it", l.base, err)
 	}
 	if a.command == config.AgentCopilot && l.Budget > 0 && credits(l.Budget) < minCredits {
 		return nil, fmt.Errorf("copilot accepts no --budget below $%.2f", minCredits/100.0)
@@ -129,6 +131,20 @@ func Run(ctx context.Context, o Options) (*Report, error) {
 			return nil, err
 		}
 	}
+}
+
+// checkSkill refuses a project at root whose skill the agent would not find, or
+// that is too old to know unattended brine. The error ends with the command to run.
+func checkSkill(root string, cfg *config.Config) error {
+	a := agents[cfg.Unattended.AgentName()]
+	if _, err := os.Stat(filepath.Join(root, a.skill)); err != nil {
+		return fmt.Errorf("%s is missing, so a session would not know the flow — run %s", a.skill, a.install)
+	}
+	rules := path.Join(path.Dir(a.skill), "resources/unattended.md")
+	if _, err := os.Stat(filepath.Join(root, rules)); err != nil {
+		return fmt.Errorf("%s is missing, so the skill is too old for unattended brine — run pickle upgrade", rules)
+	}
+	return nil
 }
 
 func (l *loop) report(plan Plan, found map[string]*outside) (*Report, error) {

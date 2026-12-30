@@ -215,22 +215,23 @@ func Next(def *flow.Definition, cfg *config.Config, tickets []*ticket.Ticket, fo
 
 var errNestedChild = errors.New(`a child at another path than "." is not supported: the loop works only in the repository that holds the board`)
 
-// Supported refuses a configuration `pickle run` cannot work with.
+// Supported refuses a configuration `pickle run` cannot work with, and names
+// every problem it has.
 func Supported(cfg *config.Config) error {
+	var errs []error
 	if cfg.Unattended == nil {
-		return fmt.Errorf("%s has no [unattended] section — add one to use this command", config.FileName)
+		errs = append(errs, fmt.Errorf("%s has no [unattended] section — add one to use this command", config.FileName))
+	} else if len(cfg.Unattended.Sandbox) == 0 {
+		errs = append(errs, fmt.Errorf("%s sets no sandbox in [unattended] — sessions run without permission prompts, so name the command "+
+			"that isolates them", config.FileName))
 	}
 	if l := cfg.ResolvedLayout(); l != config.LayoutInTree {
-		return fmt.Errorf("layout %q is not supported (needs %q)", l, config.LayoutInTree)
+		errs = append(errs, fmt.Errorf("layout %q is not supported (needs %q)", l, config.LayoutInTree))
 	}
 	if slices.ContainsFunc(cfg.Projects, func(p config.Project) bool { return !vcs.IsRepoRoot(p.Path) }) {
-		return errNestedChild
+		errs = append(errs, errNestedChild)
 	}
-	if len(cfg.Unattended.Sandbox) == 0 {
-		return fmt.Errorf("%s sets no sandbox in [unattended] — sessions run without permission prompts, so name the command "+
-			"that isolates them, or set sandbox = [\"env\"] to run without isolation", config.FileName)
-	}
-	return nil
+	return errors.Join(errs...)
 }
 
 // Select audits the tree at root and applies Next to it, for the preview. Only an

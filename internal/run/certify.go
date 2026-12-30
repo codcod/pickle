@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 	"unicode"
 
 	"github.com/codcod/pickle/internal/changelog"
+	"github.com/codcod/pickle/internal/config"
 	"github.com/codcod/pickle/internal/move"
 	"github.com/codcod/pickle/internal/ticket"
 )
@@ -138,15 +140,16 @@ func (l *loop) note(t *ticket.Ticket, what, line string) error {
 
 // projectCommands are the commands of t's child, in the order they run.
 func (l *loop) projectCommands(t *ticket.Ticket) []string {
-	var commands []string
 	if child, ok := l.cfg.Project(t.Project()); ok {
-		for _, c := range []string{child.Build, child.Test, child.Lint, child.Docs} {
-			if strings.TrimSpace(c) != "" {
-				commands = append(commands, c)
-			}
-		}
+		return commandsOf(*child)
 	}
-	return commands
+	return nil
+}
+
+func commandsOf(child config.Project) []string {
+	return slices.DeleteFunc([]string{child.Build, child.Test, child.Lint, child.Docs}, func(c string) bool {
+		return strings.TrimSpace(c) == ""
+	})
 }
 
 // failure is a project command that did not pass.
