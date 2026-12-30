@@ -52,6 +52,7 @@ Last updated: 2026-12-30
 | T-159 | README and installation page tell single-repo users to run plain pickle install, which picks the umbrella layout | medium | low | S | [] |  |
 | T-161 | re-running pickle install leaves payload_version stale, and doctor never compares the skill files with the binary | medium | low | S-M | [] |  |
 | T-160 | pickle install -i asks for the layout and child settings, shows the resulting command, then runs it | low-medium | low-medium | S-M | [] |  |
+| T-169 | trust only the snowball formula in the manual build, before Homebrew drops the trust bypass | low | low | S | [] |  |
 
 ## DONE
 
