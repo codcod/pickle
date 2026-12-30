@@ -148,3 +148,4 @@ Not tested: the push to Cloudsmith (it needs a release, and the secret's write a
 - 2026-12-30 — READY → IN DEVELOPMENT: picked up
 - 2026-12-30 — IN DEVELOPMENT → IN REVIEW: acceptance green
 - 2026-12-30 — IN REVIEW → DONE: no blocking findings; 1 fixed inline (F1)
+- 2026-12-30 — merged to main (PR #125, 69d5f37, https://github.com/codcod/pickle/commit/69d5f37)
