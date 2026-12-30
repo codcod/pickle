@@ -9,6 +9,7 @@ These commands install and maintain {flow} in a project.
 ----
 pickle install [--in-tree] [--project <name>] [--path <path>] [--build/--test/--lint/--docs <cmd>]
                [--ticket-prefix <PREFIX>] [--agent claude,opencode,pi] [--claude-symlink] [--hooks]
+pickle install -i
 ----
 
 `--ticket-prefix` sets the first child's ticket-id prefix, exactly as
@@ -76,6 +77,30 @@ instead of inferring it from the directory you happen to be standing in.
 `pickle doctor` (<<cmd-doctor>>) checks that the recorded layout and the
 registered children actually agree, and `pickle upgrade` (<<cmd-upgrade>>)
 back-fills the key on a project installed before this existed.
+
+[#install-interactive]
+=== `-i` — answer questions instead of choosing flags
+
+`pickle install -i` (or `--interactive`) asks whether the project is one repository
+or several, then for the settings that go with your answer:
+
+* one repository: the project's name, its ticket prefix, and its build, test,
+  lint and docs commands;
+* several repositories: the path and name of each child;
+* either way: which coding agents to wire up, and whether to install the guard
+  hooks.
+
+It then shows the resulting `pickle install` command, followed, for several
+repositories, by one `pickle project add` for each child, and asks before running
+them. Nothing is written until you confirm. Answering no, or ending the input
+early, exits `1`. If one of the commands fails, pickle stops there and prints the
+remaining commands, which it did not run.
+
+`-i` cannot be combined with other flags. It exits `2` if you pass one, or if
+`pickle.toml` already exists. It does not offer `--path` or `--claude-symlink`, and
+for several repositories it does not ask for each child's commands and ticket
+prefix; use the flags for those. Without `-i`, `pickle install` never asks
+anything.
 
 === Re-running install
 

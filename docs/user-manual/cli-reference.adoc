@@ -38,9 +38,10 @@ the same tree. Wait for it to finish, then try again.
 |===
 | Command | What it does
 
-| `pickle install [--in-tree] [--agent …]`
+| `pickle install [--in-tree] [--agent …]` or `pickle install -i`
 | Scaffold `tickets/` + install the skill + inject markers + write
   `pickle.toml`. With `--in-tree` or `--path`, also register the first child-project.
+  With `-i`, ask for the settings first.
 
 | `pickle project add\|list\|remove`
 | Manage connected child-projects.

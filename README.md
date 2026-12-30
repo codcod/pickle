@@ -99,6 +99,9 @@ pickle install        # lay down brine
 pickle version
 ```
 
+Or run `pickle install -i`, which asks for the settings, shows the resulting commands and
+runs them once you confirm.
+
 ## Command completion
 
 Make use of completion:
