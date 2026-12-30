@@ -269,3 +269,4 @@ Verdict: no blocking findings.
 - 2026-12-30 — review follow-up: the user approved the three remaining readability suggestions; applied before the push, `just docs-check` green, all five PR checks passed
 - 2026-12-30 — merged to main (PR #128, 3e45315, https://github.com/codcod/pickle/commit/3e45315)
 - 2026-12-30 — first `vulnerability-check` run on `main`, started by hand: passed with Go 1.26.12, no vulnerabilities (https://github.com/codcod/pickle/actions/runs/52759439659). Still open: the 1.6.3 release (decision 5)
+- 2026-12-30 — released in v1.6.3 (6718fbd, https://github.com/codcod/pickle/releases/tag/v1.6.3): all six downloaded binaries report `go1.26.12` and match `checksums.txt`. Decision 5 is done
