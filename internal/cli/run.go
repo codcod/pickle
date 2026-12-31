@@ -16,16 +16,18 @@ import (
 	"github.com/codcod/pickle/internal/ticket"
 )
 
-const runUsage = "usage: pickle run [--max-tickets N] [--budget USD] [--timeout DURATION] [--take-over]\n       pickle run --dry-run"
+const runUsage = "usage: pickle run [--max-tickets N] [--budget USD] [--timeout DURATION] [--take-over]\n       pickle run --dry-run\n       pickle run --check [--timeout DURATION]"
 
 const defaultRunTimeout = 2 * time.Hour
 
-// runRun implements `pickle run`: the loop (T-157), and with --dry-run the next
-// unattended action and why the other unattended tickets wait (T-155). Both
-// have the same refusals, so a project that passes the preview is set up.
+// runRun implements `pickle run`: the loop (T-157), with --dry-run the next
+// unattended action and why the other unattended tickets wait (T-155), and with
+// --check what still keeps the loop from working (T-170). The preview shares only
+// the loop's refusals about the configuration and the board.
 func runRun(args []string) int {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	dryRun := fs.Bool("dry-run", false, "show the next unattended action and why the other tickets wait")
+	check := fs.Bool("check", false, "report everything that still keeps the loop from working, and start no session")
 	maxTickets := fs.Int("max-tickets", 0, "stop after working on `N` tickets (0: no limit)")
 	budget := fs.Float64("budget", 0, "stop a session once it has cost this many `USD` (0: no limit)")
 	timeout := fs.Duration("timeout", defaultRunTimeout, "stop a session, a project command or the wait for CI after this `DURATION` (0: no limit)")
@@ -34,10 +36,17 @@ func runRun(args []string) int {
 		return exitUsage
 	}
 	given := 0
-	fs.Visit(func(*flag.Flag) { given++ })
+	fs.Visit(func(f *flag.Flag) {
+		if !*check || f.Name != "timeout" {
+			given++
+		}
+	})
 	switch {
 	case fs.NArg() != 0:
 		fmt.Fprintln(os.Stderr, runUsage)
+		return exitUsage
+	case *check && given > 1:
+		fmt.Fprintf(os.Stderr, "pickle run: --check takes no other flag than --timeout\n%s\n", runUsage)
 		return exitUsage
 	case *dryRun && given > 1:
 		fmt.Fprintf(os.Stderr, "pickle run: --dry-run takes no other flag\n%s\n", runUsage)
@@ -71,10 +80,21 @@ func runRun(args []string) int {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), run.StopSignals()...)
 	defer stop()
-	report, err := run.Run(ctx, run.Options{
+	o := run.Options{
 		Root: root, Version: Version, MaxTickets: *maxTickets, Budget: *budget, Timeout: *timeout,
 		TakeOver: *takeOver, Out: os.Stdout, Err: os.Stderr,
-	})
+	}
+	if *check {
+		ok, err := run.CheckSetup(ctx, o)
+		if err != nil {
+			return errf("run: %v", err)
+		}
+		if !ok {
+			return exitError
+		}
+		return exitOK
+	}
+	report, err := run.Run(ctx, o)
 	if err != nil {
 		return errf("run: %v", err)
 	}

@@ -185,6 +185,11 @@ Flow commands:
                           lock of a loop that died.
   run --dry-run           Show the next unattended action and why the other unattended
                           tickets wait. Read-only; starts no session.
+  run --check [--timeout DURATION]
+                          Report everything that still keeps "pickle run" from working:
+                          the files in this checkout, GitHub, the remote, the sandbox, the
+                          project's commands in the sandbox, and what is not pushed yet.
+                          Starts no session and pushes nothing; exits 1 on an error.
   changelog check [--since <ref>] [--until <ref>] [--changelog <path>] [--section <name>] [--show-excluded]
                           Report tickets that shipped in <since>..<until> (defaults: the
                           last git tag before <until>, and HEAD) but aren't named

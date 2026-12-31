@@ -87,7 +87,9 @@ func Run(ctx context.Context, o Options) (*Report, error) {
 	if err := l.checkTools(ctx); err != nil {
 		return nil, err
 	}
-	l.probe(ctx)
+	if err := l.probe(ctx); err != nil {
+		return nil, err
+	}
 
 	worked := map[string]bool{}
 	for {

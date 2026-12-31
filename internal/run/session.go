@@ -39,8 +39,9 @@ const runningMark = ".git/pickle-running"
 // permitPrefix starts the names of the files newPermit makes.
 const permitPrefix = "pickle-session-"
 
-// probeTimeout bounds each question the probe asks inside the sandbox.
-const probeTimeout = time.Minute
+// probeTimeout bounds each question the probe asks inside the sandbox. A var, so
+// that a test can shrink it.
+var probeTimeout = time.Minute
 
 // The outcomes a session can report.
 const (
@@ -284,6 +285,8 @@ func Supervise(permit string, args []string) int {
 	}
 }
 
+var errNoAnswer = errors.New("no answer in time")
+
 // ask runs one short command in the sandbox and returns its trimmed stdout.
 func (l *loop) ask(ctx context.Context, limit time.Duration, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, limit)
@@ -292,6 +295,9 @@ func (l *loop) ask(ctx context.Context, limit time.Duration, args ...string) (st
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := finish(ctx, cmd, "")
+	if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		err = fmt.Errorf("%w (%s): %w", errNoAnswer, limit, err)
+	}
 	if err != nil {
 		err = fmt.Errorf("%w: %s", err, tail(l.fitToCommit(stderr.String())))
 	}
@@ -299,22 +305,26 @@ func (l *loop) ask(ctx context.Context, limit time.Duration, args ...string) (st
 }
 
 // checkTools refuses a sandbox that lacks what a session needs, and names
-// everything it lacks. The pickle in there writes what the one out here judges,
-// so the versions must be equal.
+// everything it lacks, unless it hangs. The pickle in there writes what the one
+// out here judges, so the versions must be equal.
 func (l *loop) checkTools(ctx context.Context) error {
+	tools := [][]string{{l.agent().command, "--version"}, {"git", "--version"}, {"pickle", "version"}}
 	var errs []error
-	last := ""
-	for _, args := range [][]string{{l.agent().command, "--version"}, {"git", "--version"}, {"pickle", "version"}} {
+	reasons := map[string]int{}
+	for _, args := range tools {
 		// The first command may have to fetch an image.
 		out, err := l.ask(ctx, gitTimeout, args...)
-		if ctx.Err() != nil {
+		if ctx.Err() != nil && !errors.Is(err, errKilled) {
 			return errInterrupted
 		}
 		if err != nil {
-			if err.Error() != last { // or the sandbox itself fails, once for every tool
-				errs = append(errs, fmt.Errorf("the sandbox cannot run %s: %w", args[0], err))
+			errs = append(errs, fmt.Errorf("the sandbox cannot run %s: %w", args[0], err))
+			if errors.Is(err, errKilled) || errors.Is(err, errNoAnswer) {
+				break // the next one would wait as long, and may leave another container
 			}
-			last = err.Error()
+			if reasons[err.Error()]++; reasons[err.Error()] == len(tools) {
+				return errs[0] // the sandbox itself fails, not the tools
+			}
 			continue
 		}
 		if want := "pickle " + l.Version; args[0] == "pickle" && out != want {
@@ -325,8 +335,9 @@ func (l *loop) checkTools(ctx context.Context) error {
 }
 
 // probe warns about what the sandbox lets a session do that only the loop
-// should. It needs no answer to go on, because a human merges.
-func (l *loop) probe(ctx context.Context) {
+// should. It needs no answer to go on, because a human merges. Its only error is
+// errKilled after an interruption: then nothing else says that something may still run.
+func (l *loop) probe(ctx context.Context) error {
 	for _, p := range []struct {
 		can  string
 		args []string
@@ -336,10 +347,17 @@ func (l *loop) probe(ctx context.Context) {
 		{"use your GitHub sign-in (gh)", []string{"gh", "auth", "status"}},
 		{"write to the loop's trusted clone, " + l.trusted, []string{"test", "-w", l.trusted}},
 	} {
-		if _, err := l.ask(ctx, probeTimeout, p.args...); err == nil {
+		_, err := l.ask(ctx, probeTimeout, p.args...)
+		switch {
+		case err == nil:
 			fmt.Fprintf(l.Err, "warning: the sandbox lets a session %s\n", OneLine(p.can))
+		case ctx.Err() != nil && errors.Is(err, errKilled):
+			return err
+		case errors.Is(err, errNoAnswer):
+			fmt.Fprintf(l.Err, "warning: cannot tell whether the sandbox lets a session %s: %s\n", OneLine(p.can), OneLine(err.Error()))
 		}
 	}
+	return nil
 }
 
 // session runs one phase of ticket id in the work clone. An error means that
