@@ -258,6 +258,17 @@ First review, 2026-12-30, on `feat/T-170-run-check` at c891f8a.
 Dispositions: 3 fixed inline (F5, F6, F7). 4 blocking, to rework.
 cost: estimated M, actual M
 
+### Rework fix record — round 1 (commits e3195cf..87056fa)
+
+- **F1, F2:** `checkTools` stops at the first tool that hangs or had to be killed, and lets `errKilled` through after Ctrl-C.
+  `CheckSetup` prints it before it says that it was interrupted. `ask` now names a timeout. Test:
+  `TestCheckSetupWithASandboxThatHangs`.
+- **F3:** `identity` asks git who commits, so `pickle run` also refuses before it takes the lock. `--check` reports it and goes on.
+  Test: `TestCheckSetupNeedsAnIdentity`.
+- **F4:** `checkTools` forgets the last error when a tool runs. Test: `TestCheckSetupRepeatsAReason`.
+- The three tests fail without the fix (2fd7cc0).
+- F5 to F7 were fixed inline in 370f1cf. 87056fa applies the 13 suggestions of the docs-readability pass, which the user approved.
+
 ## History
 
 - 2026-12-30 — created (TO DO). source: chat: the user found the change from regular to unattended not obvious; comparing ways to ease it showed that no command says what is still missing
