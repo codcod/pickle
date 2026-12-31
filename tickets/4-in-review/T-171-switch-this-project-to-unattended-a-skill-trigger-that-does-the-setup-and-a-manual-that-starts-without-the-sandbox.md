@@ -334,3 +334,4 @@ cost: estimated M, actual M
 - 2026-12-31 — READY → IN DEVELOPMENT: picked up
 - 2026-12-31 — IN DEVELOPMENT → IN REVIEW: acceptance green
 - 2026-12-31 — IN REVIEW → REWORK: 3 blocking findings (F1, F2, F3); 3 fixed inline, 1 noted
+- 2026-12-31 — REWORK → IN REVIEW: F1 to F3 fixed, acceptance green
