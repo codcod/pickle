@@ -301,6 +301,31 @@ Only the user can try the whole way to a pull request, with a real repository an
   to run `pickle upgrade` after that. The agent cases ran before this sentence was added.
 - Not verified: the whole way to a pull request, which needs a real repository and a token.
 
+### Review 1 (2026-12-31, branch at f001cc0)
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F1 | blocking | correctness | — | The documented image build and the sandbox check fail for a pickle installed with `go install`, a documented install method. | `go install github.com/codcod/pickle@v1.7.0`, then `pickle version`: `pickle v1.7.0`. The build then asks for `…/download/vv1.7.0/…` and exits 1. With the `v` removed by hand, `checkTools` (`internal/run/session.go:330`) compares `pickle 1.7.0` with `pickle v1.7.0`. `just build` on a tag has the same prefix. | Report the version without the `v` in one place, `resolveVersion` in `main.go` |
+| F2 | blocking | correctness | — | Step 1 proposes `pickle upgrade` before anything looks at the branch and the working tree (step 3 does, and the single-phase path never gets there). The upgrade can land on a feature branch among the user's edits, and on the single-phase path nobody commits it or mentions it. | unreproduced: needs an accepted upgrade in a dialogue. Traced: `unattended-setup.md` §1 last bullet → §2 "change nothing and stop"; the branch check is in §3 | Check the branch and the tree before the upgrade, and commit its result |
+| F3 | blocking | correctness | — | Step 7 cannot be finished when a project command fails because of a file in the repository. Every other error must be gone before step 8, but the check runs the commands on the remote's base, and the push comes in step 9. The manual's steps by hand have the same order. | unreproduced: needs a GitHub repository. Traced: `setup.commands` runs `tryCommands(ctx, l.head, …)`, and `l.head` is the remote's base | Say that such a repair is committed and, after the user's yes, pushed before the next check |
+| F4 | non-blocking | stale-xref | fixed inline | `RELEASING.md` lists the paths that start `manual-smoke`, without the new one. | `RELEASING.md` § on the manual's build, against `manual-smoke.yml` | Add it |
+| F5 | non-blocking | spec-unclear | fixed inline | "read it only for that trigger" in `SKILL.md` names no trigger and reads as the `, unattended` ending. | `skill/SKILL.md`, *Bundled resources* | Name the trigger |
+| F6 | non-blocking | design | fixed inline | Step 3 prints the origin's address, and with it a token that somebody keeps there. | `git remote get-url origin` with `https://user:FAKE@github.com/…` prints it | Hide that part |
+| F7 | non-blocking | docs-gap | noted | The image cannot be built by root, because `usermod -u 0` fails. | Build with `HOST_UID=0`: exit 4 | The build stops with an error, so nothing wrong ships |
+
+Dispositions: 3 fixed inline (F4, F5, F6), 1 noted (F7). 3 blocking (F1, F2, F3).
+
+cost: estimated M, actual M
+
+- [x] Step 0, independence: delegated to a fresh sub-agent, because this session wrote the branch. It proposed F1 as non-blocking and
+      `docs-gap`. Raised, because a documented install method cannot complete the setup. Its finding that upgraded files stay
+      uncommitted is part of F2. None discarded.
+- [x] Step 0a: `pickle doctor` clean.
+- [x] Step 2: all tasks and the nine decisions met. The reviewer ran the whole acceptance test again, all four agent cases included.
+- [x] Step 3: host tool path (code review of the branch diff: 3 findings, F1 to F3, none discarded), angle 7 by the reviewer (F6).
+- [x] Steps 4 and 4a: whole-tree search and `just docs-check` clean, apart from F4 and F5.
+- [x] Step 4b: a fresh sub-agent made 28 suggestions. All quotes are verbatim and inside the diff. The user decides on them.
+
 ## History
 
 - 2026-12-30 — created (TO DO). source: chat: the user found the change from regular to unattended not obvious and asked for alternatives to a prompt-printing command
@@ -308,3 +333,4 @@ Only the user can try the whole way to a pull request, with a real repository an
 - 2026-12-31 — plan amended inline: the version check covers both paths and never downgrades the skill, `manual-smoke.yml` also watches the new file, and the fixture of acceptance step 4 reaches the case it tests (3 non-blocking findings of the applicability gate)
 - 2026-12-31 — READY → IN DEVELOPMENT: picked up
 - 2026-12-31 — IN DEVELOPMENT → IN REVIEW: acceptance green
+- 2026-12-31 — IN REVIEW → REWORK: 3 blocking findings (F1, F2, F3); 3 fixed inline, 1 noted

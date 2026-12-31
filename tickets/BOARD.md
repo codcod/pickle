@@ -20,11 +20,10 @@ Last updated: 2026-12-31
 
 ## IN REVIEW
 
-### pickle (1/1)
+### pickle (0/1)
 
 | id | title | depends-on |
 |---|---|---|
-| T-171 | switch this project to unattended: a skill trigger that does the setup, and a manual that starts without the sandbox | [T-170] |
 
 ## REWORK
 
@@ -32,6 +31,7 @@ Last updated: 2026-12-31
 
 | id | title | open findings |
 |---|---|---|
+| T-171 | switch this project to unattended: a skill trigger that does the setup, and a manual that starts without the sandbox | 3 blocking findings (F1, F2, F3); 3 fixed inline, 1 noted |
 
 ## READY (impact order, per child)
 
