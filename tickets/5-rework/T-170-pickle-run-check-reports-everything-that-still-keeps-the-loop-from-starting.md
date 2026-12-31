@@ -269,6 +269,20 @@ cost: estimated M, actual M
 - The three tests fail without the fix (2fd7cc0).
 - F5 to F7 were fixed inline in 370f1cf. 87056fa applies the 13 suggestions of the docs-readability pass, which the user approved.
 
+### Scoped re-review — round 1 (2026-12-30, 87056fa)
+
+F1 to F7 are fixed as recorded. New findings in the fix:
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F8 | blocking | test-gap | — | `TestCheckSetupWithASandboxThatHangs` is flaky and can fail the acceptance test. The stand-in writes its mark before it ignores the signals | The delegated reviewer's first `just test` failed on it. With `sleep 0.2` between the two, it failed 2 of 2 | Set the trap first |
+| F9 | blocking | correctness | — | F4 is only fixed when the tool that works runs between the two that fail. T-170 decision 5 | Reproduced by the delegated reviewer: a sandbox that prints the same text for `git` and `pickle` reports only `git` | Report one error only when all three tools fail alike |
+| F10 | blocking | correctness | — | F1 is not fixed for `probe`, which drops `errKilled`. `pickle run` did this before the branch; `--check` now does it too | Reproduced by the delegated reviewer: Ctrl-C while the push probe hangs prints nothing about `docker ps` | Let `probe` return `errKilled` |
+| F11 | non-blocking | docs-gap | fixed inline | The manual does not say that the loop needs a git identity | No match for `user.name` or "identity" in `docs/` | Add it to the requirements and to `[#run-check]` |
+| F12 | blocking | correctness | — | F3 is only half fixed. Git on the host also takes an identity from the environment or guesses one, but a session in a container gets only a configured one. `--check` passes, and the paid session cannot commit | Reproduced: with the identity only in `GIT_AUTHOR_*` and `GIT_COMMITTER_*`, `ok` is true and the work clone has no `user.name` | Write the identity that git resolved to the clone's configuration |
+
+Dispositions: 1 fixed inline (F11). 4 blocking, to rework.
+
 ## History
 
 - 2026-12-30 — created (TO DO). source: chat: the user found the change from regular to unattended not obvious; comparing ways to ease it showed that no command says what is still missing
@@ -279,3 +293,4 @@ cost: estimated M, actual M
 - 2026-12-30 — IN DEVELOPMENT → IN REVIEW: acceptance green
 - 2026-12-30 — IN REVIEW → REWORK: 4 blocking findings: F1 to F4
 - 2026-12-31 — REWORK → IN REVIEW: findings fixed
+- 2026-12-31 — IN REVIEW → REWORK: 4 blocking findings in the re-review: F8, F9, F10, F12
