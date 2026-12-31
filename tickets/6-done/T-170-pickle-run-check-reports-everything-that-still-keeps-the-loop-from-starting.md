@@ -256,7 +256,7 @@ First review, 2026-12-30, on `feat/T-170-run-check` at c891f8a.
 | F7 | non-blocking | docs-gap | fixed inline | Step 5 of `[#run-check]` says "commit and push", but the checkout may be the older one | The error itself says "commit and push it, or pull" | Add "or pull" |
 
 Dispositions: 3 fixed inline (F5, F6, F7). 4 blocking, to rework.
-cost: estimated M, actual M
+cost: estimated M, actual L — three rework rounds
 
 ### Rework fix record — round 1 (commits e3195cf..87056fa)
 
@@ -317,14 +317,29 @@ The branch was rebased onto `main` first, because `pickle doctor` found its copy
   configured. Test: `TestAConfiguredIdentityWins`.
 - Both tests fail without the fix. F15 was fixed inline in f528e2c (2df45a9 before the rebase).
 
-Checklist so far, for the whole review:
+### Scoped re-review — round 3 (2026-12-31, d4bfad4)
 
-- [x] Reviewer independence settled (step 0): delegated to a fresh sub-agent in each of the three reviews. No delegated finding was discarded. F10 and F9 were raised from non-blocking to blocking, because they were leftovers of blocking findings.
+F13, F14 and F15 are fixed. No blocking finding:
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F16 | non-blocking | other | noted | A warning about a probe question without an answer ends in a stray colon when the command printed nothing | Reproduced by the delegated reviewer: "no answer in time (2s): signal: terminated:". `ask` always appends the output, also before this branch | Append it only when it is not empty, as `withOutput` does |
+| F17 | non-blocking | design | noted | When only one of `user.name` and `user.email` is configured and `GIT_AUTHOR_*` names somebody else, sessions commit with one person's name and the other's address | `TestAConfiguredIdentityWins` asserts it: `Bot` with `me@localhost`. In that setup git has no committer, so `main` cannot commit at all | Take the missing value from `GIT_COMMITTER_IDENT` first |
+
+Dispositions: 2 noted (F16, F17).
+
+Checklist for the whole review:
+
+- [x] Reviewer independence settled (step 0): delegated to a fresh sub-agent in each of the four reviews. No delegated finding was discarded. F10 and F9 were raised from non-blocking to blocking, because they were leftovers of blocking findings.
 - [x] In-tree stale-branch check (step 0a): `pickle doctor` clean before each review.
 - [x] Implementation audit (steps 1, 2): acceptance test re-run by the delegated reviewer each time. A full run against a real agent image and GitHub is not verified.
-- [x] Correctness hunt (step 3): host code-review tool at level medium, run by the top-level session over the branch and each fix diff: 3, 1 and 2 findings, none discarded. Angle 7 run separately by the delegated reviewer, no finding. Every correctness row is reproduced.
-- [x] Consistency and documentation audits (steps 4, 4a): F5, F6, F7, F11, F15.
-- [x] Docs-readability pass (step 4b): sub-agent, 13 suggestions, none fabricated, none outside the diff, all approved by the user and applied.
+- [x] Correctness hunt (step 3): host code-review tool at level medium, run by the top-level session over the branch and each fix diff: 3, 1, 2 and 4 findings. Three of the last four were discarded, because `main` behaves the same and F13 and F14 asked for that: the loop goes on after a killed probe question, the probe asks its other questions after one that hangs, and sessions do not get `GIT_AUTHOR_*` beside a configured `user.*`. Angle 7 run separately by the delegated reviewer, no finding. Every correctness row is reproduced.
+- [x] Consistency and documentation audits (steps 4, 4a): F5, F6, F7, F11, F15. `just docs-check` passes.
+- [x] Docs-readability pass (step 4b): sub-agent, 13 suggestions, none fabricated, none outside the diff, all approved by the user and applied. Skipped for the two short documentation fixes after it (F11, F15).
+- [x] Findings recorded, with dispositions and cost (step 5); ticket moved to `6-done/` (step 6).
+- [x] Governing documents (step 7): none describes the startup checks, so nothing to reconcile.
+- [x] Impact sweep (step 8): T-171 depends on this ticket, and its assumptions about `--check` hold.
+- [ ] Commit messages and merge request presented for approval (step 9); `origin/main` has to be pushed first.
 
 ## History
 
@@ -340,3 +355,4 @@ Checklist so far, for the whole review:
 - 2026-12-31 — REWORK → IN REVIEW: findings fixed, round 2
 - 2026-12-31 — IN REVIEW → REWORK: 2 blocking findings in the second re-review: F13, F14; round cap reached
 - 2026-12-31 — REWORK → IN REVIEW: findings fixed, round 3
+- 2026-12-31 — IN REVIEW → DONE: review clean after round 3; F16, F17 noted; not pushed, waiting for approval
