@@ -1,6 +1,6 @@
 ---
 name: brine
-description: Operate the brine ticket flow installed by the `pickle` CLI — one markdown ticket per feature, its status the directory it sits in, a generated BOARD.md index. Use when asked to "make it a ticket" (or "file a ticket"), "refine ticket T-NNN" (or "make it ready"), "implement ticket T-NNN", "rework ticket T-NNN", "validate ticket T-NNN" (or "review ticket T-NNN"), "certify ticket T-NNN", "audit the board", or move a ticket between statuses.
+description: Operate the brine ticket flow installed by the `pickle` CLI — one markdown ticket per feature, its status the directory it sits in, a generated BOARD.md index. Use when asked to "make it a ticket" (or "file a ticket"), "refine ticket T-NNN" (or "make it ready"), "implement ticket T-NNN", "rework ticket T-NNN", "validate ticket T-NNN" (or "review ticket T-NNN"), "certify ticket T-NNN", "audit the board", "switch this project to unattended", or move a ticket between statuses.
 ---
 
 # Brine
@@ -34,6 +34,8 @@ are the single source of truth — do not copy them into projects.
   file and read only when that procedure applies
 - `resources/unattended.md` — what changes when a trigger ends in `, unattended`; read it only
   then, or to certify
+- `resources/unattended-setup.md` — setting a project up for unattended work; read it only for
+  "switch this project to unattended"
 - `resources/other-projects.md` — finding a sibling project through a running `pickle serve`,
   and the rules for reading it (read-only, scoped, cited as dated prose)
 
@@ -56,6 +58,8 @@ hand-written planning prose lives in `tickets/NOTES.md` (created by `pickle inst
 - **Any of these triggers ending in `, unattended`** → read `resources/unattended.md` first; it
   replaces the stops for a human.
 - **"Certify ticket T-NNN"**, with or without `, unattended` → `resources/unattended.md` §6.
+- **"Switch this project to unattended"** (or "set up `pickle run`") → read
+  `resources/unattended-setup.md` and follow it. It has no unattended form.
 - **"Compare with / look at / use <project> as a template"**, or a ticket citing a prefix no local
   child owns → read `resources/other-projects.md`.
 

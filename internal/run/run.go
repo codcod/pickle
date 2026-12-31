@@ -220,7 +220,8 @@ var errNestedChild = errors.New(`a child at another path than "." is not support
 func Supported(cfg *config.Config) error {
 	var errs []error
 	if cfg.Unattended == nil {
-		errs = append(errs, fmt.Errorf("%s has no [unattended] section — add one to use this command", config.FileName))
+		errs = append(errs, fmt.Errorf("%s has no [unattended] section — add one, or run pickle upgrade and "+
+			"ask your agent to \"switch this project to unattended\"", config.FileName))
 	} else if len(cfg.Unattended.Sandbox) == 0 {
 		errs = append(errs, fmt.Errorf("%s sets no sandbox in [unattended] — sessions run without permission prompts, so name the command "+
 			"that isolates them", config.FileName))
