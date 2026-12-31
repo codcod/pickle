@@ -374,3 +374,4 @@ cost: estimated M, actual M
 - 2026-12-31 — IN REVIEW → DONE: review clean after 1 rework round: 4 fixed inline (F4, F5, F6, F8), 2 noted (F7, F9), no new tickets; not published yet
 - 2026-12-31 — published after approval: https://github.com/codcod/pickle/pull/133, waiting for the human merge
 - 2026-12-31 — merged to main (PR #133, 48e3acb, https://github.com/codcod/pickle/commit/48e3acb)
+- 2026-12-31 — released in v1.8.0 (8139085, https://github.com/codcod/pickle/releases/tag/v1.8.0): GitHub, Homebrew and apt all serve 1.8.0, and the macOS and Linux archives match `checksums.txt`. The Linux archives download from the address in the new Dockerfile example
