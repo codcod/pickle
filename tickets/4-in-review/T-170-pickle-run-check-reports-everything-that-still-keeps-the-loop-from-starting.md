@@ -307,6 +307,16 @@ F8, F9, F11 and F12 are fixed. F10 is fixed for Ctrl-C. The fixes for F10 and F1
 Dispositions: 1 fixed inline (F15). 2 blocking, open: this was the second rework round of the session, so the next one needs
 "rework ticket T-170".
 
+### Rework fix record — round 3 (commit 5801ec7)
+
+The branch was rebased onto `main` first, because `pickle doctor` found its copy of the ticket stale. 92c033e is now aa6094c.
+
+- **F13:** `probe` returns `errKilled` only after an interruption. When a question gets no answer in time, killed or not, it warns, names the
+  question, and goes on. Test: `TestProbeThatHangs`, for `--check` and for `pickle run`.
+- **F14:** `identity` copies a configured `user.name` or `user.email` as `main` does. It uses what git resolved only for a value that is not
+  configured. Test: `TestAConfiguredIdentityWins`.
+- Both tests fail without the fix. F15 was fixed inline in d5936d5 (2df45a9 before the rebase).
+
 Checklist so far, for the whole review:
 
 - [x] Reviewer independence settled (step 0): delegated to a fresh sub-agent in each of the three reviews. No delegated finding was discarded. F10 and F9 were raised from non-blocking to blocking, because they were leftovers of blocking findings.
@@ -329,3 +339,4 @@ Checklist so far, for the whole review:
 - 2026-12-31 — IN REVIEW → REWORK: 4 blocking findings in the re-review: F8, F9, F10, F12
 - 2026-12-31 — REWORK → IN REVIEW: findings fixed, round 2
 - 2026-12-31 — IN REVIEW → REWORK: 2 blocking findings in the second re-review: F13, F14; round cap reached
+- 2026-12-31 — REWORK → IN REVIEW: findings fixed, round 3
