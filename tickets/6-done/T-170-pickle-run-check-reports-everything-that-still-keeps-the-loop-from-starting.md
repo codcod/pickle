@@ -339,7 +339,7 @@ Checklist for the whole review:
 - [x] Findings recorded, with dispositions and cost (step 5); ticket moved to `6-done/` (step 6).
 - [x] Governing documents (step 7): none describes the startup checks, so nothing to reconcile.
 - [x] Impact sweep (step 8): T-171 depends on this ticket, and its assumptions about `--check` hold.
-- [ ] Commit messages and merge request presented for approval (step 9); `origin/main` has to be pushed first.
+- [x] Commit messages and merge request presented and approved (step 9). `origin/main` was pushed first, and the branch carries no `tickets/` path.
 
 ## History
 
@@ -356,3 +356,4 @@ Checklist for the whole review:
 - 2026-12-31 — IN REVIEW → REWORK: 2 blocking findings in the second re-review: F13, F14; round cap reached
 - 2026-12-31 — REWORK → IN REVIEW: findings fixed, round 3
 - 2026-12-31 — IN REVIEW → DONE: review clean after round 3; F16, F17 noted; not pushed, waiting for approval
+- 2026-12-31 — published after approval: https://github.com/codcod/pickle/pull/132, waiting for the human merge
