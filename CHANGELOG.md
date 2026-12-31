@@ -18,9 +18,15 @@ may change in any release.
 - `pickle run --check` reports everything that still keeps `pickle run` from working in a project, and how to fix it.
   It looks at the files in your checkout, GitHub, the remote, the sandbox, the project's commands in the sandbox, and what you
   have not pushed yet. It starts no agent session and pushes nothing (T-170).
+- The brine skill has a new trigger, "switch this project to unattended". The agent explains single unattended phases,
+  or sets up `pickle run` with you: it writes the sandbox's Dockerfile, proposes the `[unattended]` section and checks the result.
+  Run `pickle upgrade` to get it (T-171).
 
 ### Changed
 
+- The manual's guide to unattended work starts with a single phase, which needs no sandbox. Its sandbox example
+  now downloads the pickle release while the image is built, so you no longer have to copy a Linux binary next
+  to the Dockerfile (T-171).
 - `pickle version` leaves out the `v` of the tag when pickle was installed with `go install` or built from a checkout. It
   is now the same as for other installs of the same release, which `pickle run` needs to compare them (T-171).
 - `pickle run` refuses to start when the installed brine skill is too old to know unattended tickets. Run

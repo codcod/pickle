@@ -8,7 +8,8 @@ name: manual-smoke
 #
 # Two ways to run it:
 #   - push (path-filtered): fires automatically whenever the script, this workflow, the docs,
-#     or the snowball config change, on any branch — including before this workflow exists on
+#     the skill file that the docs include (skill/resources/unattended-setup.md), or the
+#     snowball config change, on any branch — including before this workflow exists on
 #     the default branch (workflow_dispatch alone would not: GitHub only allows dispatching a
 #     workflow that already lives on the default branch).
 #   - workflow_dispatch, optionally with `ref`: renders a *different* ref's docs (e.g. an
@@ -18,6 +19,7 @@ on:
   push:
     paths:
       - 'docs/**'
+      - 'skill/resources/unattended-setup.md'
       - 'snowball.yaml'
       - '.github/scripts/build-manual.sh'
       - '.github/workflows/manual-smoke.yml'
