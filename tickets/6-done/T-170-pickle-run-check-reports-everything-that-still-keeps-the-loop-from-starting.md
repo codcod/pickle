@@ -358,3 +358,4 @@ Checklist for the whole review:
 - 2026-12-31 — IN REVIEW → DONE: review clean after round 3; F16, F17 noted; not pushed, waiting for approval
 - 2026-12-31 — published after approval: https://github.com/codcod/pickle/pull/132, waiting for the human merge
 - 2026-12-31 — merged to main (PR #132, 5c64d54, https://github.com/codcod/pickle/commit/5c64d54)
+- 2026-12-31 — released in v1.8.0 (8139085, https://github.com/codcod/pickle/releases/tag/v1.8.0): GitHub, Homebrew and apt all serve 1.8.0, and the macOS and Linux archives match `checksums.txt`
