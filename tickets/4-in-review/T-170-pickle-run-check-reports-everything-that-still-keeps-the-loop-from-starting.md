@@ -294,3 +294,4 @@ Dispositions: 1 fixed inline (F11). 4 blocking, to rework.
 - 2026-12-30 — IN REVIEW → REWORK: 4 blocking findings: F1 to F4
 - 2026-12-31 — REWORK → IN REVIEW: findings fixed
 - 2026-12-31 — IN REVIEW → REWORK: 4 blocking findings in the re-review: F8, F9, F10, F12
+- 2026-12-31 — REWORK → IN REVIEW: findings fixed, round 2

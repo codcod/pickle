@@ -20,10 +20,11 @@ Last updated: 2026-12-31
 
 ## IN REVIEW
 
-### pickle (0/1)
+### pickle (1/1)
 
 | id | title | depends-on |
 |---|---|---|
+| T-170 | pickle run --check reports everything that still keeps the loop from starting | [] |
 
 ## REWORK
 
@@ -31,7 +32,6 @@ Last updated: 2026-12-31
 
 | id | title | open findings |
 |---|---|---|
-| T-170 | pickle run --check reports everything that still keeps the loop from starting | 4 blocking findings in the re-review: F8, F9, F10, F12 |
 
 ## READY (impact order, per child)
 
