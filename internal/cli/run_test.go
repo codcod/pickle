@@ -102,6 +102,8 @@ func TestRunRefusals(t *testing.T) {
 			exitError, "sets no sandbox"},
 		{"preview with a limit", []string{"run", "--dry-run", "--timeout", "1h"}, section, exitUsage, "--dry-run takes no other flag"},
 		{"preview with --take-over", []string{"run", "--take-over", "--dry-run"}, section, exitUsage, "--dry-run takes no other flag"},
+		{"check with the preview", []string{"run", "--check", "--dry-run"}, section, exitUsage, "--check takes no other flag"},
+		{"check with a budget", []string{"run", "--budget", "1", "--check", "--timeout", "1h"}, section, exitUsage, "--check takes no other flag"},
 		{"negative ticket limit", []string{"run", "--max-tickets", "-1"}, none, exitUsage, "not negative"},
 		{"negative budget", []string{"run", "--budget", "-0.5"}, none, exitUsage, "not negative"},
 		{"budget that is no number", []string{"run", "--budget", "NaN"}, none, exitUsage, "not negative"},
@@ -143,6 +145,17 @@ func TestRunRefusals(t *testing.T) {
 				t.Errorf("exit %d (want %d), stdout %q, stderr %q (want %q)", code, c.code, stdout, stderr, c.stderr)
 			}
 		})
+	}
+}
+
+// The checks themselves are tested in internal/run; this is the way there.
+func TestRunCheck(t *testing.T) {
+	newProject(t) // without an origin
+	var code int
+	out := captureStdout(t, func() { code = Run(nil, "test", []string{"run", "--check", "--timeout", "1m"}) })
+	if code != exitError || !strings.Contains(out, "error: pickle.toml has no [unattended] section") ||
+		!strings.Contains(out, "error: this checkout has no origin") {
+		t.Errorf("exit %d, output:\n%s", code, out)
 	}
 }
 

@@ -157,13 +157,24 @@ func open(o Options) (*loop, error) {
 	return l, nil
 }
 
-// identity copies the checkout's git identity to the trusted clone.
+// identity gives the trusted clone the identity that git uses in the checkout, and
+// refuses to go on without one, because every step of the loop is a commit. It
+// writes down what git took from the environment or guessed when the configuration
+// lacks it: freshWork passes only the configuration on, and a sandbox has neither.
 func (l *loop) identity() error {
-	for _, key := range []string{"user.name", "user.email"} {
-		if v, err := git(l.Root, "config", key); err == nil && v != "" {
-			if _, err := git(l.trusted, "config", key, v); err != nil {
-				return err
-			}
+	who, err := git(l.Root, "var", "GIT_AUTHOR_IDENT") // Name <email> time zone
+	if err != nil {
+		return fmt.Errorf("git does not know who commits — set user.name and user.email with git config: %w", err)
+	}
+	name, rest, _ := strings.Cut(who, " <")
+	email, _, _ := strings.Cut(rest, ">")
+	for _, kv := range [][2]string{{"user.name", name}, {"user.email", email}} {
+		value := kv[1]
+		if v, err := git(l.Root, "config", kv[0]); err == nil && v != "" {
+			value = v // GIT_AUTHOR_* may name somebody else, and user.* also names the committer
+		}
+		if _, err := git(l.trusted, "config", kv[0], value); err != nil {
+			return err
 		}
 	}
 	return nil

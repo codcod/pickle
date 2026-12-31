@@ -61,7 +61,7 @@ func completionSpec() cmdSpec {
 			{name: "decisions", flags: []string{"--project", "--status", "--grep", "--json"}},
 			{name: "metrics", flags: []string{"--project", "--as-of", "--json"}},
 		}},
-		{name: "run", flags: []string{"--budget", "--dry-run", "--max-tickets", "--take-over", "--timeout"}},
+		{name: "run", flags: []string{"--budget", "--check", "--dry-run", "--max-tickets", "--take-over", "--timeout"}},
 		{name: "changelog", subs: []cmdSpec{
 			{name: "check", flags: []string{"--since", "--until", "--changelog", "--section", "--show-excluded"}},
 		}},
