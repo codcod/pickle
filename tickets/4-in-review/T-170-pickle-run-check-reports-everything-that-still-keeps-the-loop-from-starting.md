@@ -307,15 +307,15 @@ F8, F9, F11 and F12 are fixed. F10 is fixed for Ctrl-C. The fixes for F10 and F1
 Dispositions: 1 fixed inline (F15). 2 blocking, open: this was the second rework round of the session, so the next one needs
 "rework ticket T-170".
 
-### Rework fix record — round 3 (commit 5801ec7)
+### Rework fix record — round 3 (commit d4bfad4)
 
-The branch was rebased onto `main` first, because `pickle doctor` found its copy of the ticket stale. 92c033e is now aa6094c.
+The branch was rebased onto `main` first, because `pickle doctor` found its copy of the ticket stale. 92c033e is now 3c4e15b.
 
 - **F13:** `probe` returns `errKilled` only after an interruption. When a question gets no answer in time, killed or not, it warns, names the
   question, and goes on. Test: `TestProbeThatHangs`, for `--check` and for `pickle run`.
 - **F14:** `identity` copies a configured `user.name` or `user.email` as `main` does. It uses what git resolved only for a value that is not
   configured. Test: `TestAConfiguredIdentityWins`.
-- Both tests fail without the fix. F15 was fixed inline in d5936d5 (2df45a9 before the rebase).
+- Both tests fail without the fix. F15 was fixed inline in f528e2c (2df45a9 before the rebase).
 
 Checklist so far, for the whole review:
 
