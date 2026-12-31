@@ -129,8 +129,10 @@ The procedure, written for a project that is not pickle: it must not refer to th
 pass. Keep it short. It has these steps:
 
 1. **Ask what the user wants:** single phases without questions, or the loop. Say in one sentence each what they need.
-2. **Single phases.** Run `pickle doctor`. If it reports that the skill differs from the binary, propose `pickle upgrade`.
-   Explain the trigger with one of the project's own tickets as the example, point to `unattended.md` §1, and stop. Nothing else changes.
+   Then, for both, run `pickle doctor`. If the binary is older than the project's payload, ask the user to update pickle and
+   do not run `pickle upgrade`, which would install the older skill. If the project's skill is the older one, or its files differ at
+   the same version, propose `pickle upgrade`.
+2. **Single phases.** Explain the trigger with one of the project's own tickets as the example, point to `unattended.md` §1, and stop. Nothing else changes.
 3. **Can the loop work here?** Decision 6. Read `pickle.toml` and `git remote get-url origin`. GitHub Enterprise is
    fine, because `gh` decides. An existing `[unattended]` section stays, and only what `--check` reports is repaired.
 4. **Hand over the user's steps early:** `gh auth login` where the loop will start, and a look at the base branch's protection rules, because
@@ -198,7 +200,8 @@ that `pushed` in `setup.go` adds. The existing tests match only the first half. 
 
 #### Task 4 — the manual
 
-See *Docs update*.
+See *Docs update*. Also add `skill/resources/unattended-setup.md` to the `push.paths` list in
+`.github/workflows/manual-smoke.yml`, and name it in that file's header comment: no other CI job notices a broken tag.
 
 ### Acceptance test
 
@@ -238,6 +241,10 @@ See *Docs update*.
    git add . && git commit -qm init
    PATH="$D/bin:$PATH" claude -p "<prompt>" --permission-mode acceptEdits --allowedTools "Bash(pickle *)" "Bash(git *)"
    ```
+
+   Build this binary with a version like a release's, in place of the `cp`:
+   `go build -ldflags "-X main.version=1.8.0" -o "$D/pickle-test" .`, run in the repository. For the fourth case, set `build` and `test` to
+   `true` in `pickle.toml` before the commit. Otherwise the agent can stop at decision 3 or at the empty commands first.
 
    | prompt | origin | expected |
    |---|---|---|
@@ -286,3 +293,4 @@ Only the user can try the whole way to a pull request, with a real repository an
 
 - 2026-12-30 — created (TO DO). source: chat: the user found the change from regular to unattended not obvious and asked for alternatives to a prompt-printing command
 - 2026-12-31 — TO DO → READY: plan complete
+- 2026-12-31 — plan amended inline: the version check covers both paths and never downgrades the skill, `manual-smoke.yml` also watches the new file, and the fixture of acceptance step 4 reaches the case it tests (3 non-blocking findings of the applicability gate)
