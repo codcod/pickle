@@ -339,6 +339,29 @@ cost: estimated M, actual M
 - `just build`, `just test`, `just lint` and `just docs-check` pass, and both images build and run. The four agent cases were not run again.
 - The readability suggestions are in the commit before it, "docs: apply the readability suggestions (T-171)".
 
+### Review 2 (2026-12-31, scoped to round 1 and the readability commit)
+
+F1, F2 and F3 are closed. F1: a clone tagged `v1.8.0` prints `pickle 1.8.0`, built plainly and with `just build`'s flags. F2: on a feature
+branch with uncommitted edits, the agent asked before it upgraded anything. F3: closed by reading the code only, because it needs a real repository.
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F8 | non-blocking | spec-unclear | fixed inline | Step 7 says that a fix in the checkout does not count yet. A corrected command in `pickle.toml` does count. | `setup.commands` takes the commands from the checkout's configuration and runs them on `l.head` | Say which part comes from where, in the manual too |
+| F9 | non-blocking | spec-unclear | noted | Without an origin, the agent does not always end with the question of step 1. It says that the loop cannot work and explains single phases. | Agent case 1: 2 of the reviewer's 3 runs explained first, and 1 of those asked nothing. Clean tree each time | The answer is right and useful |
+
+Dispositions: 1 fixed inline (F8), 1 noted (F9). None blocking.
+
+cost: estimated M, actual M
+
+- [x] Step 0: delegated to a second fresh sub-agent. None of its findings discarded. Step 0a: `pickle doctor` clean.
+- [x] Step 2: the whole acceptance test ran again, the four agent cases by the reviewer and once by the implementer, as expected apart from F9.
+- [x] Step 3: angle hunt as one pass over the fix diff, because the host's tool reviews a whole branch (F8).
+- [x] Steps 4 and 4a: clean. Step 4b: done in review 1.
+- [x] Steps 7 and 8: no other ticket and no entry in `NOTES.md` depends on what changed.
+- [x] The branch is tidied into three commits, 7aad963, b8648c8 and a85606a. `just build`, `just test`, `just lint` and `just docs-check` pass
+      on the last, and the first two build and pass the root and `internal/cli` tests. The SHA in the fix record is from before.
+- Not verified: the whole way to a pull request, and steps 5 to 10 of the procedure carried out by an agent.
+
 ## History
 
 - 2026-12-30 — created (TO DO). source: chat: the user found the change from regular to unattended not obvious and asked for alternatives to a prompt-printing command
@@ -348,3 +371,4 @@ cost: estimated M, actual M
 - 2026-12-31 — IN DEVELOPMENT → IN REVIEW: acceptance green
 - 2026-12-31 — IN REVIEW → REWORK: 3 blocking findings (F1, F2, F3); 3 fixed inline, 1 noted
 - 2026-12-31 — REWORK → IN REVIEW: F1 to F3 fixed, acceptance green
+- 2026-12-31 — IN REVIEW → DONE: review clean after 1 rework round: 4 fixed inline (F4, F5, F6, F8), 2 noted (F7, F9), no new tickets; not published yet
