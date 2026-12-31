@@ -288,7 +288,18 @@ Only the user can try the whole way to a pull request, with a real repository an
 
 ## Review
 
-<!-- empty until IN REVIEW -->
+### Acceptance record (implementer, 2026-12-31)
+
+- `just build`, `just test`, `just lint` and `just docs-check` pass. The example exists once, in `skill/`, and `AGENTS.md` and
+  `internal/install` have no change. In the rendered manual, all four included blocks are listings without tag lines.
+- Both images built from the blocks as written, with `PICKLE_VERSION=1.7.0`. Claude Code 2.1.358, Copilot CLI 1.0.129, git 2.39.5
+  and pickle 1.7.0 ran as uid 501, the host's.
+- Agent cases with Claude Code, one run each, all as expected: (1) asked which of the two, clean tree; (2) explained the trigger, changed
+  nothing; (3) said that the loop needs GitHub, offered single phases, clean tree; (4) refused to set `"env"` by itself, asked which
+  isolation to use, clean tree.
+- Case 4 showed that commands filled in in `pickle.toml` leave the block in `AGENTS.md` outdated. The procedure and the manual now say
+  to run `pickle upgrade` after that. The agent cases ran before this sentence was added.
+- Not verified: the whole way to a pull request, which needs a real repository and a token.
 
 ## History
 
@@ -296,3 +307,4 @@ Only the user can try the whole way to a pull request, with a real repository an
 - 2026-12-31 — TO DO → READY: plan complete
 - 2026-12-31 — plan amended inline: the version check covers both paths and never downgrades the skill, `manual-smoke.yml` also watches the new file, and the fixture of acceptance step 4 reaches the case it tests (3 non-blocking findings of the applicability gate)
 - 2026-12-31 — READY → IN DEVELOPMENT: picked up
+- 2026-12-31 — IN DEVELOPMENT → IN REVIEW: acceptance green
