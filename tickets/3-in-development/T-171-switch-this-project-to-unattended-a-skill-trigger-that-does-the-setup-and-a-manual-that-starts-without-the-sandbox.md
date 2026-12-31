@@ -4,6 +4,7 @@ title: switch this project to unattended: a skill trigger that does the setup, a
 project: pickle
 depends-on: [T-170]
 spawned-by: []
+process: regular
 impact: medium
 complexity: low
 cost: M
@@ -294,3 +295,4 @@ Only the user can try the whole way to a pull request, with a real repository an
 - 2026-12-30 — created (TO DO). source: chat: the user found the change from regular to unattended not obvious and asked for alternatives to a prompt-printing command
 - 2026-12-31 — TO DO → READY: plan complete
 - 2026-12-31 — plan amended inline: the version check covers both paths and never downgrades the skill, `manual-smoke.yml` also watches the new file, and the fixture of acceptance step 4 reaches the case it tests (3 non-blocking findings of the applicability gate)
+- 2026-12-31 — READY → IN DEVELOPMENT: picked up

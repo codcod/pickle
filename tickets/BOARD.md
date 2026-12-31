@@ -13,10 +13,11 @@ Last updated: 2026-12-31
 
 ## IN DEVELOPMENT
 
-### pickle (0/1)
+### pickle (1/1)
 
 | id | title | depends-on |
 |---|---|---|
+| T-171 | switch this project to unattended: a skill trigger that does the setup, and a manual that starts without the sandbox | [T-170] |
 
 ## IN REVIEW
 
@@ -38,7 +39,6 @@ Last updated: 2026-12-31
 
 | id | title | impact | complexity | cost | depends-on | family |
 |---|---|---|---|---|---|---|
-| T-171 | switch this project to unattended: a skill trigger that does the setup, and a manual that starts without the sandbox | medium | low | M | [T-170] |  |
 
 ## TO DO (impact order, per child)
 
