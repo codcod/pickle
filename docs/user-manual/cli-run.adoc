@@ -9,6 +9,7 @@
 ----
 pickle run [--max-tickets N] [--budget USD] [--timeout DURATION] [--take-over]
 pickle run --dry-run
+pickle run --check [--timeout DURATION]
 ----
 
 Works through the unattended tickets (<<regular-and-unattended>>) by itself. Each turn
@@ -26,13 +27,15 @@ certified: it passed the project's commands, a second full review and CI. You me
 `--take-over`:: Replace the lock of a run that is not running any more.
 `--dry-run`:: Show the next action and start nothing (<<run-preview>>). It cannot be
   combined with the other flags.
+`--check`:: Report everything that still keeps the loop from working, and start no session (<<run-check>>). The
+  only flag it can be combined with is `--timeout`.
 
 `0` means no limit for the first three.
 
 It needs Git 2.40 or later, an `[unattended]` section with a `sandbox` in `pickle.toml`
 (<<configuration>>) and the `in-tree` layout with no child besides the one at `.`. Except for the
-preview, it also needs GitHub's CLI, `gh`, signed in with write access to the origin. A minimal
-`pickle.toml` section:
+preview, it also needs GitHub's CLI, `gh`, signed in with write access to the origin, and a git identity
+(`user.name` and `user.email`), which its sessions commit with too. A minimal `pickle.toml` section:
 
 ----
 [unattended]
@@ -118,7 +121,8 @@ The loop counts from the `run:` lines it writes into `## History`, for example
   when the run ends, Ctrl-C included.
 * Two clones below `~/.pickle/run/`. The one called `trusted` holds the tickets'
   branches, so do not delete it while it has unpushed branches. The one called `work`
-  is replaced before every session and before the project's commands run.
+  is replaced before every session and before the project's commands run. `--check` creates and uses the same
+  clones, and writes nothing else.
 
 If a run is killed, for example with `kill -9`, its session goes on without a time limit. The
 next run on the same machine ends that session and recognises its own lock. If the sandbox is not
@@ -140,14 +144,16 @@ the ticket's branch.
 tickets do not change that, and neither does CI that does not finish in time. `1` when the run
 cannot start or go on: the configuration, the
 layout, the sandbox or the skill on the base branch is missing or unsuitable, `gh` is missing or
-has no write access to the origin, `pickle board audit` reports an error, `--budget` is below Copilot's
+has no write access to the origin, git has no identity to commit with, `pickle board audit` reports an error, `--budget` is below Copilot's
 minimum, or another run holds a lock. It is
 also `1` when the remote or GitHub cannot be reached, a project command fails on the base branch, or the
 agent reports an error that is not about the ticket, such as a failed sign-in or a rate limit. A session interrupted that way is
 discarded and not counted, so run the command again. There is one exception: if
 Copilot loses its connection in the middle of a session, the session counts as a failed attempt, because
 Copilot's output does not distinguish this from a failure of the work. Ctrl-C also ends with `1`. `2` for an
-unknown flag or argument and for a negative limit.
+unknown flag or argument, for flags that cannot be combined and for a negative limit.
+
+`--check` ends with `0` when it finds no error, even if there are warnings, and with `1` otherwise.
 
 After Ctrl-C or a timeout, a session gets 30 seconds to stop. Then, or at a second Ctrl-C, it
 is ended at once, together with its container. If the sandbox, or anything it started outside a
@@ -158,8 +164,8 @@ container, does not react to that for 10 seconds, for example because Docker han
 === `--dry-run`
 
 The preview starts no session, changes no file and does not fetch: it reads the
-tickets in your current checkout. It has the same requirements as the loop, but does not
-try the sandbox and does not ask GitHub. It therefore does not know about merged or closed pull
+tickets in your current checkout. Like the loop, it refuses mistakes in `pickle.toml` and on the
+board, but it does not look at the skill, try the sandbox or ask GitHub. It therefore does not know about merged or closed pull
 requests, new commits or unfinished CI. Example output:
 
 ----
@@ -186,6 +192,44 @@ slots:
   tickets whose CI did not finish; the next run looks at them again.
 `slots`:: Each WIP-limited status that is full, with the tickets in it. Regular
   tickets fill slots too.
+
+[#run-check]
+=== `--check`
+
+Reports everything that still keeps the loop from working in this project, and how to fix it. It starts no agent
+session, takes no lock on the remote and pushes nothing. Example output:
+
+----
+ok: pickle.toml, the board and the skill in this checkout
+warning: child "demo" has no command for docs — the loop skips an empty one
+ok: gh can open pull requests for git@github.com:acme/demo.git
+ok: you can push to the origin, and no other loop holds the lock there
+error: the sandbox has "pickle 1.7.0", but this is "pickle 1.8.0" — both must be the same version
+not checked: what the sandbox lets a session do, until it works
+not checked: the project's commands in the sandbox, until the errors above are fixed
+error: pickle.toml differs from the one on origin/main, which the loop reads — commit and push it, or pull
+not checked: whether the agent is signed in inside the sandbox — pickle run --max-tickets 1 shows it
+not checked: whether GitHub's branch protection lets you push to the base branch directly — look at its rules on GitHub
+2 error(s), 1 warning(s)
+----
+
+It checks, in this order:
+
+. `pickle.toml`, the board and the skill in your checkout. You can therefore fix them before you push anything.
+. Your access to GitHub and to the origin, your git identity, and whether another run holds a lock.
+. The sandbox: the agent, `git`, the version of `pickle`, and access to the loop's two clones. It runs the `sandbox`
+  command from your checkout's `pickle.toml` on your machine, so look at that line before you check somebody else's branch.
+. The project's `build`, `test`, `lint` and `docs` commands, in the sandbox. The commands come
+  from your checkout's `pickle.toml` and run on the base branch as it is on the remote. This can take a long
+  time, so it happens only if there was no error so far. `--timeout` limits each command, to `2h` by default.
+. The files on the remote's base branch, which are what the loop reads. If only this part fails, commit and push, or pull
+  if your checkout is the older one.
+
+`error`:: Something would stop the loop, or the loop would read different files from the ones that were checked.
+`warning`:: The loop works, but look at this before you start it. One example is a sandbox that lets a session push.
+`not checked`:: The check depends on something that failed, or `pickle` cannot make it.
+
+If a loop is running on the same machine, `--check` says so and skips everything that needs the clones.
 
 [#cmd-retro]
 == `pickle retro`

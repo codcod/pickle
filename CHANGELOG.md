@@ -13,6 +13,18 @@ may change in any release.
 
 ## [Unreleased]
 
+### Added
+
+- `pickle run --check` reports everything that still keeps `pickle run` from working in a project, and how to fix it.
+  It looks at the files in your checkout, GitHub, the remote, the sandbox, the project's commands in the sandbox, and what you
+  have not pushed yet. It starts no agent session and pushes nothing (T-170).
+
+### Changed
+
+- `pickle run` refuses to start when the installed brine skill is too old to know unattended tickets. Run
+  `pickle upgrade` and push the result (T-170).
+- `pickle run` reports all problems with `pickle.toml` and the sandbox's tools at once, instead of only the first (T-170).
+
 ## [1.7.0] - 2026-12-30
 
 ### Added
