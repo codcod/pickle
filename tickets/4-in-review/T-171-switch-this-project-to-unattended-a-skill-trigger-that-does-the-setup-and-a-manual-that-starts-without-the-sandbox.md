@@ -324,7 +324,20 @@ cost: estimated M, actual M
 - [x] Step 2: all tasks and the nine decisions met. The reviewer ran the whole acceptance test again, all four agent cases included.
 - [x] Step 3: host tool path (code review of the branch diff: 3 findings, F1 to F3, none discarded), angle 7 by the reviewer (F6).
 - [x] Steps 4 and 4a: whole-tree search and `just docs-check` clean, apart from F4 and F5.
-- [x] Step 4b: a fresh sub-agent made 28 suggestions. All quotes are verbatim and inside the diff. The user decides on them.
+- [x] Step 4b: a fresh sub-agent made 28 suggestions. All quotes are verbatim and inside the diff. The user approved 27 (2026-12-31). Skipped: the
+      definition of "the loop" in the page's introduction.
+
+### Rework fix record — round 1 (commit ae2337a)
+
+- **F1:** `resolveVersion` in `main.go` leaves out the leading `v`, for `go install` and for `just build`. Regression test in
+  `main_test.go`. `pickle version` in the manual and `CHANGELOG.md` say so. Checked: `go build` in a clone now reports the module
+  version without `v`, and `go install …@v1.7.0` still gives `pickle v1.7.0`, the old behaviour.
+- **F2:** step 1 allows the upgrade only on the base branch, up to date with the origin, asks before it touches the user's changes, and commits
+  the result. Step 2 says "change nothing else".
+- **F3:** step 7 and the manual's steps by hand say that the check runs on the remote's base branch, and that a fix to a file there has to be
+  pushed first, after the user's yes.
+- `just build`, `just test`, `just lint` and `just docs-check` pass, and both images build and run. The four agent cases were not run again.
+- The readability suggestions are in the commit before it, "docs: apply the readability suggestions (T-171)".
 
 ## History
 
