@@ -267,3 +267,4 @@ cost: estimated M, actual M
 - 2026-12-30 — plan amended inline: the remote's skill is checked for the local agent, so it is also reported beside a broken remote configuration; the progress note goes to stderr, because it is none of the four kinds of line
 - 2026-12-30 — IN DEVELOPMENT → IN REVIEW: acceptance green
 - 2026-12-30 — IN REVIEW → REWORK: 4 blocking findings: F1 to F4
+- 2026-12-31 — REWORK → IN REVIEW: findings fixed

@@ -9,7 +9,7 @@ hand — edit the tickets. Hand-written planning notes live in [`NOTES.md`](NOTE
 **WIP limits (per child-project):**
 - `pickle`: `3-in-development/` ≤ 1 · `4-in-review/` ≤ 1
 
-Last updated: 2026-12-30
+Last updated: 2026-12-31
 
 ## IN DEVELOPMENT
 
@@ -20,10 +20,11 @@ Last updated: 2026-12-30
 
 ## IN REVIEW
 
-### pickle (0/1)
+### pickle (1/1)
 
 | id | title | depends-on |
 |---|---|---|
+| T-170 | pickle run --check reports everything that still keeps the loop from starting | [] |
 
 ## REWORK
 
@@ -31,7 +32,6 @@ Last updated: 2026-12-30
 
 | id | title | open findings |
 |---|---|---|
-| T-170 | pickle run --check reports everything that still keeps the loop from starting | 4 blocking findings: F1 to F4 |
 
 ## READY (impact order, per child)
 
