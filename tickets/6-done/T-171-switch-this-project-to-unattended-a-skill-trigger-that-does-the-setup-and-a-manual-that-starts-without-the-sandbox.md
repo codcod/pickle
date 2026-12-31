@@ -373,3 +373,4 @@ cost: estimated M, actual M
 - 2026-12-31 — REWORK → IN REVIEW: F1 to F3 fixed, acceptance green
 - 2026-12-31 — IN REVIEW → DONE: review clean after 1 rework round: 4 fixed inline (F4, F5, F6, F8), 2 noted (F7, F9), no new tickets; not published yet
 - 2026-12-31 — published after approval: https://github.com/codcod/pickle/pull/133, waiting for the human merge
+- 2026-12-31 — merged to main (PR #133, 48e3acb, https://github.com/codcod/pickle/commit/48e3acb)

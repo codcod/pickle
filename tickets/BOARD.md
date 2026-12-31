@@ -192,7 +192,7 @@ Last updated: 2026-12-31
 | T-167 | delay dependency updates by a week and stop CI and release tools upgrading without a PR | yes — merged to main (PR #127, 5242b62, https://github.com/codcod/pickle/commit/5242b62) |
 | T-168 | build with Go 1.26.12 so releases get the standard library security fixes | yes — merged to main (PR #128, 3e45315, https://github.com/codcod/pickle/commit/3e45315) |
 | T-170 | pickle run --check reports everything that still keeps the loop from starting | yes — merged to main (PR #132, 5c64d54, https://github.com/codcod/pickle/commit/5c64d54) |
-| T-171 | switch this project to unattended: a skill trigger that does the setup, and a manual that starts without the sandbox | no — publish-gated |
+| T-171 | switch this project to unattended: a skill trigger that does the setup, and a manual that starts without the sandbox | yes — merged to main (PR #133, 48e3acb, https://github.com/codcod/pickle/commit/48e3acb) |
 
 ## DROPPED
 
