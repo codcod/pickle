@@ -283,6 +283,17 @@ F1 to F7 are fixed as recorded. New findings in the fix:
 
 Dispositions: 1 fixed inline (F11). 4 blocking, to rework.
 
+### Rework fix record — round 2 (commits f536431..92c033e)
+
+- **F8:** the stand-in sandbox ignores the signals before it writes its mark. 20 runs, 5 at a time, all passed.
+- **F9:** `checkTools` names every tool that fails, and gives one error only when all three fail alike. Test:
+  `TestCheckSetupRepeatsAReason`, now with each pair of tools.
+- **F10:** `probe` returns `errKilled`. `--check` prints it as an error, and `pickle run` ends with it, as it does for a session.
+  Test: a third case in `TestCheckSetupWithASandboxThatHangs`.
+- **F12:** `identity` asks git in the checkout who commits, and writes the answer to the trusted clone, from where `freshWork` passes it
+  on. Test: `TestIdentityFromTheEnvironmentReachesASession`.
+- The three tests fail without the fix (92c033e). F11 was fixed inline in 74f22e9.
+
 ## History
 
 - 2026-12-30 — created (TO DO). source: chat: the user found the change from regular to unattended not obvious; comparing ways to ease it showed that no command says what is still missing
