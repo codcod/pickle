@@ -18,7 +18,7 @@ race each other. `project add` and `project remove` take that lock only while th
 regenerate the board, after `pickle.toml` is saved.
 `pickle serve`, `pickle board sync --dry-run`, `pickle board state --json`
 (<<cmd-board-state>>), `pickle board decisions` (<<cmd-board-decisions>>),
-`pickle board metrics` (<<cmd-board-metrics>>) and `pickle run --dry-run`
+`pickle board metrics` (<<cmd-board-metrics>>), `pickle run --dry-run` and `pickle run --check`
 (<<cmd-run>>) take only a shared read lock,
 so any number of dashboards or read-projection calls can run at once
 alongside the CLI.
@@ -98,6 +98,9 @@ the same tree. Wait for it to finish, then try again.
 
 | `pickle run --dry-run`
 | Show the next unattended action and why the other unattended tickets wait.
+
+| `pickle run --check [--timeout …]`
+| Report everything that still keeps `pickle run` from working in this project.
 
 | `pickle retro [--since …] [--sessions …] ["question"]`
 | Print a retrospective prompt for an agent: where this project's sessions and

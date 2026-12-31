@@ -86,7 +86,8 @@ Hand-edits are always preserved on load.
    tools that the child's commands need, and the same version of `pickle` as outside. The `pickle` in the
    sandbox starts and stops the agent and the commands. <<running-the-loop>> has a complete example.
 +
-`pickle run` reads this table from the base branch on the remote, not from your checkout.
+`pickle run` reads this table from the base branch on the remote, not from your checkout. Only `pickle run --check`
+tries the one in your checkout (<<run-check>>).
 
 *Per child — the `\[[project]]` array* (one entry per connected child):
 

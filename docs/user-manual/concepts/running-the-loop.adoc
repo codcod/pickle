@@ -32,7 +32,7 @@ order, and try one small ticket before you change the default for the whole proj
 === Upgrade the project
 
 Installing a new version of pickle does not change your project. The skill in the repository must be
-new enough to know unattended brine, and `pickle run` does not check that:
+new enough to know unattended brine, or `pickle run` refuses to start. Upgrade it and check the result:
 
 ----
 pickle upgrade
@@ -72,6 +72,15 @@ Finish tickets that are already in development or review as before. They cannot 
 the slots that the loop needs.
 
 === Run the first ticket
+
+First let `pickle` report what the setup still lacks (<<run-check>>). It also tries your project's commands in the
+sandbox, so it can take a while:
+
+----
+pickle run --check
+----
+
+When it reports no error, start with one ticket:
 
 ----
 pickle run --dry-run           # shows the next action, starts nothing
