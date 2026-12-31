@@ -21,6 +21,8 @@ may change in any release.
 
 ### Changed
 
+- `pickle version` leaves out the `v` of the tag when pickle was installed with `go install` or built from a checkout. It
+  is now the same as for other installs of the same release, which `pickle run` needs to compare them (T-171).
 - `pickle run` refuses to start when the installed brine skill is too old to know unattended tickets. Run
   `pickle upgrade` and push the result (T-170).
 - `pickle run` reports all problems with `pickle.toml` and the sandbox's tools at once, instead of only the first (T-170).
