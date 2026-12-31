@@ -109,7 +109,8 @@ func TestRunRefusals(t *testing.T) {
 		{"budget that is no number", []string{"run", "--budget", "NaN"}, none, exitUsage, "not negative"},
 		{"negative timeout", []string{"run", "--timeout", "-1s"}, none, exitUsage, "not negative"},
 		{"stray argument", []string{"run", "T-001"}, none, exitUsage, "usage: pickle run"},
-		{"no section", []string{"run", "--dry-run"}, none, exitError, "no [unattended] section"},
+		{"no section", []string{"run", "--dry-run"}, none, exitError,
+			`no [unattended] section — add one, or run pickle upgrade and ask your agent to "switch this project to unattended"`},
 		{"umbrella layout", []string{"run", "--dry-run"}, func(t *testing.T, root string) {
 			section(t, root)
 			path := filepath.Join(root, "pickle.toml")
