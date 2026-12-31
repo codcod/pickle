@@ -145,8 +145,9 @@ the one-line rc-file setup otherwise, see <<shell-completion>>.
 
 `pickle version` prints the build version: the value stamped at build time
 (goreleaser / `just build`), falling back to the module version the Go
-toolchain records (so a `go install …@vX.Y.Z` binary reports its tag), and
-`dev` only when neither exists. `pickle --version` and `pickle -v` do the same.
+toolchain records, and `dev` only when neither exists. The tag's leading `v` is left
+out, so a `go install …@vX.Y.Z` binary reports `X.Y.Z`, like every other install of
+that release. `pickle --version` and `pickle -v` do the same.
 `pickle help`, `pickle --help` and `pickle -h` (exit `0`) and a bare `pickle` with
 no arguments (exit `2`) all print the full usage summary. An **unrecognised**
 command is terser — one line naming `pickle help`, exit `2` — so an older

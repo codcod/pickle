@@ -9,6 +9,7 @@ package main
 import (
 	"os"
 	"runtime/debug"
+	"strings"
 
 	"github.com/codcod/pickle/internal/cli"
 )
@@ -17,14 +18,18 @@ func main() {
 	os.Exit(cli.Run(payloadFS, resolveVersion(), os.Args[1:]))
 }
 
-// resolveVersion picks the most authoritative build version available. A release
+// resolveVersion is the build version without the tag's v, so that one release
+// reports one version, however it was installed (T-171).
+func resolveVersion() string { return strings.TrimPrefix(buildVersion(), "v") }
+
+// buildVersion picks the most authoritative build version available. A release
 // build (goreleaser or `just`) stamps it via -ldflags -X main.version. When that
 // did not happen — notably `go install github.com/codcod/pickle@vX.Y.Z`, where no
 // ldflags run — fall back to the module version the Go toolchain records in the
 // build info (a tag version, or a commit pseudo-version for a plain `go build`
 // from a checkout). Only the sentinel "(devel)" / empty is discarded in favour of
 // the ldflags default ("dev").
-func resolveVersion() string {
+func buildVersion() string {
 	if version != "" && version != "dev" {
 		return version
 	}
