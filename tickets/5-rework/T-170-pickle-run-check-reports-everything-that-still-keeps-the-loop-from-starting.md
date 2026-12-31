@@ -294,6 +294,28 @@ Dispositions: 1 fixed inline (F11). 4 blocking, to rework.
   on. Test: `TestIdentityFromTheEnvironmentReachesASession`.
 - The three tests fail without the fix (92c033e). F11 was fixed inline in 74f22e9.
 
+### Scoped re-review — round 2 (2026-12-31, 92c033e)
+
+F8, F9, F11 and F12 are fixed. F10 is fixed for Ctrl-C. The fixes for F10 and F12 brought two regressions in `pickle run`:
+
+| id | severity | class | disposition | description | evidence | suggestion |
+|---|---|---|---|---|---|---|
+| F13 | blocking | correctness | — | `pickle run` refuses to start when a question of `probe` times out and its process has to be killed. Before the branch, it went on. This hits a sandbox without `--init` whose network drops packets, on every run. The message names neither the question nor a fix | Reproduced by the delegated reviewer with a real `docker run --rm` without `--init` and an unreachable address, and by the orchestrator with a script: on `main` the ticket is worked on, on the branch `Run` returns "no answer in time (1m0s): the sandbox did not stop when asked and was killed" | Return `errKilled` only when the caller's `ctx` is done. On a timeout, warn, name the question, and go on. Test the timeout |
+| F14 | blocking | correctness | — | Sessions commit under the author's address instead of the configured `user.email` when the two differ. The fix for F12 reads only `GIT_AUTHOR_IDENT` and writes it to `user.*`, which git also uses for the committer | Reproduced: with `user.email=me@corp` and `GIT_AUTHOR_EMAIL=bot@corp`, the work clone gets `bot@corp`. On `main` it gets `me@corp` | Copy a configured `user.*` as before. Use what git resolved only for a value that is not configured |
+| F15 | non-blocking | docs-gap | fixed inline | The list of reasons for exit code 1 lacks the missing git identity | `cli-run.adoc`, "Exit codes" | Add it |
+
+Dispositions: 1 fixed inline (F15). 2 blocking, open: this was the second rework round of the session, so the next one needs
+"rework ticket T-170".
+
+Checklist so far, for the whole review:
+
+- [x] Reviewer independence settled (step 0): delegated to a fresh sub-agent in each of the three reviews. No delegated finding was discarded. F10 and F9 were raised from non-blocking to blocking, because they were leftovers of blocking findings.
+- [x] In-tree stale-branch check (step 0a): `pickle doctor` clean before each review.
+- [x] Implementation audit (steps 1, 2): acceptance test re-run by the delegated reviewer each time. A full run against a real agent image and GitHub is not verified.
+- [x] Correctness hunt (step 3): host code-review tool at level medium, run by the top-level session over the branch and each fix diff: 3, 1 and 2 findings, none discarded. Angle 7 run separately by the delegated reviewer, no finding. Every correctness row is reproduced.
+- [x] Consistency and documentation audits (steps 4, 4a): F5, F6, F7, F11, F15.
+- [x] Docs-readability pass (step 4b): sub-agent, 13 suggestions, none fabricated, none outside the diff, all approved by the user and applied.
+
 ## History
 
 - 2026-12-30 — created (TO DO). source: chat: the user found the change from regular to unattended not obvious; comparing ways to ease it showed that no command says what is still missing
@@ -306,3 +328,4 @@ Dispositions: 1 fixed inline (F11). 4 blocking, to rework.
 - 2026-12-31 — REWORK → IN REVIEW: findings fixed
 - 2026-12-31 — IN REVIEW → REWORK: 4 blocking findings in the re-review: F8, F9, F10, F12
 - 2026-12-31 — REWORK → IN REVIEW: findings fixed, round 2
+- 2026-12-31 — IN REVIEW → REWORK: 2 blocking findings in the second re-review: F13, F14; round cap reached
