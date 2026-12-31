@@ -145,8 +145,8 @@ to catch:
   `exit 0`.
 - **[`manual-smoke`](.github/workflows/manual-smoke.yml) exercises the same script
   (`.github/scripts/build-manual.sh`) without cutting a release.** It runs automatically on any
-  push touching `docs/`, `snowball.yaml`, the script, or the workflow itself; or dispatch it by
-  hand:
+  push touching `docs/`, `skill/resources/unattended-setup.md` (which the manual includes),
+  `snowball.yaml`, the script, or the workflow itself; or dispatch it by hand:
 
   ```sh
   gh workflow run manual-smoke.yml            # render this ref's own docs
