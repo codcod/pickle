@@ -13,6 +13,8 @@ may change in any release.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-31
+
 ### Added
 
 - `pickle run --check` reports everything that still keeps `pickle run` from working in a project, and how to fix it.
@@ -1281,7 +1283,8 @@ self-hosting that very flow (see `tickets/`).
   `just docs-check` and rendered to PDF/EPUB with `just docs-build` (both via
   [snowball](https://github.com/codcod/snowball)).
 
-[Unreleased]: https://github.com/codcod/pickle/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/codcod/pickle/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/codcod/pickle/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/codcod/pickle/compare/v1.6.3...v1.7.0
 [1.6.3]: https://github.com/codcod/pickle/compare/v1.6.2...v1.6.3
 [1.6.2]: https://github.com/codcod/pickle/compare/v1.6.1...v1.6.2
